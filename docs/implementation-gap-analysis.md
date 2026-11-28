@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Lower automatic cleanup for one recurrence-local owned `DynamicArray<UInt32>` before a direct recurrent backedge.
-  Keep cleanup internal to lowering, prove it executes once per iteration, and continue rejecting owned parameters.
+- Extend recurrence-local cleanup to multiple `DynamicArray<UInt32>` values with deterministic finalization order.
+  Preserve argument-before-cleanup evaluation, one backedge predecessor per recurrent exit, and owned-parameter rejection.

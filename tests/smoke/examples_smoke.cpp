@@ -51,7 +51,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 155> {
+    constexpr auto backend_examples = std::array<std::string_view, 156> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -186,6 +186,7 @@ auto main() -> int {
         "local_record_nested_addressing.or",
         "local_record_nested_record_addressing.or",
         "local_record_nested_record_assignment.or",
+        "recur_dynamic_array_cleanup_main.or",
         "recur_scalar_deep_nested_main.or",
         "recur_scalar_if_main.or",
         "recur_scalar_main.or",
@@ -260,6 +261,22 @@ auto main() -> int {
     assert(!deep_nested_recur_ir.has_errors());
     assert(deep_nested_recur_ir.ir_text.find("value.recur.next = phi i32") != std::string::npos);
     assert(deep_nested_recur_ir.ir_text.find("%switch.default.2 ]") != std::string::npos);
+
+    auto recur_cleanup_ir = pipeline.emit_llvm(examples / "recur_dynamic_array_cleanup_main.or");
+    assert(!recur_cleanup_ir.has_errors());
+    auto recur_argument_position = recur_cleanup_ir.ir_text.find(
+        "add i32 %acc.recur.current, %value.recur.current"
+    );
+    auto recur_cleanup_position = recur_cleanup_ir.ir_text.find("call void @__orison_dynamic_array_deallocate");
+    assert(recur_argument_position != std::string::npos);
+    assert(recur_cleanup_position != std::string::npos);
+    assert(recur_argument_position < recur_cleanup_position);
+    assert(
+        recur_cleanup_ir.ir_text.find(
+            "store { ptr, i64, i64 } zeroinitializer, ptr %values.addr"
+        ) != std::string::npos
+    );
+    assert(recur_cleanup_ir.ir_text.find("%values.dynamic_array_cleanup3.cleanup.entry ]") != std::string::npos);
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
     assert(!view_descriptor_ir.has_errors());

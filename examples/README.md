@@ -6,6 +6,7 @@
 `recur_scalar_nested_main.or` demonstrates nested final-control recurrence sharing the function backedge.
 `recur_scalar_multistatement_main.or` demonstrates scalar prefix statements before recurrence and return.
 `recur_scalar_deep_nested_main.or` demonstrates recursively nested final-control recurrence.
+`recur_dynamic_array_cleanup_main.or` demonstrates automatic recurrence-local DynamicArray cleanup.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.
 `dynamic_array_owned_parameter.or` demonstrates owned-element `DynamicArray<Payload>` parameter transfer,

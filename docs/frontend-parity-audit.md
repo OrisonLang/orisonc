@@ -4396,3 +4396,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   lowering sends every recurrent predecessor directly to one function-level backedge PHI set. Compile-link-run coverage
   executes a `switch -> if -> switch` fixture, and LLVM coverage pins all four inner-switch predecessors. Cleanup-bearing
   recurrence remains blocked. No syntax or ABI changed.
+- 2026-11-27: A recurrent scalar exit now automatically finalizes one local `DynamicArray<UInt32>` after recur-argument
+  evaluation and before the shared backedge. Compile-link-run coverage allocates, appends, deallocates, zeroes, and
+  repeats across ten iterations; PHIs use the cleanup exit predecessor. Two pending arrays retain the cleanup diagnostic.
+  Cleanup remains absent from source syntax, and no ABI changed.

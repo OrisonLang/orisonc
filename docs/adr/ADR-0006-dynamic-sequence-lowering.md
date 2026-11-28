@@ -4088,3 +4088,7 @@ representation.
   coverage now pins `holder.buckets[row].items[column]` through final `if` and final `switch`, including retaining arms
   with two out-of-range values, independent sibling consumption, exact-path reuse rejection, and post-merge root reuse
   rejection. No lowering change was required; cleanup-bearing runtime-index descendants remain outside this proof.
+- 2026-11-27 A scalar recurrent exit may now automatically finalize exactly one recurrence-local
+  `DynamicArray<UInt32>`. Recur arguments are evaluated first; descriptor deallocation and zeroing then lead directly
+  to the shared backedge, whose PHIs name the cleanup exit as their predecessor. Multiple local descriptors and all
+  other pending cleanup responsibilities retain the existing rejection.

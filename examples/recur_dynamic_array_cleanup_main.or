@@ -1,0 +1,12 @@
+package examples.recurdynamicarraycleanupmain
+
+function sum_to_zero(value: UInt32, acc: UInt32) -> UInt32
+    switch value
+        0 => acc
+        default =>
+            var values: DynamicArray<UInt32> = DynamicArray()
+            values.push(value)
+            recur(value - 1 as UInt32, acc + value)
+
+function main() -> UInt32
+    sum_to_zero(10 as UInt32, 0 as UInt32) - 55 as UInt32

@@ -2036,15 +2036,50 @@ auto lower_direct_final_recur_statement(
         arguments.push_back(std::move(*argument));
     }
 
-    auto cleanup_output = std::ostringstream {};
-    if (!emit_function_return_cleanup(context, session, diagnostics, cleanup_output)) {
+    auto recurrence_cleanup_output = std::ostringstream {};
+    auto recurrence_cleanup_owner = std::optional<std::string> {};
+    auto pending_local_cleanup_count = std::size_t {0};
+    for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
+        if (is_owned_binding_consumed(session.state.ownership_transfers, cleanup_plan.owner_name)) {
+            continue;
+        }
+        ++pending_local_cleanup_count;
+        auto sequence = dynamic_sequence_source_type(cleanup_plan.source_type_name);
+        if (sequence.has_value() &&
+            sequence->kind == DynamicSequenceKind::dynamic_array &&
+            sequence->element_source_type_name == "UInt32" &&
+            std::ranges::find(session.state.parameter_names, cleanup_plan.owner_name) ==
+                session.state.parameter_names.end()) {
+            recurrence_cleanup_owner = cleanup_plan.owner_name;
+        }
+    }
+    if (pending_local_cleanup_count == 1 && recurrence_cleanup_owner.has_value()) {
+        if (!emit_local_dynamic_array_cleanups_for_names(
+                context,
+                session,
+                recurrence_cleanup_output,
+                {*recurrence_cleanup_owner}
+            )) {
+            return false;
+        }
+        if (recurrence_cleanup_output.str().empty()) {
+            diagnostics.error(statement.line, "recur currently requires no pending automatic cleanup");
+            return false;
+        }
+    }
+
+    auto state_after_recurrence_cleanup = session.state;
+    auto remaining_cleanup_output = std::ostringstream {};
+    if (!emit_function_return_cleanup(context, session, diagnostics, remaining_cleanup_output)) {
         return false;
     }
-    if (!cleanup_output.str().empty()) {
+    session.state = std::move(state_after_recurrence_cleanup);
+    if (!remaining_cleanup_output.str().empty()) {
         diagnostics.error(statement.line, "recur currently requires no pending automatic cleanup");
         return false;
     }
 
+    output << recurrence_cleanup_output.str();
     emit_llvm_branch(output, "recur.backedge");
     backedge_incomings.push_back(RecurBackedgeIncoming {
         .predecessor = session.state.current_block,
