@@ -4404,3 +4404,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   stable plan-registration order after recur-argument evaluation. Compile-link-run coverage allocates, appends,
   deallocates, and zeroes two arrays per iteration; the second cleanup exit feeds the shared PHIs. A mixed UInt32/UInt64
   pair retains the cleanup diagnostic. Cleanup remains absent from source syntax, and no ABI changed.
+- 2026-11-28: Recurrence-local automatic cleanup now accepts every scalar or non-owning `DynamicArray<T>` element type
+  recognized by the shared cleanup policy. Linked mixed-`UInt32`/`UInt64` coverage exercises distinct element widths;
+  owned-element and owned-parameter recurrence cleanup remain rejected. No syntax or ABI changed.

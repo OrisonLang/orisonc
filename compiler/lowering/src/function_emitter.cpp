@@ -2048,7 +2048,7 @@ auto lower_direct_final_recur_statement(
         auto sequence = dynamic_sequence_source_type(cleanup_plan.source_type_name);
         if (sequence.has_value() &&
             sequence->kind == DynamicSequenceKind::dynamic_array &&
-            sequence->element_source_type_name == "UInt32" &&
+            is_scalar_or_nonowning_source_type(sequence->element_source_type_name) &&
             std::ranges::find(session.state.parameter_names, cleanup_plan.owner_name) ==
                 session.state.parameter_names.end()) {
             if (std::ranges::find(recurrence_cleanup_owners, cleanup_plan.owner_name) !=

@@ -292,6 +292,24 @@ auto main() -> int {
     assert(first_recur_cleanup_position != std::string::npos);
     assert(second_recur_cleanup_position != std::string::npos);
     assert(first_recur_cleanup_position < second_recur_cleanup_position);
+    assert(
+        multiple_recur_cleanup_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate(ptr %first.dynamic_array_cleanup",
+            first_recur_cleanup_position
+        ) != std::string::npos
+    );
+    assert(
+        multiple_recur_cleanup_ir.ir_text.find(
+            ".cleanup.data, i64 4, i64 %first.dynamic_array_cleanup",
+            first_recur_cleanup_position
+        ) != std::string::npos
+    );
+    assert(
+        multiple_recur_cleanup_ir.ir_text.find(
+            ".cleanup.data, i64 8, i64 %second.dynamic_array_cleanup",
+            second_recur_cleanup_position
+        ) != std::string::npos
+    );
     auto multiple_recur_phi_position = multiple_recur_cleanup_ir.ir_text.find(
         "value.recur.next = phi i32"
     );

@@ -399,12 +399,13 @@ auto main() -> int {
         recur_cleanup_path,
         std::vector<std::string_view> {
             "package demo.cli",
+            "record Payload",
+            "    public value: UInt32",
             "function demo(value: UInt32) -> UInt32",
             "    switch value",
             "        0 => value",
             "        default =>",
-            "            var first: DynamicArray<UInt32> = DynamicArray()",
-            "            var second: DynamicArray<UInt64> = DynamicArray()",
+            "            var values: DynamicArray<Payload> = DynamicArray()",
             "            recur(value - 1 as UInt32)",
         }
     );

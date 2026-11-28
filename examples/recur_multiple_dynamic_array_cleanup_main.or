@@ -5,9 +5,9 @@ function sum_to_zero(value: UInt32, acc: UInt32) -> UInt32
         0 => acc
         default =>
             var first: DynamicArray<UInt32> = DynamicArray()
-            var second: DynamicArray<UInt32> = DynamicArray()
+            var second: DynamicArray<UInt64> = DynamicArray()
             first.push(value)
-            second.push(value + 1 as UInt32)
+            second.push(value as UInt64 + 1 as UInt64)
             recur(value - 1 as UInt32, acc + value)
 
 function main() -> UInt32

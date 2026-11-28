@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Generalize recurrence-local DynamicArray cleanup from `UInt32` to every scalar or non-owning element type already
-  supported by the descriptor cleanup emitter. Preserve owned-element and owned-parameter rejection.
+- Add recurrence-local cleanup for owned-element `DynamicArray<T>` values by reusing the existing authorized element
+  cleanup walk, while retaining owned-parameter rejection until recurrence can prove parameter replacement semantics.

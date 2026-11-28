@@ -4096,3 +4096,6 @@ representation.
   stable cleanup-plan registration order. Each cleanup block deallocates and zeroes its descriptor before branching to
   the next; the last cleanup exit is the shared-backedge PHI predecessor. Mixed element types and other pending cleanup
   responsibilities remain rejected.
+- 2026-11-28 Scalar recurrent exits now accept recurrence-local `DynamicArray<T>` descriptors for every scalar or
+  non-owning element type recognized by the existing cleanup emitter. Mixed `UInt32` and `UInt64` linked coverage pins
+  element-width-independent cleanup, while owned elements and owned parameters retain the automatic-cleanup boundary.
