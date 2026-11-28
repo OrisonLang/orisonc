@@ -51,7 +51,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 156> {
+    constexpr auto backend_examples = std::array<std::string_view, 157> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -187,6 +187,7 @@ auto main() -> int {
         "local_record_nested_record_addressing.or",
         "local_record_nested_record_assignment.or",
         "recur_dynamic_array_cleanup_main.or",
+        "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_scalar_deep_nested_main.or",
         "recur_scalar_if_main.or",
         "recur_scalar_main.or",
@@ -277,6 +278,30 @@ auto main() -> int {
         ) != std::string::npos
     );
     assert(recur_cleanup_ir.ir_text.find("%values.dynamic_array_cleanup3.cleanup.entry ]") != std::string::npos);
+
+    auto multiple_recur_cleanup_ir = pipeline.emit_llvm(
+        examples / "recur_multiple_dynamic_array_cleanup_main.or"
+    );
+    assert(!multiple_recur_cleanup_ir.has_errors());
+    auto first_recur_cleanup_position = multiple_recur_cleanup_ir.ir_text.find(
+        "%first.dynamic_array_cleanup"
+    );
+    auto second_recur_cleanup_position = multiple_recur_cleanup_ir.ir_text.find(
+        "%second.dynamic_array_cleanup"
+    );
+    assert(first_recur_cleanup_position != std::string::npos);
+    assert(second_recur_cleanup_position != std::string::npos);
+    assert(first_recur_cleanup_position < second_recur_cleanup_position);
+    auto multiple_recur_phi_position = multiple_recur_cleanup_ir.ir_text.find(
+        "value.recur.next = phi i32"
+    );
+    assert(multiple_recur_phi_position != std::string::npos);
+    assert(
+        multiple_recur_cleanup_ir.ir_text.find(
+            "%second.dynamic_array_cleanup",
+            multiple_recur_phi_position
+        ) != std::string::npos
+    );
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
     assert(!view_descriptor_ir.has_errors());

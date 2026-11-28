@@ -404,7 +404,7 @@ auto main() -> int {
             "        0 => value",
             "        default =>",
             "            var first: DynamicArray<UInt32> = DynamicArray()",
-            "            var second: DynamicArray<UInt32> = DynamicArray()",
+            "            var second: DynamicArray<UInt64> = DynamicArray()",
             "            recur(value - 1 as UInt32)",
         }
     );

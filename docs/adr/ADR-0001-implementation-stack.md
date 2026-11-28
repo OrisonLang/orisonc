@@ -426,8 +426,9 @@ analysis, and lowering components.
   predecessor/value pairs and feed one shared backedge PHI per parameter. Recursively nested final `if` and `switch`
   statements use the same collector and backedge without intermediate result PHIs. Final recurrent arms may contain
   ordinary prefix statements before their terminating value, return, nested control, or `recur(...)`. A recurrent exit
-  may automatically finalize exactly one recurrence-local `DynamicArray<UInt32>` after evaluating recur arguments and
-  before entering the backedge. Other pending cleanup responsibilities remain explicit lowering gaps.
+  may automatically finalize recurrence-local `DynamicArray<UInt32>` values in stable cleanup-plan registration order
+  after evaluating recur arguments and before entering the backedge. Other pending cleanup responsibilities remain
+  explicit lowering gaps.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

@@ -2037,8 +2037,9 @@ auto lower_direct_final_recur_statement(
     }
 
     auto recurrence_cleanup_output = std::ostringstream {};
-    auto recurrence_cleanup_owner = std::optional<std::string> {};
+    auto recurrence_cleanup_owners = std::vector<std::string> {};
     auto pending_local_cleanup_count = std::size_t {0};
+    auto recurrence_local_cleanup_supported = true;
     for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
         if (is_owned_binding_consumed(session.state.ownership_transfers, cleanup_plan.owner_name)) {
             continue;
@@ -2050,15 +2051,27 @@ auto lower_direct_final_recur_statement(
             sequence->element_source_type_name == "UInt32" &&
             std::ranges::find(session.state.parameter_names, cleanup_plan.owner_name) ==
                 session.state.parameter_names.end()) {
-            recurrence_cleanup_owner = cleanup_plan.owner_name;
+            if (std::ranges::find(recurrence_cleanup_owners, cleanup_plan.owner_name) !=
+                recurrence_cleanup_owners.end()) {
+                recurrence_local_cleanup_supported = false;
+            } else {
+                recurrence_cleanup_owners.push_back(cleanup_plan.owner_name);
+            }
+        } else {
+            recurrence_local_cleanup_supported = false;
         }
     }
-    if (pending_local_cleanup_count == 1 && recurrence_cleanup_owner.has_value()) {
+    if (pending_local_cleanup_count > 0) {
+        if (!recurrence_local_cleanup_supported ||
+            recurrence_cleanup_owners.size() != pending_local_cleanup_count) {
+            diagnostics.error(statement.line, "recur currently requires no pending automatic cleanup");
+            return false;
+        }
         if (!emit_local_dynamic_array_cleanups_for_names(
                 context,
                 session,
                 recurrence_cleanup_output,
-                {*recurrence_cleanup_owner}
+                recurrence_cleanup_owners
             )) {
             return false;
         }

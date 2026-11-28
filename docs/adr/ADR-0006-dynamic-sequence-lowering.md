@@ -4092,3 +4092,7 @@ representation.
   `DynamicArray<UInt32>`. Recur arguments are evaluated first; descriptor deallocation and zeroing then lead directly
   to the shared backedge, whose PHIs name the cleanup exit as their predecessor. Multiple local descriptors and all
   other pending cleanup responsibilities retain the existing rejection.
+- 2026-11-28 Scalar recurrent exits now finalize multiple recurrence-local `DynamicArray<UInt32>` descriptors in
+  stable cleanup-plan registration order. Each cleanup block deallocates and zeroes its descriptor before branching to
+  the next; the last cleanup exit is the shared-backedge PHI predecessor. Mixed element types and other pending cleanup
+  responsibilities remain rejected.

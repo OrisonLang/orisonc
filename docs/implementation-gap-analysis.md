@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend recurrence-local cleanup to multiple `DynamicArray<UInt32>` values with deterministic finalization order.
-  Preserve argument-before-cleanup evaluation, one backedge predecessor per recurrent exit, and owned-parameter rejection.
+- Generalize recurrence-local DynamicArray cleanup from `UInt32` to every scalar or non-owning element type already
+  supported by the descriptor cleanup emitter. Preserve owned-element and owned-parameter rejection.

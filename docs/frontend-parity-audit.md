@@ -4400,3 +4400,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   evaluation and before the shared backedge. Compile-link-run coverage allocates, appends, deallocates, zeroes, and
   repeats across ten iterations; PHIs use the cleanup exit predecessor. Two pending arrays retain the cleanup diagnostic.
   Cleanup remains absent from source syntax, and no ABI changed.
+- 2026-11-28: Recurrent scalar exits now automatically finalize multiple local `DynamicArray<UInt32>` descriptors in
+  stable plan-registration order after recur-argument evaluation. Compile-link-run coverage allocates, appends,
+  deallocates, and zeroes two arrays per iteration; the second cleanup exit feeds the shared PHIs. A mixed UInt32/UInt64
+  pair retains the cleanup diagnostic. Cleanup remains absent from source syntax, and no ABI changed.
