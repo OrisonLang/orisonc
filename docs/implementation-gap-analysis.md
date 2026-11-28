@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Add recurrence-local cleanup for owned-element `DynamicArray<T>` values by reusing the existing authorized element
-  cleanup walk, while retaining owned-parameter rejection until recurrence can prove parameter replacement semantics.
+- Audit recurrence over owned parameters as a separate ownership model. Define whether each backedge replaces,
+  transfers, or retains the current parameter value before extending recurrence beyond scalar and non-owning values.

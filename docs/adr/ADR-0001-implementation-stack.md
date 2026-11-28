@@ -426,8 +426,8 @@ analysis, and lowering components.
   predecessor/value pairs and feed one shared backedge PHI per parameter. Recursively nested final `if` and `switch`
   statements use the same collector and backedge without intermediate result PHIs. Final recurrent arms may contain
   ordinary prefix statements before their terminating value, return, nested control, or `recur(...)`. A recurrent exit
-  may automatically finalize recurrence-local `DynamicArray<T>` values with scalar or non-owning elements in stable
-  cleanup-plan registration order
+  may automatically finalize recurrence-local `DynamicArray<T>` values in stable cleanup-plan registration order,
+  including authorized per-element cleanup for owned element types,
   after evaluating recur arguments and before entering the backedge. Other pending cleanup responsibilities remain
   explicit lowering gaps.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;

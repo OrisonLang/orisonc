@@ -4407,3 +4407,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-11-28: Recurrence-local automatic cleanup now accepts every scalar or non-owning `DynamicArray<T>` element type
   recognized by the shared cleanup policy. Linked mixed-`UInt32`/`UInt64` coverage exercises distinct element widths;
   owned-element and owned-parameter recurrence cleanup remain rejected. No syntax or ABI changed.
+- 2026-11-28: Recurrence-local owned-element `DynamicArray<T>` values now use the existing authorized element-cleanup
+  walk before descriptor deallocation and zeroing. Linked coverage executes one owned payload cleanup per iteration,
+  and the final `.drop.done` block feeds the recurrence PHI. Owned DynamicArray parameters remain rejected. No syntax
+  or ABI changed.

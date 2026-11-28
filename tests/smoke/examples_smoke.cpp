@@ -51,7 +51,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 157> {
+    constexpr auto backend_examples = std::array<std::string_view, 158> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -188,6 +188,7 @@ auto main() -> int {
         "local_record_nested_record_assignment.or",
         "recur_dynamic_array_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
+        "recur_owned_dynamic_array_cleanup_main.or",
         "recur_scalar_deep_nested_main.or",
         "recur_scalar_if_main.or",
         "recur_scalar_main.or",
@@ -318,6 +319,29 @@ auto main() -> int {
         multiple_recur_cleanup_ir.ir_text.find(
             "%second.dynamic_array_cleanup",
             multiple_recur_phi_position
+        ) != std::string::npos
+    );
+
+    auto owned_recur_cleanup_ir = pipeline.emit_llvm(
+        examples / "recur_owned_dynamic_array_cleanup_main.or"
+    );
+    assert(!owned_recur_cleanup_ir.has_errors());
+    assert(
+        owned_recur_cleanup_ir.ir_text.find(
+            "call void @__orison_owned_cleanup.Payload.examples.recurowneddynamicarraycleanupmain"
+        ) != std::string::npos
+    );
+    assert(
+        owned_recur_cleanup_ir.ir_text.find(
+            ".drop.done:\n  call void @__orison_dynamic_array_deallocate"
+        ) != std::string::npos
+    );
+    auto owned_recur_phi_position = owned_recur_cleanup_ir.ir_text.find("value.recur.next = phi i32");
+    assert(owned_recur_phi_position != std::string::npos);
+    assert(
+        owned_recur_cleanup_ir.ir_text.find(
+            ".drop.done ]",
+            owned_recur_phi_position
         ) != std::string::npos
     );
 

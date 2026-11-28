@@ -4099,3 +4099,6 @@ representation.
 - 2026-11-28 Scalar recurrent exits now accept recurrence-local `DynamicArray<T>` descriptors for every scalar or
   non-owning element type recognized by the existing cleanup emitter. Mixed `UInt32` and `UInt64` linked coverage pins
   element-width-independent cleanup, while owned elements and owned parameters retain the automatic-cleanup boundary.
+- 2026-11-28 Scalar recurrent exits now route recurrence-local owned-element `DynamicArray<T>` values through the
+  existing authorized element-cleanup walk. The final `.drop.done` block deallocates and zeroes the descriptor before
+  feeding the shared-backedge PHIs. Owned DynamicArray parameters remain outside scalar recurrence lowering.

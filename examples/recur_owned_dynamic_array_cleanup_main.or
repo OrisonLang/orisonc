@@ -1,0 +1,15 @@
+package examples.recurowneddynamicarraycleanupmain
+
+record Payload
+    public value: UInt32
+
+function count_down(value: UInt32) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default =>
+            var values: DynamicArray<Payload> = DynamicArray()
+            values.push(Payload(value))
+            recur(value - 1 as UInt32)
+
+function main() -> UInt32
+    count_down(10 as UInt32)
