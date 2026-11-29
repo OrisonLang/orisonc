@@ -4115,3 +4115,6 @@ representation.
 - 2026-11-28 Recurrence-local and owned-parameter DynamicArray cleanup compose on one recurrent exit. Argument transfer
   occurs first, local cleanup follows, and replacement-only parameter cleanup runs last; the final cleanup exit feeds
   the backedge PHIs. A forwarding sibling cleans only its local value. Existing lowering required no change.
+- 2026-11-28 Recurrence now admits named record parameters when the shared recursive finalization query proves every
+  field trivial to finalize. Replacement and forwarding use aggregate PHIs and refreshed parameter storage without
+  cleanup IR. Records containing DynamicArray fields retain an explicit unsupported-parameter diagnostic.

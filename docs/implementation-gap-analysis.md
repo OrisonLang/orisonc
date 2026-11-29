@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit owned record parameter recurrence under the established replacement model, starting with a recursively trivial
-  record whose finalization requires no emitted cleanup.
+- Extend no-cleanup recurrence admission to fixed `Array<T, N>` parameters whose element type is recursively trivial
+  to finalize.

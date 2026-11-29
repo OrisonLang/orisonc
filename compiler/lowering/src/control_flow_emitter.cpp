@@ -588,36 +588,6 @@ auto emit_scoped_local_dynamic_array_cleanups(
     return true;
 }
 
-auto is_trivially_finalizable_source_type(
-    std::string_view source_type_name,
-    LoweringContext const& context,
-    std::unordered_set<std::string>& visiting
-) -> bool {
-    if (is_scalar_or_nonowning_source_type(source_type_name)) {
-        return true;
-    }
-    if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
-        return false;
-    }
-    if (auto element_source_type = array_element_source_type_name(source_type_name)) {
-        return is_trivially_finalizable_source_type(*element_source_type, context, visiting);
-    }
-
-    auto source_type = std::string {source_type_name};
-    auto record = context.records.find(source_type);
-    if (record == context.records.end() || !visiting.insert(source_type).second) {
-        return false;
-    }
-    auto result = std::ranges::all_of(
-        record->second.fields,
-        [&](LoweredRecordField const& field) {
-            return is_trivially_finalizable_source_type(field.source_type_name, context, visiting);
-        }
-    );
-    visiting.erase(source_type);
-    return result;
-}
-
 auto decimal_size_value(std::string_view text) -> std::optional<std::size_t> {
     auto value = std::size_t {};
     auto const* begin = text.data();
@@ -733,12 +703,7 @@ auto is_trivially_finalizable_aggregate_path_transfer(
         terminal_source_type = std::move(*element_source_type);
     }
 
-    auto visiting = std::unordered_set<std::string> {};
-    return is_trivially_finalizable_source_type(
-        terminal_source_type,
-        context.lowering,
-        visiting
-    );
+    return is_trivially_finalizable_source_type(terminal_source_type, context.lowering);
 }
 
 auto normalize_trivially_finalizable_aggregate_path_transfers(

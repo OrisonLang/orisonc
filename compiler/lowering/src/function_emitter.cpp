@@ -2577,8 +2577,11 @@ void emit_function_body(
             auto sequence = dynamic_sequence_source_type(source_type_name);
             auto const owned_dynamic_array_parameter =
                 sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
+            auto const trivially_finalizable_record_parameter =
+                context.lowering.records.contains(source_type_name) &&
+                is_trivially_finalizable_source_type(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
-                !owned_dynamic_array_parameter) {
+                !owned_dynamic_array_parameter && !trivially_finalizable_record_parameter) {
                 diagnostics.error(
                     function.body_statements.back().line,
                     "recur lowering does not yet support parameter type '" + source_type_name + "'"

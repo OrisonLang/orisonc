@@ -734,6 +734,12 @@ int main() {
             },
         },
     });
+    assert(orison::lowering::is_trivially_finalizable_source_type("UInt32", context));
+    assert(orison::lowering::is_trivially_finalizable_source_type("Bucket", context));
+    assert(orison::lowering::is_trivially_finalizable_source_type("Wrapper", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("IndexedBucket", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("Holder", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("Unknown", context));
     context.records.emplace("IndexConfig", orison::lowering::LoweredRecordLayout {
         .name = "IndexConfig",
         .llvm_type_name = "%record.IndexConfig",

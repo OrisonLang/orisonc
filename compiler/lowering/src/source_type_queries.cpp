@@ -28,6 +28,36 @@ auto source_type_name_for_record_constructor(
 
 namespace {
 
+auto is_trivially_finalizable_source_type_impl(
+    std::string_view source_type_name,
+    LoweringContext const& context,
+    std::unordered_set<std::string>& visiting
+) -> bool {
+    if (is_scalar_or_nonowning_source_type(source_type_name)) {
+        return true;
+    }
+    if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
+        return false;
+    }
+    if (auto element_source_type = array_element_source_type_name(source_type_name)) {
+        return is_trivially_finalizable_source_type_impl(*element_source_type, context, visiting);
+    }
+
+    auto source_type = std::string {source_type_name};
+    auto record = context.records.find(source_type);
+    if (record == context.records.end() || !visiting.insert(source_type).second) {
+        return false;
+    }
+    auto result = std::ranges::all_of(
+        record->second.fields,
+        [&](LoweredRecordField const& field) {
+            return is_trivially_finalizable_source_type_impl(field.source_type_name, context, visiting);
+        }
+    );
+    visiting.erase(source_type);
+    return result;
+}
+
 auto computed_dynamic_array_for_base_name(
     std::string_view cleanup_owner_name,
     FunctionLoweringState const& state
@@ -5001,6 +5031,14 @@ auto is_scalar_or_nonowning_source_type(std::string_view source_type_name) -> bo
         }
     }
     return false;
+}
+
+auto is_trivially_finalizable_source_type(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool {
+    auto visiting = std::unordered_set<std::string> {};
+    return is_trivially_finalizable_source_type_impl(source_type_name, context, visiting);
 }
 
 auto pointer_pointee_source_type_name(std::string_view type_name) -> std::optional<std::string> {

@@ -622,6 +622,11 @@ auto computed_dynamic_array_iterable_production_emission_gate_plan_report(
 
 auto is_scalar_or_nonowning_source_type(std::string_view source_type_name) -> bool;
 
+auto is_trivially_finalizable_source_type(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool;
+
 auto pointer_pointee_source_type_name(std::string_view type_name) -> std::optional<std::string>;
 
 auto maybe_payload_source_type_name(std::string_view type_name) -> std::optional<std::string>;

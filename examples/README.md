@@ -13,6 +13,7 @@
 `recur_owned_parameter_nested_edges_main.or` demonstrates mixed owned-parameter recurrence across nested final control.
 `recur_multiple_owned_parameters_main.or` demonstrates independent replacement and forwarding of two owned parameters.
 `recur_local_and_parameter_cleanup_main.or` demonstrates local cleanup composed with owned-parameter recurrence.
+`recur_trivial_record_parameter_main.or` demonstrates replacement and forwarding of a trivial owned record parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.
 `dynamic_array_owned_parameter.or` demonstrates owned-element `DynamicArray<Payload>` parameter transfer,

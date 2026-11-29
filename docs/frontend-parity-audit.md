@@ -4427,3 +4427,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   DynamicArray parameter. The replacement edge orders local cleanup before parameter cleanup and uses the parameter
   cleanup exit as its PHI predecessor; the forwarding edge cleans only the local value. No lowering, syntax, or ABI
   change was required.
+- 2026-11-28: Recursively trivial owned record parameters now recur through aggregate PHIs with replacement and
+  forwarding coverage. The recursive finalization proof moved into shared source-type queries and remains the single
+  policy used by final-control reconciliation and recurrence admission. Cleanup-bearing records remain rejected. No
+  syntax or ABI changed.

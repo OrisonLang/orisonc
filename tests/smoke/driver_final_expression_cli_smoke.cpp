@@ -399,20 +399,20 @@ auto main() -> int {
         recur_cleanup_path,
         std::vector<std::string_view> {
             "package demo.cli",
-            "record Payload",
-            "    public value: UInt32",
-            "function demo(value: UInt32, payload: Payload) -> UInt32",
+            "record Holder",
+            "    public values: DynamicArray<UInt32>",
+            "function demo(value: UInt32, holder: Holder) -> UInt32",
             "    switch value",
             "        0 => value",
             "        default =>",
-            "            recur(value - 1 as UInt32, payload)",
+            "            recur(value - 1 as UInt32, holder)",
         }
     );
     auto recur_cleanup_output = read_failing_command_output(
         executable.string() + " --emit-llvm " + recur_cleanup_path.string()
     );
     assert(
-        recur_cleanup_output.find("recur lowering does not yet support parameter type 'Payload'") !=
+        recur_cleanup_output.find("recur lowering does not yet support parameter type 'Holder'") !=
         std::string::npos
     );
 
