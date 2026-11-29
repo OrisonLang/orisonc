@@ -4431,3 +4431,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   forwarding coverage. The recursive finalization proof moved into shared source-type queries and remains the single
   policy used by final-control reconciliation and recurrence admission. Cleanup-bearing records remain rejected. No
   syntax or ABI changed.
+- 2026-11-28: Recursively trivial fixed-array parameters now recur through aggregate PHIs with replacement and
+  forwarding coverage. The same recursive finalization proof admits nested trivial element graphs and rejects arrays
+  whose elements contain DynamicArray fields. No syntax or ABI changed.

@@ -242,5 +242,4 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend no-cleanup recurrence admission to fixed `Array<T, N>` parameters whose element type is recursively trivial
-  to finalize.
+- Audit recursively trivial choice parameters for recurrence through the existing aggregate PHI model.

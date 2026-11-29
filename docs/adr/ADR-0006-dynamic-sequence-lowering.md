@@ -4118,3 +4118,6 @@ representation.
 - 2026-11-28 Recurrence now admits named record parameters when the shared recursive finalization query proves every
   field trivial to finalize. Replacement and forwarding use aggregate PHIs and refreshed parameter storage without
   cleanup IR. Records containing DynamicArray fields retain an explicit unsupported-parameter diagnostic.
+- 2026-11-28 Recurrence now admits fixed `Array<T, N>` parameters when the same recursive finalization query proves the
+  complete element graph trivial to finalize. Replacement and forwarding use aggregate PHIs and refreshed parameter
+  storage without cleanup IR. Arrays whose elements contain DynamicArray fields retain the unsupported diagnostic.

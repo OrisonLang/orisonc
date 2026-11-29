@@ -432,9 +432,9 @@ analysis, and lowering components.
   explicit lowering gaps.
 - Owned DynamicArray recurrence parameters use replacement semantics. Argument lowering first transfers each next
   owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
-  storage is refreshed from the recurrence-header PHI on every iteration. Named record parameters whose complete
-  field graph is recursively trivial to finalize use the same aggregate PHIs without cleanup IR. Cleanup-bearing
-  record parameters remain unsupported.
+  storage is refreshed from the recurrence-header PHI on every iteration. Named record and fixed-array parameters
+  whose complete element or field graph is recursively trivial to finalize use the same aggregate PHIs without
+  cleanup IR. Cleanup-bearing record and fixed-array parameters remain unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

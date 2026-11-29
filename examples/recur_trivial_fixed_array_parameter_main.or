@@ -1,0 +1,16 @@
+package examples.recurtrivialfixedarrayparametermain
+
+record Payload
+    public value: UInt32
+
+function cycle(value: UInt32, replace: Bool, values: Array<Payload, 2>) -> UInt32
+    switch value
+        0 => values[0 as UInt64].value + values[1 as UInt64].value - 3 as UInt32
+        default =>
+            if replace
+                recur(value - 1 as UInt32, false, [Payload(value), Payload(1 as UInt32)])
+            else
+                recur(value - 1 as UInt32, true, values)
+
+function main() -> UInt32
+    cycle(4 as UInt32, true, [Payload(7 as UInt32), Payload(8 as UInt32)])
