@@ -4423,3 +4423,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   replacement decisions on each backedge. Each edge forwards one descriptor, finalizes the other, and supplies both
   aggregate PHIs. Existing argument-transfer and parameter-cleanup collection required no lowering change. No syntax
   or ABI changed.
+- 2026-11-28: Recurrence-local owned DynamicArray cleanup now has compile-link-run composition coverage with an owned
+  DynamicArray parameter. The replacement edge orders local cleanup before parameter cleanup and uses the parameter
+  cleanup exit as its PHI predecessor; the forwarding edge cleans only the local value. No lowering, syntax, or ABI
+  change was required.

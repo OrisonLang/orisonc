@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Compose recurrence-local owned DynamicArray cleanup with owned-parameter replacement and forwarding on the same
-  backedge, validating cleanup order and the final PHI predecessor.
+- Audit owned record parameter recurrence under the established replacement model, starting with a recursively trivial
+  record whose finalization requires no emitted cleanup.

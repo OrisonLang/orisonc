@@ -1,0 +1,22 @@
+package examples.recurlocalandparametercleanupmain
+
+record Payload
+    public value: UInt32
+
+function cycle(value: UInt32, replace: Bool, items: DynamicArray<Payload>) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default =>
+            var scratch: DynamicArray<Payload> = DynamicArray()
+            scratch.push(Payload(value))
+            if replace
+                var next: DynamicArray<Payload> = DynamicArray()
+                next.push(Payload(value + 1 as UInt32))
+                recur(value - 1 as UInt32, false, next)
+            else
+                recur(value - 1 as UInt32, true, items)
+
+function main() -> UInt32
+    var items: DynamicArray<Payload> = DynamicArray()
+    items.push(Payload(19 as UInt32))
+    cycle(8 as UInt32, true, items)

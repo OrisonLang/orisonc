@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 161> {
+    constexpr auto backend_examples = std::array<std::string_view, 162> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -188,6 +188,7 @@ auto main() -> int {
         "local_record_nested_record_addressing.or",
         "local_record_nested_record_assignment.or",
         "recur_dynamic_array_cleanup_main.or",
+        "recur_local_and_parameter_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
@@ -482,6 +483,63 @@ auto main() -> int {
     );
     assert(
         right_phi_text.find("%right.recur.current, %left.dynamic_array_cleanup") != std::string::npos
+    );
+
+    auto composed_recur_cleanup_ir = pipeline.emit_llvm(
+        examples / "recur_local_and_parameter_cleanup_main.or"
+    );
+    assert(!composed_recur_cleanup_ir.has_errors());
+    auto composed_cycle_function = composed_recur_cleanup_ir.ir_text.find("define i32 @cycle");
+    auto composed_cycle_backedge = composed_recur_cleanup_ir.ir_text.find(
+        "recur.backedge:",
+        composed_cycle_function
+    );
+    assert(composed_cycle_function != std::string::npos);
+    assert(composed_cycle_backedge != std::string::npos);
+    auto composed_items_phi = composed_recur_cleanup_ir.ir_text.find(
+        "items.recur.next = phi { ptr, i64, i64 }",
+        composed_cycle_backedge
+    );
+    assert(composed_items_phi != std::string::npos);
+    auto composed_items_phi_end = composed_recur_cleanup_ir.ir_text.find('\n', composed_items_phi);
+    assert(composed_items_phi_end != std::string::npos);
+    auto composed_items_phi_text = composed_recur_cleanup_ir.ir_text.substr(
+        composed_items_phi,
+        composed_items_phi_end - composed_items_phi
+    );
+    assert(std::ranges::count(composed_items_phi_text, '[') == 2);
+    assert(composed_items_phi_text.find("%items.recur.current, %scratch.dynamic_array_cleanup") != std::string::npos);
+    assert(composed_items_phi_text.find("%items.dynamic_array_cleanup") != std::string::npos);
+    auto replacement_arm = composed_recur_cleanup_ir.ir_text.find("if.then.", composed_cycle_function);
+    auto replacement_local_cleanup = composed_recur_cleanup_ir.ir_text.find(
+        "scratch.dynamic_array_cleanup",
+        replacement_arm
+    );
+    auto replacement_parameter_cleanup = composed_recur_cleanup_ir.ir_text.find(
+        "items.dynamic_array_cleanup",
+        replacement_local_cleanup
+    );
+    assert(replacement_arm != std::string::npos);
+    assert(replacement_local_cleanup != std::string::npos);
+    assert(replacement_parameter_cleanup != std::string::npos);
+    assert(replacement_local_cleanup < replacement_parameter_cleanup);
+    assert(replacement_parameter_cleanup < composed_cycle_backedge);
+    auto forwarding_arm = composed_recur_cleanup_ir.ir_text.find(
+        "\nif.else.",
+        replacement_parameter_cleanup
+    );
+    auto forwarding_local_cleanup = composed_recur_cleanup_ir.ir_text.find(
+        "scratch.dynamic_array_cleanup",
+        forwarding_arm
+    );
+    assert(forwarding_arm != std::string::npos);
+    assert(forwarding_local_cleanup != std::string::npos);
+    assert(forwarding_local_cleanup < composed_cycle_backedge);
+    assert(
+        composed_recur_cleanup_ir.ir_text.find(
+            "items.dynamic_array_cleanup",
+            forwarding_local_cleanup
+        ) > composed_cycle_backedge
     );
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
