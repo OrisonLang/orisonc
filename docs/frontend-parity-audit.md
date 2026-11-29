@@ -4415,3 +4415,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   finalizes the unconsumed current descriptor after next-argument evaluation; direct forwarding transfers the current
   descriptor without edge cleanup. Linked coverage executes both paths. Other owned aggregate parameter types remain
   rejected. No syntax or ABI changed.
+- 2026-11-28: Mixed owned-parameter recurrence now has compile-link-run coverage across nested final control. Four
+  recurrent exits independently select direct forwarding or replacement cleanup and feed one aggregate backedge PHI.
+  Existing branch-state restoration handled the sibling ownership states without a lowering change. No syntax or ABI
+  changed.

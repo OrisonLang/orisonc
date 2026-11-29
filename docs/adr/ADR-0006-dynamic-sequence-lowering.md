@@ -4106,3 +4106,6 @@ representation.
   transferred first; each unconsumed current parameter is then finalized before its replacement descriptor enters the
   backedge. Direct forwarding preserves the descriptor until final function exit. Other owned aggregate parameters
   remain rejected.
+- 2026-11-28 Nested final-control recurrence preserves owned DynamicArray parameter state independently for every
+  sibling exit. Four-backedge coverage mixes two forwarding edges with two replacement-cleanup edges through nested
+  `switch`, `if`, and `switch` control. Existing branch snapshots required no lowering change.

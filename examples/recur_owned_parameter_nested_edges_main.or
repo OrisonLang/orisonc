@@ -1,0 +1,30 @@
+package examples.recurownedparameternestededgesmain
+
+record Payload
+    public value: UInt32
+
+function cycle(value: UInt32, replace: Bool, items: DynamicArray<Payload>) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default =>
+            if replace
+                switch value
+                    1 => recur(0 as UInt32, false, items)
+                    default =>
+                        var next: DynamicArray<Payload> = DynamicArray()
+                        next.push(Payload(value))
+                        recur(value - 1 as UInt32, false, next)
+            else
+                switch value
+                    1 =>
+                        var next: DynamicArray<Payload> = DynamicArray()
+                        next.push(Payload(value))
+                        recur(0 as UInt32, true, next)
+                    default => recur(value - 1 as UInt32, true, items)
+
+function main() -> UInt32
+    var even: DynamicArray<Payload> = DynamicArray()
+    var odd: DynamicArray<Payload> = DynamicArray()
+    even.push(Payload(8 as UInt32))
+    odd.push(Payload(7 as UInt32))
+    cycle(8 as UInt32, true, even) + cycle(7 as UInt32, true, odd)

@@ -3,6 +3,7 @@
 #include "orison/pipeline/compile_pipeline.hpp"
 #include "orison/lowering/llvm_object_emitter.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <cstdlib>
@@ -51,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 159> {
+    constexpr auto backend_examples = std::array<std::string_view, 160> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -189,6 +190,7 @@ auto main() -> int {
         "recur_dynamic_array_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
+        "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
         "recur_scalar_deep_nested_main.or",
         "recur_scalar_if_main.or",
@@ -396,6 +398,46 @@ auto main() -> int {
             forwarding_recur_block
         ) > forwarding_backedge
     );
+
+    auto nested_owned_parameter_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_parameter_nested_edges_main.or"
+    );
+    assert(!nested_owned_parameter_recur_ir.has_errors());
+    auto nested_cycle_function = nested_owned_parameter_recur_ir.ir_text.find("define i32 @cycle");
+    auto nested_cycle_backedge = nested_owned_parameter_recur_ir.ir_text.find(
+        "recur.backedge:",
+        nested_cycle_function
+    );
+    assert(nested_cycle_function != std::string::npos);
+    assert(nested_cycle_backedge != std::string::npos);
+    auto nested_items_phi = nested_owned_parameter_recur_ir.ir_text.find(
+        "items.recur.next = phi { ptr, i64, i64 }",
+        nested_cycle_backedge
+    );
+    assert(nested_items_phi != std::string::npos);
+    assert(
+        nested_owned_parameter_recur_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate",
+            nested_cycle_function
+        ) < nested_cycle_backedge
+    );
+    auto nested_items_phi_end = nested_owned_parameter_recur_ir.ir_text.find('\n', nested_items_phi);
+    assert(nested_items_phi_end != std::string::npos);
+    auto nested_items_phi_text = nested_owned_parameter_recur_ir.ir_text.substr(
+        nested_items_phi,
+        nested_items_phi_end - nested_items_phi
+    );
+    assert(std::ranges::count(nested_items_phi_text, '[') == 4);
+    auto first_forwarded_input = nested_items_phi_text.find("%items.recur.current");
+    assert(first_forwarded_input != std::string::npos);
+    auto second_forwarded_input = nested_items_phi_text.find("%items.recur.current", first_forwarded_input + 1);
+    assert(second_forwarded_input != std::string::npos);
+    assert(nested_items_phi_text.find("%items.recur.current", second_forwarded_input + 1) == std::string::npos);
+    auto first_cleanup_input = nested_items_phi_text.find(".drop.done");
+    assert(first_cleanup_input != std::string::npos);
+    auto second_cleanup_input = nested_items_phi_text.find(".drop.done", first_cleanup_input + 1);
+    assert(second_cleanup_input != std::string::npos);
+    assert(nested_items_phi_text.find(".drop.done", second_cleanup_input + 1) == std::string::npos);
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
     assert(!view_descriptor_ir.has_errors());

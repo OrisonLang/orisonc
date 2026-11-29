@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend owned DynamicArray parameter recurrence coverage to multiple recurrent exits and mixed forwarding/replacement
-  edges, validating cleanup and ownership-state isolation across nested final control flow.
+- Extend recurrence to multiple owned DynamicArray parameters, validating independent forwarding and replacement of
+  each parameter on the same backedge.
