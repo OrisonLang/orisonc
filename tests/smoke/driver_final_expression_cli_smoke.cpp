@@ -394,25 +394,25 @@ auto main() -> int {
     assert(deep_recur_output.find("value.recur.next = phi i32") != std::string::npos);
     assert(deep_recur_output.find("%switch.case.2.0 ]") != std::string::npos);
 
-    auto recur_cleanup_path = smoke_temp_root / "orison_cli_recur_owned_parameter_cleanup.or";
+    auto recur_cleanup_path = smoke_temp_root / "orison_cli_recur_owned_record_parameter.or";
     write_lines(
         recur_cleanup_path,
         std::vector<std::string_view> {
             "package demo.cli",
             "record Payload",
             "    public value: UInt32",
-            "function demo(value: UInt32, values: DynamicArray<Payload>) -> UInt32",
+            "function demo(value: UInt32, payload: Payload) -> UInt32",
             "    switch value",
             "        0 => value",
             "        default =>",
-            "            recur(value - 1 as UInt32, values)",
+            "            recur(value - 1 as UInt32, payload)",
         }
     );
     auto recur_cleanup_output = read_failing_command_output(
         executable.string() + " --emit-llvm " + recur_cleanup_path.string()
     );
     assert(
-        recur_cleanup_output.find("scalar recur lowering does not yet support parameter type 'DynamicArray<Payload>'") !=
+        recur_cleanup_output.find("recur lowering does not yet support parameter type 'Payload'") !=
         std::string::npos
     );
 

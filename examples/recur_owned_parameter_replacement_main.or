@@ -1,0 +1,24 @@
+package examples.recurownedparameterreplacementmain
+
+record Payload
+    public value: UInt32
+
+function replace_countdown(value: UInt32, items: DynamicArray<Payload>) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default =>
+            var next: DynamicArray<Payload> = DynamicArray()
+            next.push(Payload(value))
+            recur(value - 1 as UInt32, next)
+
+function forward_countdown(value: UInt32, items: DynamicArray<Payload>) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default => recur(value - 1 as UInt32, items)
+
+function main() -> UInt32
+    var first: DynamicArray<Payload> = DynamicArray()
+    var second: DynamicArray<Payload> = DynamicArray()
+    first.push(Payload(7 as UInt32))
+    second.push(Payload(11 as UInt32))
+    replace_countdown(4 as UInt32, first) + forward_countdown(4 as UInt32, second)

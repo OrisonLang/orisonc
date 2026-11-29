@@ -51,7 +51,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 158> {
+    constexpr auto backend_examples = std::array<std::string_view, 159> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -189,6 +189,7 @@ auto main() -> int {
         "recur_dynamic_array_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
+        "recur_owned_parameter_replacement_main.or",
         "recur_scalar_deep_nested_main.or",
         "recur_scalar_if_main.or",
         "recur_scalar_main.or",
@@ -343,6 +344,57 @@ auto main() -> int {
             ".drop.done ]",
             owned_recur_phi_position
         ) != std::string::npos
+    );
+
+    auto owned_parameter_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_parameter_replacement_main.or"
+    );
+    assert(!owned_parameter_recur_ir.has_errors());
+    assert(
+        owned_parameter_recur_ir.ir_text.find(
+            "%items.recur.current = phi { ptr, i64, i64 }"
+        ) != std::string::npos
+    );
+    assert(
+        owned_parameter_recur_ir.ir_text.find(
+            "store { ptr, i64, i64 } %items.recur.current, ptr %items.addr"
+        ) != std::string::npos
+    );
+    auto replacement_function = owned_parameter_recur_ir.ir_text.find("define i32 @replace_countdown");
+    auto forwarding_function = owned_parameter_recur_ir.ir_text.find("define i32 @forward_countdown");
+    assert(replacement_function != std::string::npos);
+    assert(forwarding_function != std::string::npos);
+    auto replacement_backedge = owned_parameter_recur_ir.ir_text.find("recur.backedge:", replacement_function);
+    auto forwarding_backedge = owned_parameter_recur_ir.ir_text.find("recur.backedge:", forwarding_function);
+    assert(replacement_backedge != std::string::npos);
+    assert(forwarding_backedge != std::string::npos);
+    auto replacement_recur_block = owned_parameter_recur_ir.ir_text.rfind(
+        "switch.default.",
+        replacement_backedge
+    );
+    auto forwarding_recur_block = owned_parameter_recur_ir.ir_text.rfind(
+        "switch.default.",
+        forwarding_backedge
+    );
+    assert(replacement_recur_block > replacement_function);
+    assert(forwarding_recur_block > forwarding_function);
+    assert(
+        owned_parameter_recur_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate",
+            replacement_recur_block
+        ) < replacement_backedge
+    );
+    assert(
+        owned_parameter_recur_ir.ir_text.find(
+            "items.recur.next = phi { ptr, i64, i64 }",
+            replacement_backedge
+        ) != std::string::npos
+    );
+    assert(
+        owned_parameter_recur_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate",
+            forwarding_recur_block
+        ) > forwarding_backedge
     );
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");

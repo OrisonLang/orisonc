@@ -4411,3 +4411,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   walk before descriptor deallocation and zeroing. Linked coverage executes one owned payload cleanup per iteration,
   and the final `.drop.done` block feeds the recurrence PHI. Owned DynamicArray parameters remain rejected. No syntax
   or ABI changed.
+- 2026-11-28: Owned DynamicArray parameters now recur through aggregate PHIs with replacement semantics. Replacement
+  finalizes the unconsumed current descriptor after next-argument evaluation; direct forwarding transfers the current
+  descriptor without edge cleanup. Linked coverage executes both paths. Other owned aggregate parameter types remain
+  rejected. No syntax or ABI changed.

@@ -4102,3 +4102,7 @@ representation.
 - 2026-11-28 Scalar recurrent exits now route recurrence-local owned-element `DynamicArray<T>` values through the
   existing authorized element-cleanup walk. The final `.drop.done` block deallocates and zeroes the descriptor before
   feeding the shared-backedge PHIs. Owned DynamicArray parameters remain outside scalar recurrence lowering.
+- 2026-11-28 Owned DynamicArray recurrence parameters now have replacement semantics. Next arguments are evaluated and
+  transferred first; each unconsumed current parameter is then finalized before its replacement descriptor enters the
+  backedge. Direct forwarding preserves the descriptor until final function exit. Other owned aggregate parameters
+  remain rejected.

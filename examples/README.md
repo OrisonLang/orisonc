@@ -9,6 +9,7 @@
 `recur_dynamic_array_cleanup_main.or` demonstrates automatic recurrence-local DynamicArray cleanup.
 `recur_multiple_dynamic_array_cleanup_main.or` demonstrates ordered cleanup of mixed scalar recurrence-local arrays.
 `recur_owned_dynamic_array_cleanup_main.or` demonstrates recurrence-local owned-element array cleanup.
+`recur_owned_parameter_replacement_main.or` demonstrates owned-parameter replacement and forwarding across recurrence.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.
 `dynamic_array_owned_parameter.or` demonstrates owned-element `DynamicArray<Payload>` parameter transfer,

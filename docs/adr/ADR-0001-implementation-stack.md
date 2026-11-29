@@ -430,6 +430,10 @@ analysis, and lowering components.
   including authorized per-element cleanup for owned element types,
   after evaluating recur arguments and before entering the backedge. Other pending cleanup responsibilities remain
   explicit lowering gaps.
+- Owned DynamicArray recurrence parameters use replacement semantics. Argument lowering first transfers each next
+  owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
+  storage is refreshed from the recurrence-header PHI on every iteration. Other owned aggregate parameters remain
+  unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

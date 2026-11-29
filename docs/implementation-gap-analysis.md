@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit recurrence over owned parameters as a separate ownership model. Define whether each backedge replaces,
-  transfers, or retains the current parameter value before extending recurrence beyond scalar and non-owning values.
+- Extend owned DynamicArray parameter recurrence coverage to multiple recurrent exits and mixed forwarding/replacement
+  edges, validating cleanup and ownership-state isolation across nested final control flow.

@@ -2034,6 +2034,14 @@ auto lower_direct_final_recur_statement(
             return false;
         }
         arguments.push_back(std::move(*argument));
+        if (source_type_name.has_value() &&
+            dynamic_array_element_source_type_name(*source_type_name).has_value()) {
+            release_moved_owned_cleanup_expression(
+                statement.arguments[index],
+                context.lowering,
+                session.state
+            );
+        }
     }
 
     auto recurrence_cleanup_output = std::ostringstream {};
@@ -2078,6 +2086,25 @@ auto lower_direct_final_recur_statement(
             diagnostics.error(statement.line, "recur currently requires no pending automatic cleanup");
             return false;
         }
+    }
+
+    auto recurrence_parameter_cleanup_owners = std::vector<std::string> {};
+    for (auto const& parameter : function.parameters) {
+        auto source_type = session.state.source_type_names.find(parameter.name);
+        if (source_type != session.state.source_type_names.end() &&
+            dynamic_array_element_source_type_name(source_type->second).has_value() &&
+            !is_owned_binding_consumed(session.state.ownership_transfers, parameter.name)) {
+            recurrence_parameter_cleanup_owners.push_back(parameter.name);
+        }
+    }
+    if (!emit_bound_dynamic_array_parameter_cleanups_for_names(
+            context,
+            session,
+            recurrence_cleanup_output,
+            recurrence_parameter_cleanup_owners
+        )) {
+        diagnostics.error(statement.line, "recur could not finalize a replaced owned parameter");
+        return false;
     }
 
     auto state_after_recurrence_cleanup = session.state;
@@ -2547,10 +2574,14 @@ void emit_function_body(
             auto const& llvm_type = signature.parameter_types[index];
             auto const scalar_llvm_type = llvm_type == "ptr" || llvm_type == "float" || llvm_type == "double" ||
                 (llvm_type.starts_with("i") && llvm_type.size() > 1);
-            if (!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) {
+            auto sequence = dynamic_sequence_source_type(source_type_name);
+            auto const owned_dynamic_array_parameter =
+                sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
+            if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
+                !owned_dynamic_array_parameter) {
                 diagnostics.error(
                     function.body_statements.back().line,
-                    "scalar recur lowering does not yet support parameter type '" + source_type_name + "'"
+                    "recur lowering does not yet support parameter type '" + source_type_name + "'"
                 );
                 return;
             }
@@ -2635,7 +2666,9 @@ void emit_function_body(
                 function.parameters[index].name,
                 LoweredExpression {
                     .type = signature.parameter_types[index],
-                    .value = llvm_local_value_name(function.parameters[index].name),
+                    .value = has_final_recur
+                        ? llvm_local_value_name(function.parameters[index].name + ".recur.current")
+                        : llvm_local_value_name(function.parameters[index].name),
                     .signedness = signature.parameter_signedness[index],
                 },
                 session,
