@@ -4121,3 +4121,6 @@ representation.
 - 2026-11-28 Recurrence now admits fixed `Array<T, N>` parameters when the same recursive finalization query proves the
   complete element graph trivial to finalize. Replacement and forwarding use aggregate PHIs and refreshed parameter
   storage without cleanup IR. Arrays whose elements contain DynamicArray fields retain the unsupported diagnostic.
+- 2026-11-28 Recurrence now admits choice parameters when every variant payload is recursively trivial to finalize.
+  Trivial choices skip the DynamicArray payload cleanup prelude, so replacement and forwarding use aggregate PHIs
+  without false pending-cleanup output. Choices with DynamicArray payload descendants remain unsupported.

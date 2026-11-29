@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 164> {
+    constexpr auto backend_examples = std::array<std::string_view, 165> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -194,6 +194,7 @@ auto main() -> int {
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
+        "recur_trivial_choice_parameter_main.or",
         "recur_trivial_fixed_array_parameter_main.or",
         "recur_trivial_record_parameter_main.or",
         "recur_scalar_deep_nested_main.or",
@@ -613,6 +614,41 @@ auto main() -> int {
     assert(trivial_array_next_phi_text.find("%values.recur.current") != std::string::npos);
     assert(trivial_array_cycle_ir.find("call void @__orison_owned_cleanup") == std::string::npos);
     assert(trivial_array_cycle_ir.find("call void @__orison_dynamic_array_deallocate") == std::string::npos);
+
+    auto trivial_choice_recur_ir = pipeline.emit_llvm(
+        examples / "recur_trivial_choice_parameter_main.or"
+    );
+    assert(!trivial_choice_recur_ir.has_errors());
+    auto trivial_choice_cycle = trivial_choice_recur_ir.ir_text.find("define i32 @cycle");
+    auto trivial_choice_main = trivial_choice_recur_ir.ir_text.find("define i32 @main", trivial_choice_cycle);
+    assert(trivial_choice_cycle != std::string::npos);
+    assert(trivial_choice_main != std::string::npos);
+    auto trivial_choice_cycle_ir = trivial_choice_recur_ir.ir_text.substr(
+        trivial_choice_cycle,
+        trivial_choice_main - trivial_choice_cycle
+    );
+    assert(trivial_choice_cycle_ir.find("%state.recur.current = phi { i32, i32 }") != std::string::npos);
+    assert(
+        trivial_choice_cycle_ir.find(
+            "store { i32, i32 } %state.recur.current, ptr %state.addr"
+        ) != std::string::npos
+    );
+    auto trivial_choice_next_phi = trivial_choice_cycle_ir.find(
+        "%state.recur.next = phi { i32, i32 }"
+    );
+    assert(trivial_choice_next_phi != std::string::npos);
+    auto trivial_choice_next_phi_end = trivial_choice_cycle_ir.find('\n', trivial_choice_next_phi);
+    assert(trivial_choice_next_phi_end != std::string::npos);
+    auto trivial_choice_next_phi_text = trivial_choice_cycle_ir.substr(
+        trivial_choice_next_phi,
+        trivial_choice_next_phi_end - trivial_choice_next_phi
+    );
+    assert(trivial_choice_next_phi_text.find("%if.then.") != std::string::npos);
+    assert(trivial_choice_next_phi_text.find("%if.else.") != std::string::npos);
+    assert(trivial_choice_next_phi_text.find("%state.recur.current") != std::string::npos);
+    assert(trivial_choice_cycle_ir.find("choice_dynamic_array_cleanup") == std::string::npos);
+    assert(trivial_choice_cycle_ir.find("call void @__orison_owned_cleanup") == std::string::npos);
+    assert(trivial_choice_cycle_ir.find("call void @__orison_dynamic_array_deallocate") == std::string::npos);
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
     assert(!view_descriptor_ir.has_errors());

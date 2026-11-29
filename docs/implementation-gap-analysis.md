@@ -242,4 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit recursively trivial choice parameters for recurrence through the existing aggregate PHI model.
+- Audit cleanup-bearing record recurrence under the established replacement model, beginning with one direct
+  DynamicArray field.

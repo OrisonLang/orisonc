@@ -44,16 +44,35 @@ auto is_trivially_finalizable_source_type_impl(
     }
 
     auto source_type = std::string {source_type_name};
-    auto record = context.records.find(source_type);
-    if (record == context.records.end() || !visiting.insert(source_type).second) {
+    if (!visiting.insert(source_type).second) {
         return false;
     }
-    auto result = std::ranges::all_of(
-        record->second.fields,
-        [&](LoweredRecordField const& field) {
-            return is_trivially_finalizable_source_type_impl(field.source_type_name, context, visiting);
-        }
-    );
+    auto record = context.records.find(source_type);
+    auto result = false;
+    if (record != context.records.end()) {
+        result = std::ranges::all_of(
+            record->second.fields,
+            [&](LoweredRecordField const& field) {
+                return is_trivially_finalizable_source_type_impl(field.source_type_name, context, visiting);
+            }
+        );
+    } else if (auto choice = context.choices.find(source_type); choice != context.choices.end()) {
+        result = std::ranges::all_of(
+            choice->second.variants,
+            [&](LoweredChoiceVariant const& variant) {
+                return std::ranges::all_of(
+                    variant.payloads,
+                    [&](LoweredChoicePayload const& payload) {
+                        return is_trivially_finalizable_source_type_impl(
+                            payload.source_type_name,
+                            context,
+                            visiting
+                        );
+                    }
+                );
+            }
+        );
+    }
     visiting.erase(source_type);
     return result;
 }

@@ -1252,6 +1252,9 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
         if (choice == context.lowering.choices.end() || choice->second.llvm_type_name == "i32") {
             continue;
         }
+        if (is_trivially_finalizable_source_type(source_type->second, context.lowering)) {
+            continue;
+        }
         auto storage = aggregate_storage_for_name(name, session.state);
         if (!storage.has_value()) {
             continue;

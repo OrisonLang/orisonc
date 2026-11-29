@@ -1,0 +1,22 @@
+package examples.recurtrivialchoiceparametermain
+
+choice State
+    Ready(value: UInt32)
+    Waiting(value: UInt32)
+
+function score(state: State) -> UInt32
+    switch state
+        Ready(value) => value
+        Waiting(value) => value
+
+function cycle(value: UInt32, replace: Bool, state: State) -> UInt32
+    switch value
+        0 => score(state) - 2 as UInt32
+        default =>
+            if replace
+                recur(value - 1 as UInt32, false, Ready(value))
+            else
+                recur(value - 1 as UInt32, true, state)
+
+function main() -> UInt32
+    cycle(4 as UInt32, true, Waiting(8 as UInt32))

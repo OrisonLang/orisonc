@@ -4434,3 +4434,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-11-28: Recursively trivial fixed-array parameters now recur through aggregate PHIs with replacement and
   forwarding coverage. The same recursive finalization proof admits nested trivial element graphs and rejects arrays
   whose elements contain DynamicArray fields. No syntax or ABI changed.
+- 2026-11-28: Recursively trivial choice parameters now recur through aggregate PHIs with replacement and forwarding
+  coverage. The shared proof traverses every variant payload, and trivial choices no longer emit a no-op DynamicArray
+  payload cleanup prelude. Choices with DynamicArray payload descendants remain rejected. No syntax or ABI changed.

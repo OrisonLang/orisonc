@@ -439,6 +439,30 @@ auto main() -> int {
         ) != std::string::npos
     );
 
+    auto recur_choice_cleanup_path = smoke_temp_root / "orison_cli_recur_owned_choice_parameter.or";
+    write_lines(
+        recur_choice_cleanup_path,
+        std::vector<std::string_view> {
+            "package demo.cli",
+            "choice Buffered",
+            "    Ready(values: DynamicArray<UInt32>)",
+            "    Empty",
+            "function demo(value: UInt32, buffer: Buffered) -> UInt32",
+            "    switch value",
+            "        0 => value",
+            "        default =>",
+            "            recur(value - 1 as UInt32, buffer)",
+        }
+    );
+    auto recur_choice_cleanup_output = read_failing_command_output(
+        executable.string() + " --emit-llvm " + recur_choice_cleanup_path.string()
+    );
+    assert(
+        recur_choice_cleanup_output.find(
+            "recur lowering does not yet support parameter type 'Buffered'"
+        ) != std::string::npos
+    );
+
     std::filesystem::remove_all(smoke_temp_root);
     return 0;
 }

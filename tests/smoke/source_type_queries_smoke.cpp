@@ -1043,6 +1043,8 @@ int main() {
             },
         },
     });
+    assert(orison::lowering::is_trivially_finalizable_source_type("Result", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("Packet", context));
     context.methods.push_back(orison::lowering::LoweredMethodSignature {
         .receiver_type_name = "Box<UInt32>",
         .method_name = "bump",

@@ -2579,6 +2579,7 @@ void emit_function_body(
                 sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
             auto const trivially_finalizable_aggregate_parameter =
                 (context.lowering.records.contains(source_type_name) ||
+                 context.lowering.choices.contains(source_type_name) ||
                  array_element_source_type_name(source_type_name).has_value()) &&
                 is_trivially_finalizable_source_type(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
