@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 160> {
+    constexpr auto backend_examples = std::array<std::string_view, 161> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -189,6 +189,7 @@ auto main() -> int {
         "local_record_nested_record_assignment.or",
         "recur_dynamic_array_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
+        "recur_multiple_owned_parameters_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
@@ -438,6 +439,50 @@ auto main() -> int {
     auto second_cleanup_input = nested_items_phi_text.find(".drop.done", first_cleanup_input + 1);
     assert(second_cleanup_input != std::string::npos);
     assert(nested_items_phi_text.find(".drop.done", second_cleanup_input + 1) == std::string::npos);
+
+    auto multiple_owned_parameter_recur_ir = pipeline.emit_llvm(
+        examples / "recur_multiple_owned_parameters_main.or"
+    );
+    assert(!multiple_owned_parameter_recur_ir.has_errors());
+    auto multiple_cycle_function = multiple_owned_parameter_recur_ir.ir_text.find("define i32 @cycle");
+    auto multiple_cycle_backedge = multiple_owned_parameter_recur_ir.ir_text.find(
+        "recur.backedge:",
+        multiple_cycle_function
+    );
+    assert(multiple_cycle_function != std::string::npos);
+    assert(multiple_cycle_backedge != std::string::npos);
+    auto left_phi = multiple_owned_parameter_recur_ir.ir_text.find(
+        "left.recur.next = phi { ptr, i64, i64 }",
+        multiple_cycle_backedge
+    );
+    auto right_phi = multiple_owned_parameter_recur_ir.ir_text.find(
+        "right.recur.next = phi { ptr, i64, i64 }",
+        multiple_cycle_backedge
+    );
+    assert(left_phi != std::string::npos);
+    assert(right_phi != std::string::npos);
+    auto left_phi_end = multiple_owned_parameter_recur_ir.ir_text.find('\n', left_phi);
+    auto right_phi_end = multiple_owned_parameter_recur_ir.ir_text.find('\n', right_phi);
+    assert(left_phi_end != std::string::npos);
+    assert(right_phi_end != std::string::npos);
+    auto left_phi_text = multiple_owned_parameter_recur_ir.ir_text.substr(left_phi, left_phi_end - left_phi);
+    auto right_phi_text = multiple_owned_parameter_recur_ir.ir_text.substr(right_phi, right_phi_end - right_phi);
+    assert(std::ranges::count(left_phi_text, '[') == 2);
+    assert(std::ranges::count(right_phi_text, '[') == 2);
+    auto forwarded_left = left_phi_text.find("%left.recur.current");
+    auto forwarded_right = right_phi_text.find("%right.recur.current");
+    assert(forwarded_left != std::string::npos);
+    assert(forwarded_right != std::string::npos);
+    assert(left_phi_text.find("%left.recur.current", forwarded_left + 1) == std::string::npos);
+    assert(right_phi_text.find("%right.recur.current", forwarded_right + 1) == std::string::npos);
+    assert(left_phi_text.find("%left.dynamic_array_cleanup") != std::string::npos);
+    assert(right_phi_text.find("%right.dynamic_array_cleanup") != std::string::npos);
+    assert(
+        left_phi_text.find("%left.recur.current, %right.dynamic_array_cleanup") != std::string::npos
+    );
+    assert(
+        right_phi_text.find("%right.recur.current, %left.dynamic_array_cleanup") != std::string::npos
+    );
 
     auto view_descriptor_ir = pipeline.emit_llvm(examples / "view_descriptor_reads.or");
     assert(!view_descriptor_ir.has_errors());

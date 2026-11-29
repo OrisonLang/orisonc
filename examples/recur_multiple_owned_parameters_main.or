@@ -1,0 +1,24 @@
+package examples.recurmultipleownedparametersmain
+
+record Payload
+    public value: UInt32
+
+function cycle(value: UInt32, replace_left: Bool, left: DynamicArray<Payload>, right: DynamicArray<Payload>) -> UInt32
+    switch value
+        0 => 0 as UInt32
+        default =>
+            if replace_left
+                var next_left: DynamicArray<Payload> = DynamicArray()
+                next_left.push(Payload(value))
+                recur(value - 1 as UInt32, false, next_left, right)
+            else
+                var next_right: DynamicArray<Payload> = DynamicArray()
+                next_right.push(Payload(value))
+                recur(value - 1 as UInt32, true, left, next_right)
+
+function main() -> UInt32
+    var left: DynamicArray<Payload> = DynamicArray()
+    var right: DynamicArray<Payload> = DynamicArray()
+    left.push(Payload(13 as UInt32))
+    right.push(Payload(17 as UInt32))
+    cycle(8 as UInt32, true, left, right)

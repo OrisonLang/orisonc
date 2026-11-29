@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend recurrence to multiple owned DynamicArray parameters, validating independent forwarding and replacement of
-  each parameter on the same backedge.
+- Compose recurrence-local owned DynamicArray cleanup with owned-parameter replacement and forwarding on the same
+  backedge, validating cleanup order and the final PHI predecessor.

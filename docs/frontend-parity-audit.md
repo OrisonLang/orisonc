@@ -4419,3 +4419,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   recurrent exits independently select direct forwarding or replacement cleanup and feed one aggregate backedge PHI.
   Existing branch-state restoration handled the sibling ownership states without a lowering change. No syntax or ABI
   changed.
+- 2026-11-28: Two owned DynamicArray recurrence parameters now have compile-link-run coverage with independent
+  replacement decisions on each backedge. Each edge forwards one descriptor, finalizes the other, and supplies both
+  aggregate PHIs. Existing argument-transfer and parameter-cleanup collection required no lowering change. No syntax
+  or ABI changed.

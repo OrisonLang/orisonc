@@ -4109,3 +4109,6 @@ representation.
 - 2026-11-28 Nested final-control recurrence preserves owned DynamicArray parameter state independently for every
   sibling exit. Four-backedge coverage mixes two forwarding edges with two replacement-cleanup edges through nested
   `switch`, `if`, and `switch` control. Existing branch snapshots required no lowering change.
+- 2026-11-28 Multiple owned DynamicArray recurrence parameters preserve independent replacement state on the same
+  backedge. Linked coverage alternates which of two parameters is replaced; each edge forwards one current descriptor,
+  finalizes only the other current descriptor, and supplies both aggregate PHIs. Existing lowering required no change.
