@@ -474,7 +474,8 @@ auto is_supported_owned_recur_record_parameter(
         record->second.fields.front().source_type_name
     );
     return element_source_type.has_value() &&
-        is_scalar_or_nonowning_source_type(*element_source_type);
+        (is_scalar_or_nonowning_source_type(*element_source_type) ||
+         context.records.contains(*element_source_type));
 }
 
 auto owned_cleanup_symbol_available(
@@ -554,8 +555,7 @@ auto emit_owned_cleanup_record_local_cleanups(
     for (auto const& [name, source_type_name] : session.state.source_type_names) {
         auto const is_parameter =
             std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end();
-        if (is_parameter &&
-            !is_supported_owned_recur_record_parameter(source_type_name, context.lowering)) {
+        if (is_parameter && !session.state.owned_recur_record_parameter_names.contains(name)) {
             continue;
         }
         if (consumed_owned_binding_or_descendant_name(session.state.ownership_transfers, name).has_value()) {
@@ -2739,6 +2739,12 @@ void emit_function_body(
             context.lowering
         );
         state.source_type_names.emplace(function.parameters[index].name, std::move(source_type_name));
+        if (has_final_recur && is_supported_owned_recur_record_parameter(
+                state.source_type_names.at(function.parameters[index].name),
+                context.lowering
+            )) {
+            state.owned_recur_record_parameter_names.insert(function.parameters[index].name);
+        }
         if (is_exclusive_receiver_parameter(function, function.parameters[index])) {
             state.exclusive_receiver_bindings.insert(function.parameters[index].name);
         }

@@ -1,0 +1,23 @@
+package examples.recurownedelementrecordparametermain
+
+record Payload
+    public value: UInt32
+
+record Holder
+    public values: DynamicArray<Payload>
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => holder.values[0].value - 2 as UInt32
+        default =>
+            if replace
+                var next: DynamicArray<Payload> = DynamicArray()
+                next.push(Payload(value))
+                recur(value - 1 as UInt32, false, Holder(next))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var values: DynamicArray<Payload> = DynamicArray()
+    values.push(Payload(8 as UInt32))
+    cycle(4 as UInt32, true, Holder(values))

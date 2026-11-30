@@ -4130,3 +4130,9 @@ representation.
   Emitted owned-cleanup definitions now request the deallocation runtime declaration even when no function directly
   constructs a DynamicArray. Multiple, nested, fixed-array-contained, owned-element, and choice-payload cleanup fields
   remain unsupported recurrence parameters.
+- 2026-11-29 The same one-field record recurrence now accepts named-record-element `DynamicArray<T>`. The existing
+  generated record cleanup walks initialized elements through the compiler-authorized element cleanup definition before
+  descriptor deallocation and zeroing. Replacement, forwarding, and terminating cleanup retain the established record
+  parameter model. Multiple, nested, fixed-array-contained, choice-element, and choice-payload cleanup shapes remain
+  unsupported. Recurrent owned-record parameters are registered explicitly in function lowering state; type shape alone
+  must not schedule parameter cleanup for ordinary functions.

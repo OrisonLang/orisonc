@@ -4441,3 +4441,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   replacement semantics. Linked coverage executes replacement cleanup, direct forwarding, final cleanup, and aggregate
   PHI refresh. A two-field record retains the unsupported diagnostic. Owned-cleanup-only modules now declare the
   deallocation runtime dependency. No syntax or ABI changed.
+- 2026-11-29: One-field cleanup-bearing record recurrence now accepts named-record-element `DynamicArray<T>`.
+  Checked-in IR coverage proves per-element cleanup precedes descriptor deallocation inside the generated record
+  cleanup definition; linked coverage executes replacement, forwarding, and final cleanup. Multi-field and
+  choice-element boundaries remain rejected. Explicit recurrent-parameter registration prevents ordinary aggregate
+  forwarding paths from acquiring record-parameter cleanup. No syntax or ABI changed.

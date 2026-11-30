@@ -67,6 +67,7 @@ struct FunctionLoweringState {
     std::vector<std::string> task_binding_order;
     std::unordered_map<std::string, std::string> source_type_names;
     std::vector<std::string> parameter_names;
+    std::unordered_set<std::string> owned_recur_record_parameter_names;
     std::vector<DynamicArrayDescriptorCleanupPlan> dynamic_array_local_cleanup_plans;
     std::vector<DynamicArrayDescriptorCleanupPlan> dynamic_array_iterable_cleanup_owner_plans;
     std::vector<DynamicArrayCleanupObligation> emitted_dynamic_array_cleanup_obligations;

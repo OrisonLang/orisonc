@@ -622,6 +622,57 @@ auto main() -> int {
         ) < owned_record_backedge
     );
 
+    auto owned_element_record_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_element_record_parameter_main.or"
+    );
+    assert(!owned_element_record_recur_ir.has_errors());
+    auto holder_cleanup_definition = owned_element_record_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_element_record_cycle = owned_element_record_recur_ir.ir_text.find("define i32 @cycle");
+    auto owned_element_record_main = owned_element_record_recur_ir.ir_text.find(
+        "define i32 @main",
+        owned_element_record_cycle
+    );
+    assert(holder_cleanup_definition != std::string::npos);
+    assert(owned_element_record_cycle != std::string::npos);
+    assert(owned_element_record_main != std::string::npos);
+    auto holder_cleanup_ir = owned_element_record_recur_ir.ir_text.substr(
+        holder_cleanup_definition,
+        owned_element_record_cycle - holder_cleanup_definition
+    );
+    auto payload_cleanup_call = holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Payload"
+    );
+    auto holder_deallocation = holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    assert(payload_cleanup_call != std::string::npos);
+    assert(holder_deallocation != std::string::npos);
+    assert(payload_cleanup_call < holder_deallocation);
+    auto owned_element_record_cycle_ir = owned_element_record_recur_ir.ir_text.substr(
+        owned_element_record_cycle,
+        owned_element_record_main - owned_element_record_cycle
+    );
+    auto owned_element_final_cleanup = owned_element_record_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_element_replacement_cleanup = owned_element_record_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_element_final_cleanup + 1
+    );
+    auto owned_element_record_backedge = owned_element_record_cycle_ir.find("\nrecur.backedge:");
+    assert(owned_element_final_cleanup != std::string::npos);
+    assert(owned_element_replacement_cleanup != std::string::npos);
+    assert(owned_element_record_backedge != std::string::npos);
+    assert(owned_element_replacement_cleanup < owned_element_record_backedge);
+    assert(
+        owned_element_record_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            owned_element_replacement_cleanup + 1
+        ) == std::string::npos
+    );
+
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"
     );
