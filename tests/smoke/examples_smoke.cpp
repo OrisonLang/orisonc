@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 169> {
+    constexpr auto backend_examples = std::array<std::string_view, 171> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -194,6 +194,8 @@ auto main() -> int {
         "recur_nested_owned_choice_parameter_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_choice_parameter_main.or",
+        "recur_owned_choice_record_field_transfer_main.or",
+        "recur_owned_choice_record_fixed_array_field_transfer_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
@@ -1078,6 +1080,79 @@ auto main() -> int {
     assert(moved_choice_record_cleanup != std::string::npos);
     assert(moved_choice_record_element < moved_choice_record_cleanup);
     assert(owned_choice_record_array_cycle_ir.find("call i32 @cycle") == std::string::npos);
+
+    auto owned_choice_record_field_transfer_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_record_field_transfer_main.or"
+    );
+    assert(!owned_choice_record_field_transfer_ir.has_errors());
+    auto owned_choice_record_field_cycle = owned_choice_record_field_transfer_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto owned_choice_record_field_main = owned_choice_record_field_transfer_ir.ir_text.find(
+        "define i32 @main",
+        owned_choice_record_field_cycle
+    );
+    assert(owned_choice_record_field_cycle != std::string::npos);
+    assert(owned_choice_record_field_main != std::string::npos);
+    auto owned_choice_record_field_cycle_ir = owned_choice_record_field_transfer_ir.ir_text.substr(
+        owned_choice_record_field_cycle,
+        owned_choice_record_field_main - owned_choice_record_field_cycle
+    );
+    auto moved_first_choice = owned_choice_record_field_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holder.recur.cleanup.first.moved.addr"
+    );
+    auto first_sibling_cleanup = owned_choice_record_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_first_choice
+    );
+    auto moved_second_choice = owned_choice_record_field_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holder.recur.cleanup.second.moved.addr"
+    );
+    auto second_sibling_cleanup = owned_choice_record_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_second_choice
+    );
+    assert(moved_first_choice != std::string::npos);
+    assert(first_sibling_cleanup != std::string::npos);
+    assert(moved_second_choice != std::string::npos);
+    assert(second_sibling_cleanup != std::string::npos);
+    assert(moved_first_choice < first_sibling_cleanup);
+    assert(moved_second_choice < second_sibling_cleanup);
+
+    auto owned_choice_record_array_field_transfer_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_record_fixed_array_field_transfer_main.or"
+    );
+    assert(!owned_choice_record_array_field_transfer_ir.has_errors());
+    auto owned_choice_record_array_field_cycle =
+        owned_choice_record_array_field_transfer_ir.ir_text.find("define i32 @cycle");
+    auto owned_choice_record_array_field_main =
+        owned_choice_record_array_field_transfer_ir.ir_text.find(
+            "define i32 @main",
+            owned_choice_record_array_field_cycle
+        );
+    assert(owned_choice_record_array_field_cycle != std::string::npos);
+    assert(owned_choice_record_array_field_main != std::string::npos);
+    auto owned_choice_record_array_field_cycle_ir =
+        owned_choice_record_array_field_transfer_ir.ir_text.substr(
+            owned_choice_record_array_field_cycle,
+            owned_choice_record_array_field_main - owned_choice_record_array_field_cycle
+        );
+    auto moved_array_choice = owned_choice_record_array_field_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holders.element0.recur.cleanup.first.moved.addr"
+    );
+    auto array_choice_sibling_cleanup = owned_choice_record_array_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_array_choice
+    );
+    assert(moved_array_choice != std::string::npos);
+    assert(array_choice_sibling_cleanup != std::string::npos);
+    assert(moved_array_choice < array_choice_sibling_cleanup);
+    assert(
+        owned_choice_record_array_field_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            array_choice_sibling_cleanup + 1
+        ) != std::string::npos
+    );
 
     auto owned_choice_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_parameter_main.or"

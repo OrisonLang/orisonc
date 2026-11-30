@@ -4475,3 +4475,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   cleanup checks the active variant before recursively finalizing its payload, while fixed-array recurrence retains
   moved-element zeroing and index-order cleanup. Compile-link-run and IR coverage execute replacement, forwarding,
   final cleanup, and one transferred fixed-array element. No syntax or ABI changed.
+- 2026-11-30: Partial choice-field transfer in recurrent records and statically indexed fixed-array record elements now
+  has compile-link-run and IR coverage. Existing lowering zeroes each moved choice field before generated record
+  cleanup, while sibling choice fields finalize through their active tags. An uncast literal index retains the static
+  `elementN` ownership identity; casted constants remain a separate normalization gap. No compiler, syntax, or ABI
+  change was required.

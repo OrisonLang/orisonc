@@ -1,0 +1,31 @@
+package examples.recurownedchoicerecordfieldtransfermain
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public first: Buffer
+    public second: Buffer
+
+function cycle(value: UInt32, mode: UInt32, holder: Holder) -> UInt32
+    switch value
+        0 => value
+        default =>
+            switch mode
+                0 =>
+                    var next: DynamicArray<UInt32> = DynamicArray()
+                    next.push(value)
+                    recur(value - 1 as UInt32, 1 as UInt32, Holder(holder.first, Ready(next)))
+                1 =>
+                    var next: DynamicArray<UInt32> = DynamicArray()
+                    next.push(value)
+                    recur(value - 1 as UInt32, 2 as UInt32, Holder(Ready(next), holder.second))
+                default => recur(value - 1 as UInt32, 0 as UInt32, holder)
+
+function main() -> UInt32
+    var first: DynamicArray<UInt32> = DynamicArray()
+    var second: DynamicArray<UInt32> = DynamicArray()
+    first.push(7 as UInt32)
+    second.push(1 as UInt32)
+    cycle(6 as UInt32, 0 as UInt32, Holder(Ready(first), Ready(second)))

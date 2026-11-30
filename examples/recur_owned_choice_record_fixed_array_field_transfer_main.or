@@ -1,0 +1,35 @@
+package examples.recurownedchoicerecordfixedarrayfieldtransfermain
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public first: Buffer
+    public second: Buffer
+
+function cycle(value: UInt32, replace: Bool, holders: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                var next_first: DynamicArray<UInt32> = DynamicArray()
+                var next_second: DynamicArray<UInt32> = DynamicArray()
+                var next_third: DynamicArray<UInt32> = DynamicArray()
+                next_first.push(value)
+                next_second.push(value)
+                next_third.push(value)
+                recur(value - 1 as UInt32, false, [Holder(holders[0].first, Ready(next_first)), Holder(Ready(next_second), Ready(next_third))])
+            else
+                recur(value - 1 as UInt32, true, holders)
+
+function main() -> UInt32
+    var first_left: DynamicArray<UInt32> = DynamicArray()
+    var first_right: DynamicArray<UInt32> = DynamicArray()
+    var second_left: DynamicArray<UInt32> = DynamicArray()
+    var second_right: DynamicArray<UInt32> = DynamicArray()
+    first_left.push(7 as UInt32)
+    first_right.push(8 as UInt32)
+    second_left.push(1 as UInt32)
+    second_right.push(2 as UInt32)
+    cycle(4 as UInt32, true, [Holder(Ready(first_left), Ready(first_right)), Holder(Ready(second_left), Ready(second_right))])

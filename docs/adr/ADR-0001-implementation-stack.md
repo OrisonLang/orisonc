@@ -452,7 +452,10 @@ analysis, and lowering components.
   outer payload suppresses cleanup for every owned descendant, and live local inner-choice bindings finalize before
   the recurrence backedge. Generated record cleanup now traverses choice fields through the same active-tag ABI, so
   recurrent records and fixed arrays of records compose with cleanup-bearing choices. Fixed-array element transfer
-  still zeroes the moved record before cleanup. Partial transfer of an owned choice field remains to be covered.
+  still zeroes the moved record before cleanup. Partial owned choice-field transfer uses the existing consumed-path
+  walk: the moved field is zeroed before generated record cleanup, while sibling choice fields remain live. The same
+  behavior composes through a fixed array when an uncast constant index resolves to the static `elementN` identity.
+  Casted constant indices still take the runtime-index ownership path and should be normalized separately.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

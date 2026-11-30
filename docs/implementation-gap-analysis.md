@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Add partial choice-field transfer coverage for recurrent records and fixed-array record elements, proving that moved
-  choice fields are zeroed before generated record cleanup while untouched choice fields finalize normally.
+- Normalize casted compile-time fixed-array indices to the same static `elementN` ownership identity as uncast integer
+  literals, then cover independent partial field transfers from multiple statically selected elements.

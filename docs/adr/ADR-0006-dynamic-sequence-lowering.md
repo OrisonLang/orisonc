@@ -4170,3 +4170,7 @@ representation.
   Record recurrence uses the existing whole-record replacement model, and fixed-array recurrence composes the same
   cleanup through each record element while preserving moved-element zeroing. Compile-link-run and IR coverage prove
   replacement, forwarding, final cleanup, and fixed-array element transfer. Partial choice-field transfer remains open.
+- 2026-11-30 Existing consumed-path lowering already supports partial transfer of cleanup-bearing choice fields during
+  record recurrence. The moved choice field is zeroed before whole-record cleanup, so untouched choice siblings retain
+  active-tag cleanup. Static fixed-array element paths compose with the same mechanism. Compile-link-run and IR coverage
+  now pin both shapes. A casted constant index is not yet normalized to the equivalent static `elementN` identity.
