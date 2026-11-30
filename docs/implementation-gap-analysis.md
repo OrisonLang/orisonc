@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit cleanup-bearing record recurrence under the established replacement model, beginning with one direct
-  DynamicArray field.
+- Extend cleanup-bearing record recurrence from one direct scalar-element DynamicArray field to one direct
+  owned-element DynamicArray field, reusing the existing authorized element-cleanup walk.

@@ -565,6 +565,40 @@ auto emit_record_owned_cleanup_body(
     return output.str();
 }
 
+auto owned_cleanup_type_requires_dynamic_array_deallocation(
+    std::string_view source_type_name,
+    LoweringContext const& context,
+    std::size_t depth = 0
+) -> bool {
+    if (depth > 16) {
+        return false;
+    }
+    if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
+        return true;
+    }
+    if (auto element_source_type = array_element_source_type_name(source_type_name)) {
+        return owned_cleanup_type_requires_dynamic_array_deallocation(
+            *element_source_type,
+            context,
+            depth + 1
+        );
+    }
+    auto const record = context.records.find(std::string {source_type_name});
+    if (record == context.records.end()) {
+        return false;
+    }
+    return std::ranges::any_of(
+        record->second.fields,
+        [&](LoweredRecordField const& field) {
+            return owned_cleanup_type_requires_dynamic_array_deallocation(
+                field.source_type_name,
+                context,
+                depth + 1
+            );
+        }
+    );
+}
+
 auto collect_owned_cleanup_definition_symbols(
     syntax::ModuleSyntax const& module,
     LoweringContext const& context,
@@ -5352,6 +5386,23 @@ auto emit_module(
     }
     auto owned_cleanup_symbols =
         collect_owned_cleanup_definition_symbols(module, context, result.semantic_owned_cleanup_lowering_authorizations, options);
+    auto const owned_cleanup_requires_dynamic_array_deallocation = std::ranges::any_of(
+        context.records,
+        [&](auto const& record) {
+            auto const symbol = semantics::owned_cleanup_abi_symbol_name(
+                module.package_name,
+                record.first
+            );
+            return std::ranges::find(owned_cleanup_symbols, symbol) != owned_cleanup_symbols.end() &&
+                owned_cleanup_type_requires_dynamic_array_deallocation(record.first, context);
+        }
+    );
+    if (owned_cleanup_requires_dynamic_array_deallocation) {
+        push_dynamic_array_runtime_operation_once(
+            result.dynamic_array_runtime_operations,
+            DynamicArrayRuntimeOperation::deallocate
+        );
+    }
     auto direct_owned_cleanup_symbols = collect_direct_owned_cleanup_definition_symbols(module);
     auto function_options = options;
     function_options.owned_cleanup_definition_symbols = owned_cleanup_symbols;

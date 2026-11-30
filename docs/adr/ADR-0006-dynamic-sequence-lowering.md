@@ -4124,3 +4124,9 @@ representation.
 - 2026-11-28 Recurrence now admits choice parameters when every variant payload is recursively trivial to finalize.
   Trivial choices skip the DynamicArray payload cleanup prelude, so replacement and forwarding use aggregate PHIs
   without false pending-cleanup output. Choices with DynamicArray payload descendants remain unsupported.
+- 2026-11-29 Recurrence now admits a record parameter with exactly one direct scalar-or-non-owning-element
+  `DynamicArray<T>` field. Replacement evaluates and transfers the next value before calling the existing record
+  cleanup ABI on the current storage; forwarding emits no edge cleanup; terminating paths finalize the last value.
+  Emitted owned-cleanup definitions now request the deallocation runtime declaration even when no function directly
+  constructs a DynamicArray. Multiple, nested, fixed-array-contained, owned-element, and choice-payload cleanup fields
+  remain unsupported recurrence parameters.

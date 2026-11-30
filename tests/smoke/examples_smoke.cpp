@@ -578,6 +578,50 @@ auto main() -> int {
     assert(trivial_record_cycle_ir.find("call void @__orison_owned_cleanup") == std::string::npos);
     assert(trivial_record_cycle_ir.find("call void @__orison_dynamic_array_deallocate") == std::string::npos);
 
+    auto owned_record_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_record_parameter_main.or"
+    );
+    assert(!owned_record_recur_ir.has_errors());
+    auto owned_record_cycle = owned_record_recur_ir.ir_text.find("define i32 @cycle");
+    auto owned_record_main = owned_record_recur_ir.ir_text.find("define i32 @main", owned_record_cycle);
+    assert(owned_record_cycle != std::string::npos);
+    assert(owned_record_main != std::string::npos);
+    auto owned_record_cycle_ir = owned_record_recur_ir.ir_text.substr(
+        owned_record_cycle,
+        owned_record_main - owned_record_cycle
+    );
+    assert(owned_record_cycle_ir.find("%holder.recur.current = phi %record.Holder") != std::string::npos);
+    assert(
+        owned_record_cycle_ir.find(
+            "store %record.Holder %holder.recur.current, ptr %holder.addr"
+        ) != std::string::npos
+    );
+    auto owned_record_cleanup = owned_record_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_record_replacement_cleanup = owned_record_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_record_cleanup + 1
+    );
+    auto owned_record_backedge = owned_record_cycle_ir.find("\nrecur.backedge:");
+    assert(owned_record_cleanup != std::string::npos);
+    assert(owned_record_replacement_cleanup != std::string::npos);
+    assert(owned_record_backedge != std::string::npos);
+    assert(owned_record_cleanup < owned_record_replacement_cleanup);
+    assert(owned_record_replacement_cleanup < owned_record_backedge);
+    assert(
+        owned_record_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            owned_record_replacement_cleanup + 1
+        ) == std::string::npos
+    );
+    assert(
+        owned_record_cycle_ir.find(
+            "store %record.Holder zeroinitializer, ptr %holder.addr",
+            owned_record_replacement_cleanup
+        ) < owned_record_backedge
+    );
+
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"
     );

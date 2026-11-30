@@ -4437,3 +4437,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-11-28: Recursively trivial choice parameters now recur through aggregate PHIs with replacement and forwarding
   coverage. The shared proof traverses every variant payload, and trivial choices no longer emit a no-op DynamicArray
   payload cleanup prelude. Choices with DynamicArray payload descendants remain rejected. No syntax or ABI changed.
+- 2026-11-29: A record parameter with one direct scalar-or-non-owning-element `DynamicArray<T>` field now recurs with
+  replacement semantics. Linked coverage executes replacement cleanup, direct forwarding, final cleanup, and aggregate
+  PHI refresh. A two-field record retains the unsupported diagnostic. Owned-cleanup-only modules now declare the
+  deallocation runtime dependency. No syntax or ABI changed.

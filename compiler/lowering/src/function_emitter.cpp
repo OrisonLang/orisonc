@@ -462,6 +462,21 @@ auto source_type_has_dynamic_array_cleanup_descendant(
     );
 }
 
+auto is_supported_owned_recur_record_parameter(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool {
+    auto const record = context.records.find(std::string {source_type_name});
+    if (record == context.records.end() || record->second.fields.size() != 1) {
+        return false;
+    }
+    auto element_source_type = dynamic_array_element_source_type_name(
+        record->second.fields.front().source_type_name
+    );
+    return element_source_type.has_value() &&
+        is_scalar_or_nonowning_source_type(*element_source_type);
+}
+
 auto owned_cleanup_symbol_available(
     std::string_view source_type_name,
     std::string_view package_name,
@@ -537,7 +552,10 @@ auto emit_owned_cleanup_record_local_cleanups(
     auto names = std::vector<std::string> {};
     names.reserve(session.state.source_type_names.size());
     for (auto const& [name, source_type_name] : session.state.source_type_names) {
-        if (std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end()) {
+        auto const is_parameter =
+            std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end();
+        if (is_parameter &&
+            !is_supported_owned_recur_record_parameter(source_type_name, context.lowering)) {
             continue;
         }
         if (consumed_owned_binding_or_descendant_name(session.state.ownership_transfers, name).has_value()) {
@@ -553,7 +571,7 @@ auto emit_owned_cleanup_record_local_cleanups(
         if (!source_type_has_dynamic_array_cleanup_descendant(source_type_name, context.lowering)) {
             continue;
         }
-        if (!owner_has_local_dynamic_array_cleanup_plan(name, session)) {
+        if (!is_parameter && !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
         if (!owned_cleanup_symbol_available(
@@ -588,6 +606,37 @@ auto emit_owned_cleanup_record_local_cleanups(
 
         output << "  call void @" << *symbol << "(ptr " << *storage << ")\n";
         output << "  store " << record->second.llvm_type_name << " zeroinitializer, ptr " << *storage << "\n";
+        remove_local_dynamic_array_cleanup_plans_for_owner(name, session);
+        mark_owned_binding_consumed(session.state.ownership_transfers, name);
+    }
+    return true;
+}
+
+auto emit_owned_recur_record_parameter_cleanups_for_names(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::vector<std::string> const& names
+) -> bool {
+    for (auto const& name : names) {
+        auto const source_type = session.state.source_type_names.find(name);
+        if (source_type == session.state.source_type_names.end() ||
+            !is_supported_owned_recur_record_parameter(source_type->second, context.lowering)) {
+            return false;
+        }
+        auto const record = context.lowering.records.find(source_type->second);
+        auto const storage = aggregate_storage_for_name(name, session.state);
+        auto const symbol = owned_cleanup_symbol_available(
+            source_type->second,
+            context.lowering.package_name,
+            context.options
+        );
+        if (record == context.lowering.records.end() || !storage.has_value() || !symbol.has_value()) {
+            return false;
+        }
+        output << "  call void @" << *symbol << "(ptr " << *storage << ")\n";
+        output << "  store " << record->second.llvm_type_name
+               << " zeroinitializer, ptr " << *storage << "\n";
         remove_local_dynamic_array_cleanup_plans_for_owner(name, session);
         mark_owned_binding_consumed(session.state.ownership_transfers, name);
     }
@@ -2041,6 +2090,20 @@ auto lower_direct_final_recur_statement(
                 context.lowering,
                 session.state
             );
+        } else if (source_type_name.has_value() &&
+                   is_supported_owned_recur_record_parameter(*source_type_name, context.lowering)) {
+            release_moved_owned_cleanup_expression(
+                statement.arguments[index],
+                context.lowering,
+                session.state
+            );
+            if (statement.arguments[index].kind == syntax::ExpressionKind::name &&
+                statement.arguments[index].text == function.parameters[index].name) {
+                mark_owned_binding_consumed(
+                    session.state.ownership_transfers,
+                    function.parameters[index].name
+                );
+            }
         }
     }
 
@@ -2086,6 +2149,25 @@ auto lower_direct_final_recur_statement(
             diagnostics.error(statement.line, "recur currently requires no pending automatic cleanup");
             return false;
         }
+    }
+
+    auto recurrence_record_parameter_cleanup_owners = std::vector<std::string> {};
+    for (auto const& parameter : function.parameters) {
+        auto source_type = session.state.source_type_names.find(parameter.name);
+        if (source_type != session.state.source_type_names.end() &&
+            is_supported_owned_recur_record_parameter(source_type->second, context.lowering) &&
+            !is_owned_binding_consumed(session.state.ownership_transfers, parameter.name)) {
+            recurrence_record_parameter_cleanup_owners.push_back(parameter.name);
+        }
+    }
+    if (!emit_owned_recur_record_parameter_cleanups_for_names(
+            context,
+            session,
+            recurrence_cleanup_output,
+            recurrence_record_parameter_cleanup_owners
+        )) {
+        diagnostics.error(statement.line, "recur could not finalize a replaced owned record parameter");
+        return false;
     }
 
     auto recurrence_parameter_cleanup_owners = std::vector<std::string> {};
@@ -2582,8 +2664,11 @@ void emit_function_body(
                  context.lowering.choices.contains(source_type_name) ||
                  array_element_source_type_name(source_type_name).has_value()) &&
                 is_trivially_finalizable_source_type(source_type_name, context.lowering);
+            auto const supported_owned_record_parameter =
+                is_supported_owned_recur_record_parameter(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
-                !owned_dynamic_array_parameter && !trivially_finalizable_aggregate_parameter) {
+                !owned_dynamic_array_parameter && !trivially_finalizable_aggregate_parameter &&
+                !supported_owned_record_parameter) {
                 diagnostics.error(
                     function.body_statements.back().line,
                     "recur lowering does not yet support parameter type '" + source_type_name + "'"

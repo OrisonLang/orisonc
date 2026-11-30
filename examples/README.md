@@ -14,6 +14,8 @@
 `recur_multiple_owned_parameters_main.or` demonstrates independent replacement and forwarding of two owned parameters.
 `recur_local_and_parameter_cleanup_main.or` demonstrates local cleanup composed with owned-parameter recurrence.
 `recur_trivial_record_parameter_main.or` demonstrates replacement and forwarding of a trivial owned record parameter.
+`recur_owned_record_parameter_main.or` demonstrates automatic cleanup when replacing or finishing a recurrent record
+parameter with one direct scalar-element DynamicArray field.
 `recur_trivial_fixed_array_parameter_main.or` demonstrates replacement and forwarding of a trivial fixed-array parameter.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,

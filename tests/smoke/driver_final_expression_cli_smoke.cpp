@@ -408,11 +408,34 @@ auto main() -> int {
             "            recur(value - 1 as UInt32, holder)",
         }
     );
-    auto recur_cleanup_output = read_failing_command_output(
+    auto recur_cleanup_output = read_command_output(
         executable.string() + " --emit-llvm " + recur_cleanup_path.string()
     );
     assert(
-        recur_cleanup_output.find("recur lowering does not yet support parameter type 'Holder'") !=
+        recur_cleanup_output.find("%holder.recur.current = phi %record.Holder") !=
+        std::string::npos
+    );
+    assert(recur_cleanup_output.find("call void @__orison_owned_cleanup.Holder") != std::string::npos);
+
+    auto recur_multi_cleanup_path = smoke_temp_root / "orison_cli_recur_multi_owned_record_parameter.or";
+    write_lines(
+        recur_multi_cleanup_path,
+        std::vector<std::string_view> {
+            "package demo.cli",
+            "record Holder",
+            "    public first: DynamicArray<UInt32>",
+            "    public second: DynamicArray<UInt32>",
+            "function demo(value: UInt32, holder: Holder) -> UInt32",
+            "    switch value",
+            "        0 => value",
+            "        default => recur(value - 1 as UInt32, holder)",
+        }
+    );
+    auto recur_multi_cleanup_output = read_failing_command_output(
+        executable.string() + " --emit-llvm " + recur_multi_cleanup_path.string()
+    );
+    assert(
+        recur_multi_cleanup_output.find("recur lowering does not yet support parameter type 'Holder'") !=
         std::string::npos
     );
 

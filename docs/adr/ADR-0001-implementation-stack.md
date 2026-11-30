@@ -434,7 +434,10 @@ analysis, and lowering components.
   owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
   storage is refreshed from the recurrence-header PHI on every iteration. Named record, fixed-array, and choice
   parameters whose complete element, field, or variant-payload graph is recursively trivial to finalize use the same
-  aggregate PHIs without cleanup IR. Cleanup-bearing aggregate parameters remain unsupported.
+  aggregate PHIs without cleanup IR. A record with exactly one direct `DynamicArray<T>` field also uses replacement
+  semantics when `T` is scalar or non-owning: replacement finalizes the current record after next-argument evaluation,
+  forwarding transfers it, and terminating paths finalize the last value. Broader cleanup-bearing aggregates remain
+  unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
