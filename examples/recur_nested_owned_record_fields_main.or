@@ -1,0 +1,39 @@
+package examples.recurnestedownedrecordfieldsmain
+
+record Payload
+    public value: UInt32
+
+record Inner
+    public first: DynamicArray<UInt32>
+    public second: DynamicArray<Payload>
+
+record Outer
+    public inner: Inner
+    public tail: DynamicArray<UInt32>
+
+function cycle(value: UInt32, field: UInt32, holder: Outer) -> UInt32
+    switch value
+        0 => holder.inner.first[0] + holder.inner.second[0].value + holder.tail[0] - 6 as UInt32
+        default =>
+            switch field
+                0 =>
+                    var next_first: DynamicArray<UInt32> = DynamicArray()
+                    next_first.push(value)
+                    recur(value - 1 as UInt32, 1 as UInt32, Outer(Inner(next_first, holder.inner.second), holder.tail))
+                1 =>
+                    var next_second: DynamicArray<Payload> = DynamicArray()
+                    next_second.push(Payload(value))
+                    recur(value - 1 as UInt32, 2 as UInt32, Outer(Inner(holder.inner.first, next_second), holder.tail))
+                default =>
+                    var next_tail: DynamicArray<UInt32> = DynamicArray()
+                    next_tail.push(value)
+                    recur(value - 1 as UInt32, 0 as UInt32, Outer(holder.inner, next_tail))
+
+function main() -> UInt32
+    var first: DynamicArray<UInt32> = DynamicArray()
+    var second: DynamicArray<Payload> = DynamicArray()
+    var tail: DynamicArray<UInt32> = DynamicArray()
+    first.push(10 as UInt32)
+    second.push(Payload(20 as UInt32))
+    tail.push(30 as UInt32)
+    cycle(6 as UInt32, 0 as UInt32, Outer(Inner(first, second), tail))

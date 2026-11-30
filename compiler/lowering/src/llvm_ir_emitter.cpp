@@ -492,23 +492,19 @@ auto emit_record_owned_cleanup_body(
             field.source_type_name,
             context
         );
-        if (!plan.has_value()) {
+        if (plan.has_value()) {
+            auto field_pointer_name = "%" + cleanup_name + ".drop." + field.name + ".addr";
+            auto prefix = "%" + cleanup_name + ".drop." + field.name;
+            output << "  " << field_pointer_name << " = getelementptr " << layout->second.llvm_type_name
+                   << ", ptr %value, i32 0, i32 " << field.index << "\n";
+            output << emit_dynamic_array_owned_cleanup_field_sequence(
+                *plan,
+                field_pointer_name,
+                prefix,
+                owned_cleanup_element_symbol(plan->element_source_type_name, implementations)
+            );
             continue;
         }
-        auto field_pointer_name = "%" + cleanup_name + ".drop." + field.name + ".addr";
-        auto prefix = "%" + cleanup_name + ".drop." + field.name;
-        output << "  " << field_pointer_name << " = getelementptr " << layout->second.llvm_type_name
-               << ", ptr %value, i32 0, i32 " << field.index << "\n";
-        output << emit_dynamic_array_owned_cleanup_field_sequence(
-            *plan,
-            field_pointer_name,
-            prefix,
-            owned_cleanup_element_symbol(plan->element_source_type_name, implementations)
-        );
-        continue;
-    }
-
-    for (auto const& field : layout->second.fields) {
         if (dynamic_array_element_source_type_name(field.source_type_name).has_value()) {
             continue;
         }

@@ -464,8 +464,12 @@ auto source_type_has_dynamic_array_cleanup_descendant(
 
 auto is_supported_owned_recur_record_parameter(
     std::string_view source_type_name,
-    LoweringContext const& context
+    LoweringContext const& context,
+    std::size_t depth = 0
 ) -> bool {
+    if (depth > 16) {
+        return false;
+    }
     auto const record = context.records.find(std::string {source_type_name});
     if (record == context.records.end() || record->second.fields.empty()) {
         return false;
@@ -474,9 +478,15 @@ auto is_supported_owned_recur_record_parameter(
         record->second.fields,
         [&](LoweredRecordField const& field) {
             auto element_source_type = dynamic_array_element_source_type_name(field.source_type_name);
-            return element_source_type.has_value() &&
-                (is_scalar_or_nonowning_source_type(*element_source_type) ||
-                 context.records.contains(*element_source_type));
+            if (element_source_type.has_value()) {
+                return is_scalar_or_nonowning_source_type(*element_source_type) ||
+                    context.records.contains(*element_source_type);
+            }
+            return is_supported_owned_recur_record_parameter(
+                field.source_type_name,
+                context,
+                depth + 1
+            );
         }
     );
 }
@@ -621,6 +631,44 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
     std::ostringstream& output,
     std::vector<std::string> const& names
 ) -> bool {
+    auto emit_moved_field_zeros = [&context, &session, &output](
+        auto const& emit_nested,
+        LoweredRecordLayout const& record,
+        std::string const& owner_name,
+        std::string const& storage
+    ) -> bool {
+        for (auto const& field : record.fields) {
+            auto const field_owner_name = owner_name + "." + field.name;
+            if (!consumed_owned_binding_or_descendant_name(
+                    session.state.ownership_transfers,
+                    field_owner_name
+                ).has_value()) {
+                continue;
+            }
+            auto const field_address = "%" + owner_name + ".recur.cleanup." + field.name +
+                ".moved.addr" +
+                std::to_string(session.state.next_temporary_index++);
+            output << "  " << field_address << " = getelementptr " << record.llvm_type_name
+                   << ", ptr " << storage << ", i32 0, i32 " << field.index << "\n";
+            if (is_owned_binding_consumed(session.state.ownership_transfers, field_owner_name)) {
+                output << "  store " << field.llvm_type
+                       << " zeroinitializer, ptr " << field_address << "\n";
+                continue;
+            }
+            auto const nested_record = context.lowering.records.find(field.source_type_name);
+            if (nested_record == context.lowering.records.end() ||
+                !emit_nested(
+                    emit_nested,
+                    nested_record->second,
+                    field_owner_name,
+                    field_address
+                )) {
+                return false;
+            }
+        }
+        return true;
+    };
+
     for (auto const& name : names) {
         auto const source_type = session.state.source_type_names.find(name);
         if (source_type == session.state.source_type_names.end() ||
@@ -637,17 +685,13 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
         if (record == context.lowering.records.end() || !storage.has_value() || !symbol.has_value()) {
             return false;
         }
-        for (auto const& field : record->second.fields) {
-            auto const field_owner_name = name + "." + field.name;
-            if (!is_owned_binding_consumed(session.state.ownership_transfers, field_owner_name)) {
-                continue;
-            }
-            auto const field_address = "%" + name + ".recur.cleanup." + field.name +
-                ".moved.addr" + std::to_string(session.state.next_temporary_index++);
-            output << "  " << field_address << " = getelementptr " << record->second.llvm_type_name
-                   << ", ptr " << *storage << ", i32 0, i32 " << field.index << "\n";
-            output << "  store " << dynamic_array_descriptor_llvm_type()
-                   << " zeroinitializer, ptr " << field_address << "\n";
+        if (!emit_moved_field_zeros(
+                emit_moved_field_zeros,
+                record->second,
+                name,
+                *storage
+            )) {
+            return false;
         }
         output << "  call void @" << *symbol << "(ptr " << *storage << ")\n";
         output << "  store " << record->second.llvm_type_name

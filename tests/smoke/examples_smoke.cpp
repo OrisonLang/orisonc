@@ -830,6 +830,104 @@ auto main() -> int {
         ) == std::string::npos
     );
 
+    auto nested_record_recur_ir = pipeline.emit_llvm(
+        examples / "recur_nested_owned_record_fields_main.or"
+    );
+    assert(!nested_record_recur_ir.has_errors());
+    auto nested_inner_cleanup = nested_record_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Inner"
+    );
+    auto nested_outer_cleanup = nested_record_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Outer"
+    );
+    auto nested_record_cycle = nested_record_recur_ir.ir_text.find("define i32 @cycle");
+    auto nested_record_main = nested_record_recur_ir.ir_text.find("define i32 @main", nested_record_cycle);
+    assert(nested_inner_cleanup != std::string::npos);
+    assert(nested_outer_cleanup != std::string::npos);
+    assert(nested_record_cycle != std::string::npos);
+    assert(nested_record_main != std::string::npos);
+    auto nested_inner_cleanup_ir = nested_record_recur_ir.ir_text.substr(
+        nested_inner_cleanup,
+        nested_outer_cleanup - nested_inner_cleanup
+    );
+    auto nested_first_deallocation = nested_inner_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Inner.drop.first.cleanup.data"
+    );
+    auto nested_second_element_cleanup = nested_inner_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Payload"
+    );
+    auto nested_second_deallocation = nested_inner_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Inner.drop.second.cleanup.data"
+    );
+    assert(nested_first_deallocation != std::string::npos);
+    assert(nested_second_element_cleanup != std::string::npos);
+    assert(nested_second_deallocation != std::string::npos);
+    assert(nested_first_deallocation < nested_second_element_cleanup);
+    assert(nested_second_element_cleanup < nested_second_deallocation);
+    auto nested_outer_cleanup_ir = nested_record_recur_ir.ir_text.substr(
+        nested_outer_cleanup,
+        nested_record_cycle - nested_outer_cleanup
+    );
+    auto nested_inner_cleanup_call = nested_outer_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Inner"
+    );
+    auto nested_tail_deallocation = nested_outer_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Outer.drop.tail.cleanup.data"
+    );
+    assert(nested_inner_cleanup_call != std::string::npos);
+    assert(nested_tail_deallocation != std::string::npos);
+    assert(nested_inner_cleanup_call < nested_tail_deallocation);
+    auto nested_record_cycle_ir = nested_record_recur_ir.ir_text.substr(
+        nested_record_cycle,
+        nested_record_main - nested_record_cycle
+    );
+    auto moved_nested_second = nested_record_cycle_ir.find(
+        "%holder.inner.recur.cleanup.second.moved.addr"
+    );
+    auto moved_nested_first = nested_record_cycle_ir.find(
+        "%holder.inner.recur.cleanup.first.moved.addr"
+    );
+    auto moved_nested_record = nested_record_cycle_ir.find(
+        "store %record.Inner zeroinitializer, ptr %holder.recur.cleanup.inner.moved.addr"
+    );
+    auto first_moved_tail = nested_record_cycle_ir.find(
+        "%holder.recur.cleanup.tail.moved.addr"
+    );
+    auto second_moved_tail = nested_record_cycle_ir.find(
+        "%holder.recur.cleanup.tail.moved.addr",
+        first_moved_tail + 1
+    );
+    auto nested_record_backedge = nested_record_cycle_ir.find("\nrecur.backedge:");
+    assert(moved_nested_second != std::string::npos);
+    assert(moved_nested_first != std::string::npos);
+    assert(moved_nested_record != std::string::npos);
+    assert(first_moved_tail != std::string::npos);
+    assert(second_moved_tail != std::string::npos);
+    assert(nested_record_backedge != std::string::npos);
+    assert(moved_nested_second < nested_record_backedge);
+    assert(moved_nested_first < nested_record_backedge);
+    assert(moved_nested_record < nested_record_backedge);
+    assert(second_moved_tail < nested_record_backedge);
+    assert(nested_record_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(nested_record_cycle_ir.find("br label %recur.header") != std::string::npos);
+    auto nested_cleanup_call = nested_record_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Outer"
+    );
+    for (auto cleanup_index = 0; cleanup_index < 3; ++cleanup_index) {
+        assert(nested_cleanup_call != std::string::npos);
+        nested_cleanup_call = nested_record_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Outer",
+            nested_cleanup_call + 1
+        );
+    }
+    assert(nested_cleanup_call != std::string::npos);
+    assert(
+        nested_record_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Outer",
+            nested_cleanup_call + 1
+        ) == std::string::npos
+    );
+
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"
     );

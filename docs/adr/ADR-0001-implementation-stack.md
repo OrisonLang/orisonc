@@ -434,14 +434,14 @@ analysis, and lowering components.
   owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
   storage is refreshed from the recurrence-header PHI on every iteration. Named record, fixed-array, and choice
   parameters whose complete element, field, or variant-payload graph is recursively trivial to finalize use the same
-  aggregate PHIs without cleanup IR. A record with any nonzero finite number of direct supported `DynamicArray<T>`
-  fields also uses replacement
-  semantics: replacement finalizes the current record after next-argument evaluation, forwarding transfers it, and
-  terminating paths finalize the last value. A field moved into the next record is zeroed in current storage before
-  whole-record cleanup, so remaining fields finalize independently in declaration order. Owned named-record elements
-  use the existing compiler-authorized element-cleanup walk before descriptor deallocation. Lowering records this
-  cleanup responsibility only for parameters of recurrent functions; ordinary record parameters retain their
-  established transfer behavior. Broader cleanup-bearing aggregates remain unsupported.
+  aggregate PHIs without cleanup IR. A record whose complete nonempty field graph consists of supported
+  `DynamicArray<T>` leaves and named-record nodes also uses replacement semantics: replacement finalizes the current
+  record after next-argument evaluation, forwarding transfers it, and terminating paths finalize the last value. A
+  field or nested field moved into the next record is zeroed in current storage before whole-record cleanup, so
+  remaining fields finalize independently in declaration order. Whole nested-record transfer zeroes the complete
+  nested value. Owned named-record elements use the existing compiler-authorized element-cleanup walk before descriptor
+  deallocation. Lowering records this cleanup responsibility only for parameters of recurrent functions; ordinary
+  record parameters retain their established transfer behavior. Other cleanup-bearing aggregates remain unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

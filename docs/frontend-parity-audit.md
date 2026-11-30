@@ -4454,3 +4454,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   three-field fixture rotates replacement across scalar-element and owned-record-element arrays while forwarding the
   other two fields. IR coverage proves every forwarded descriptor is zeroed, cleanup remains in declaration order,
   and recurrence uses PHIs plus a backedge without a self-call. No syntax or ABI changed.
+- 2026-11-30: Recurrent records now support nested named-record fields whose leaves are supported DynamicArrays.
+  Ownership transfer zeroes nested descriptor paths or an entire transferred inner record before outer cleanup.
+  Generated cleanup was corrected to preserve declaration order across mixed nested-record and DynamicArray fields.
+  Compile-link-run and IR coverage execute all three transfer shapes. No syntax or ABI changed.

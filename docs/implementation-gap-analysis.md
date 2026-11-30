@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend cleanup-bearing record recurrence to direct record fields that recursively contain supported DynamicArray
-  fields; retain nested-path transfer zeroing and declaration-order cleanup.
+- Extend cleanup-bearing recurrence to fixed arrays whose element graph contains supported DynamicArray fields; retain
+  per-element ownership transfer, recursive cleanup, and declaration-order guarantees.

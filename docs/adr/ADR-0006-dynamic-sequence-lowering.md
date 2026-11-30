@@ -4146,3 +4146,8 @@ representation.
   cleanup; removing the arbitrary two-field admission cap required no new ownership mechanism. Three-field linked and
   IR coverage rotates one replacement while forwarding two fields on each backedge. Nested cleanup-bearing fields
   remain unsupported.
+- 2026-11-30 Record recurrence now accepts nested named-record fields when every leaf is a supported DynamicArray.
+  Lowering follows consumed ownership paths through nested record storage and zeroes either the transferred descriptor
+  leaf or a transferred whole nested record before outer cleanup. Generated record cleanup now emits every field
+  category in declaration order rather than grouping DynamicArrays before nested records. Linked and IR coverage rotate
+  both nested-leaf and whole-inner-record transfer without changing syntax or ABI.
