@@ -1,0 +1,26 @@
+package examples.recurownedchoiceparametermain
+
+choice Buffered
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+function cycle(value: UInt32, mode: UInt32, buffer: Buffered) -> UInt32
+    switch value
+        0 => value
+        default =>
+            switch mode
+                0 =>
+                    switch buffer
+                        Ready(values) => recur(value - 1 as UInt32, 1 as UInt32, Ready(values))
+                        Empty => recur(value - 1 as UInt32, 1 as UInt32, Empty)
+                1 => recur(value - 1 as UInt32, 2 as UInt32, Empty)
+                2 =>
+                    var next: DynamicArray<UInt32> = DynamicArray()
+                    next.push(value)
+                    recur(value - 1 as UInt32, 3 as UInt32, Ready(next))
+                default => recur(value - 1 as UInt32, 0 as UInt32, buffer)
+
+function main() -> UInt32
+    var initial: DynamicArray<UInt32> = DynamicArray()
+    initial.push(9 as UInt32)
+    cycle(8 as UInt32, 0 as UInt32, Ready(initial))

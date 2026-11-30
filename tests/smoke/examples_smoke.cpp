@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 165> {
+    constexpr auto backend_examples = std::array<std::string_view, 166> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -192,6 +192,7 @@ auto main() -> int {
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
+        "recur_owned_choice_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
         "recur_trivial_choice_parameter_main.or",
@@ -1008,6 +1009,52 @@ auto main() -> int {
             owned_fixed_array_cleanup_call + 1
         ) == std::string::npos
     );
+
+    auto owned_choice_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_parameter_main.or"
+    );
+    assert(!owned_choice_recur_ir.has_errors());
+    auto owned_choice_cycle = owned_choice_recur_ir.ir_text.find("define i32 @cycle");
+    auto owned_choice_main = owned_choice_recur_ir.ir_text.find("define i32 @main", owned_choice_cycle);
+    assert(owned_choice_cycle != std::string::npos);
+    assert(owned_choice_main != std::string::npos);
+    auto owned_choice_cycle_ir = owned_choice_recur_ir.ir_text.substr(
+        owned_choice_cycle,
+        owned_choice_main - owned_choice_cycle
+    );
+    assert(
+        owned_choice_cycle_ir.find(
+            "%buffer.recur.current = phi { i32, { ptr, i64, i64 } }"
+        ) != std::string::npos
+    );
+    auto owned_choice_tag_check_count = std::size_t {0};
+    auto owned_choice_tag_check = owned_choice_cycle_ir.find(".is_active = icmp eq i32");
+    while (owned_choice_tag_check != std::string::npos) {
+        ++owned_choice_tag_check_count;
+        owned_choice_tag_check = owned_choice_cycle_ir.find(
+            ".is_active = icmp eq i32",
+            owned_choice_tag_check + 1
+        );
+    }
+    assert(owned_choice_tag_check_count == 4);
+    auto owned_choice_next_phi = owned_choice_cycle_ir.find(
+        "%buffer.recur.next = phi { i32, { ptr, i64, i64 } }"
+    );
+    assert(owned_choice_next_phi != std::string::npos);
+    auto owned_choice_next_phi_end = owned_choice_cycle_ir.find('\n', owned_choice_next_phi);
+    assert(owned_choice_next_phi_end != std::string::npos);
+    auto owned_choice_next_phi_text = owned_choice_cycle_ir.substr(
+        owned_choice_next_phi,
+        owned_choice_next_phi_end - owned_choice_next_phi
+    );
+    assert(owned_choice_next_phi_text.find("%switch.case.3.0") != std::string::npos);
+    assert(owned_choice_next_phi_text.find("%buffer.recur.current") != std::string::npos);
+    assert(owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat1.payload") == std::string::npos);
+    assert(owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat2.payload") != std::string::npos);
+    assert(owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat3.payload") != std::string::npos);
+    assert(owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat4.payload") != std::string::npos);
+    assert(owned_choice_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(owned_choice_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"

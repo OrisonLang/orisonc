@@ -1260,6 +1260,12 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
             continue;
         }
 
+        auto& cleanup_emission_count = session.state.choice_cleanup_emission_counts[name];
+        auto cleanup_value_suffix = cleanup_emission_count == 0
+            ? std::string {}
+            : ".repeat" + std::to_string(cleanup_emission_count);
+        ++cleanup_emission_count;
+
         auto choice_value = "%" + name + ".choice_dynamic_array_cleanup" +
             std::to_string(session.state.next_temporary_index++);
         output << "  " << choice_value << " = load " << choice->second.llvm_type_name
@@ -1319,15 +1325,18 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
                            << ", label %" << after_block << "\n";
                     output << cleanup_block << ":\n";
                     auto variant_payload_value =
-                        "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup.payload";
+                        "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                        cleanup_value_suffix + ".payload";
                     if (*payload_field_type == variant.lowered_payload_type) {
                         output << "  " << variant_payload_value << " = extractvalue "
                                << choice->second.llvm_type_name << " " << choice_value << ", 1\n";
                     } else {
                         auto payload_storage_value =
-                            "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup.payload.storage.value";
+                            "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            cleanup_value_suffix + ".payload.storage.value";
                         auto payload_storage_addr =
-                            "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup.payload.storage.addr";
+                            "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            cleanup_value_suffix + ".payload.storage.addr";
                         output << "  " << payload_storage_value << " = extractvalue "
                                << choice->second.llvm_type_name << " " << choice_value << ", 1\n";
                         output << "  " << payload_storage_addr << " = alloca " << *payload_field_type
@@ -1340,7 +1349,8 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
                     }
                     auto payload_value = variant_payload_value;
                     if (variant.payloads.size() != 1 || variant.lowered_payload_type != payload.llvm_type) {
-                        payload_value = "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup.payload.value";
+                        payload_value = "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            cleanup_value_suffix + ".payload.value";
                         output << "  " << payload_value << " = extractvalue "
                                << variant.lowered_payload_type << " " << variant_payload_value
                                << ", " << payload.index << "\n";
@@ -1348,7 +1358,8 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
                     auto descriptor_value = emit_aggregate_extraction_chain(
                         payload_value,
                         descriptor_cleanup.extraction_steps,
-                        "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup.descriptor",
+                        "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            cleanup_value_suffix + ".descriptor",
                         session,
                         output
                     );

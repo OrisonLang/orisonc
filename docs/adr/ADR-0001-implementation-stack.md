@@ -444,7 +444,11 @@ analysis, and lowering components.
   record parameters retain their established transfer behavior. Fixed `Array<Record, N>` recurrence parameters use the
   same replacement model when the element record has a supported cleanup graph. Static-index element transfers are
   tracked independently; transferred elements are zeroed before index-order cleanup of the current array. Other
-  cleanup-bearing aggregates remain unsupported.
+  cleanup-bearing aggregates remain unsupported. Choice recurrence parameters use the same replacement model when
+  every payload is trivial or has a supported DynamicArray cleanup graph. The active variant tag gates payload
+  cleanup, transferred payload descendants suppress their matching descriptor cleanup, whole-choice forwarding emits
+  no edge cleanup, and terminating paths finalize the last active payload. Repeated choice cleanup emission uses
+  invocation-unique LLVM locals. Nested cleanup-bearing choices remain unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

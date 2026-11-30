@@ -4156,3 +4156,8 @@ representation.
   transfer, recurrent cleanup zeroes transferred elements before calling element cleanup in index order, and final
   exits clean every remaining element. Module emission includes element cleanup definitions only for functions that
   contain recurrence. Linked execution and IR coverage include scalar and owned-record DynamicArray fields.
+- 2026-11-30 Choice recurrence parameters now use replacement and forwarding semantics when each payload is trivial or
+  has a supported DynamicArray cleanup graph. Existing active-tag cleanup handles direct, record, and fixed-array
+  payload graphs. Reconstructed variants suppress cleanup for transferred payload descendants, whole-choice forwarding
+  emits no edge cleanup, and final exit cleans the active payload. Choice cleanup LLVM locals are invocation-unique so
+  multiple recurrent exits compose in one function. Nested cleanup-bearing choices remain unsupported.

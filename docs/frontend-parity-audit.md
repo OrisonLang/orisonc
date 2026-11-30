@@ -4462,3 +4462,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   Static-index element transfer uses independent ownership names, moved elements are zeroed before index-order cleanup,
   full forwarding emits no edge cleanup, and final exit cleans both elements. Cleanup definitions are emitted only for
   recurrent fixed-array element types. No syntax or ABI changed.
+- 2026-11-30: Recurrent choices now support direct, record, and fixed-array payload graphs containing supported
+  DynamicArrays. Active tags gate replacement and final cleanup, reconstructed variants preserve transferred payload
+  descendants, and whole-choice forwarding emits no edge cleanup. Repeated cleanup sites now use unique LLVM locals.
+  Compile-link-run and IR coverage execute payload reconstruction, both variant replacements, forwarding, and final
+  cleanup. No syntax or ABI changed.

@@ -502,13 +502,17 @@ auto main() -> int {
             "            recur(value - 1 as UInt32, buffer)",
         }
     );
-    auto recur_choice_cleanup_output = read_failing_command_output(
+    auto recur_choice_cleanup_output = read_command_output(
         executable.string() + " --emit-llvm " + recur_choice_cleanup_path.string()
     );
     assert(
         recur_choice_cleanup_output.find(
-            "recur lowering does not yet support parameter type 'Buffered'"
+            "%buffer.recur.current = phi { i32, { ptr, i64, i64 } }"
         ) != std::string::npos
+    );
+    assert(
+        recur_choice_cleanup_output.find("buffer.Ready.values.choice_dynamic_array_cleanup") !=
+        std::string::npos
     );
 
     std::filesystem::remove_all(smoke_temp_root);

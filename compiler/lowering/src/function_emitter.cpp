@@ -500,6 +500,39 @@ auto is_supported_owned_recur_fixed_array_parameter(
         is_supported_owned_recur_record_parameter(*element_source_type, context);
 }
 
+auto is_supported_owned_recur_choice_parameter(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool {
+    auto const choice = context.choices.find(std::string {source_type_name});
+    if (choice == context.choices.end() || choice->second.llvm_type_name == "i32") {
+        return false;
+    }
+
+    auto has_owned_payload = false;
+    for (auto const& variant : choice->second.variants) {
+        for (auto const& payload : variant.payloads) {
+            if (is_trivially_finalizable_source_type(payload.source_type_name, context)) {
+                continue;
+            }
+            auto element_source_type = dynamic_array_element_source_type_name(payload.source_type_name);
+            if (element_source_type.has_value() &&
+                (is_scalar_or_nonowning_source_type(*element_source_type) ||
+                 context.records.contains(*element_source_type))) {
+                has_owned_payload = true;
+                continue;
+            }
+            if (is_supported_owned_recur_record_parameter(payload.source_type_name, context) ||
+                is_supported_owned_recur_fixed_array_parameter(payload.source_type_name, context)) {
+                has_owned_payload = true;
+                continue;
+            }
+            return false;
+        }
+    }
+    return has_owned_payload;
+}
+
 auto owned_cleanup_symbol_available(
     std::string_view source_type_name,
     std::string_view package_name,
@@ -2254,6 +2287,20 @@ auto lower_direct_final_recur_statement(
                     function.parameters[index].name
                 );
             }
+        } else if (source_type_name.has_value() &&
+                   is_supported_owned_recur_choice_parameter(*source_type_name, context.lowering)) {
+            release_moved_owned_cleanup_expression(
+                statement.arguments[index],
+                context.lowering,
+                session.state
+            );
+            if (statement.arguments[index].kind == syntax::ExpressionKind::name &&
+                statement.arguments[index].text == function.parameters[index].name) {
+                mark_owned_binding_consumed(
+                    session.state.ownership_transfers,
+                    function.parameters[index].name
+                );
+            }
         }
     }
 
@@ -2336,6 +2383,25 @@ auto lower_direct_final_recur_statement(
             recurrence_fixed_array_parameter_cleanup_owners
         )) {
         diagnostics.error(statement.line, "recur could not finalize a replaced owned fixed-array parameter");
+        return false;
+    }
+
+    auto recurrence_choice_parameter_cleanup_owners = std::vector<std::string> {};
+    for (auto const& parameter : function.parameters) {
+        auto source_type = session.state.source_type_names.find(parameter.name);
+        if (source_type != session.state.source_type_names.end() &&
+            is_supported_owned_recur_choice_parameter(source_type->second, context.lowering) &&
+            !is_owned_binding_consumed(session.state.ownership_transfers, parameter.name)) {
+            recurrence_choice_parameter_cleanup_owners.push_back(parameter.name);
+        }
+    }
+    if (!emit_choice_dynamic_array_payload_cleanups_for_names(
+            context,
+            session,
+            recurrence_cleanup_output,
+            recurrence_choice_parameter_cleanup_owners
+        )) {
+        diagnostics.error(statement.line, "recur could not finalize a replaced owned choice parameter");
         return false;
     }
 
@@ -2837,9 +2903,12 @@ void emit_function_body(
                 is_supported_owned_recur_record_parameter(source_type_name, context.lowering);
             auto const supported_owned_fixed_array_parameter =
                 is_supported_owned_recur_fixed_array_parameter(source_type_name, context.lowering);
+            auto const supported_owned_choice_parameter =
+                is_supported_owned_recur_choice_parameter(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
                 !owned_dynamic_array_parameter && !trivially_finalizable_aggregate_parameter &&
-                !supported_owned_record_parameter && !supported_owned_fixed_array_parameter) {
+                !supported_owned_record_parameter && !supported_owned_fixed_array_parameter &&
+                !supported_owned_choice_parameter) {
                 diagnostics.error(
                     function.body_statements.back().line,
                     "recur lowering does not yet support parameter type '" + source_type_name + "'"
