@@ -491,6 +491,15 @@ auto is_supported_owned_recur_record_parameter(
     );
 }
 
+auto is_supported_owned_recur_fixed_array_parameter(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool {
+    auto element_source_type = array_element_source_type_name(source_type_name);
+    return element_source_type.has_value() &&
+        is_supported_owned_recur_record_parameter(*element_source_type, context);
+}
+
 auto owned_cleanup_symbol_available(
     std::string_view source_type_name,
     std::string_view package_name,
@@ -625,49 +634,53 @@ auto emit_owned_cleanup_record_local_cleanups(
     return true;
 }
 
+auto emit_moved_owned_recur_record_field_zeros(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    LoweredRecordLayout const& record,
+    std::string const& owner_name,
+    std::string const& storage
+) -> bool {
+    for (auto const& field : record.fields) {
+        auto const field_owner_name = owner_name + "." + field.name;
+        if (!consumed_owned_binding_or_descendant_name(
+                session.state.ownership_transfers,
+                field_owner_name
+            ).has_value()) {
+            continue;
+        }
+        auto const field_address = "%" + owner_name + ".recur.cleanup." + field.name +
+            ".moved.addr" + std::to_string(session.state.next_temporary_index++);
+        output << "  " << field_address << " = getelementptr " << record.llvm_type_name
+               << ", ptr " << storage << ", i32 0, i32 " << field.index << "\n";
+        if (is_owned_binding_consumed(session.state.ownership_transfers, field_owner_name)) {
+            output << "  store " << field.llvm_type
+                   << " zeroinitializer, ptr " << field_address << "\n";
+            continue;
+        }
+        auto const nested_record = context.lowering.records.find(field.source_type_name);
+        if (nested_record == context.lowering.records.end() ||
+            !emit_moved_owned_recur_record_field_zeros(
+                context,
+                session,
+                output,
+                nested_record->second,
+                field_owner_name,
+                field_address
+            )) {
+            return false;
+        }
+    }
+    return true;
+}
+
 auto emit_owned_recur_record_parameter_cleanups_for_names(
     EmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,
     std::vector<std::string> const& names
 ) -> bool {
-    auto emit_moved_field_zeros = [&context, &session, &output](
-        auto const& emit_nested,
-        LoweredRecordLayout const& record,
-        std::string const& owner_name,
-        std::string const& storage
-    ) -> bool {
-        for (auto const& field : record.fields) {
-            auto const field_owner_name = owner_name + "." + field.name;
-            if (!consumed_owned_binding_or_descendant_name(
-                    session.state.ownership_transfers,
-                    field_owner_name
-                ).has_value()) {
-                continue;
-            }
-            auto const field_address = "%" + owner_name + ".recur.cleanup." + field.name +
-                ".moved.addr" +
-                std::to_string(session.state.next_temporary_index++);
-            output << "  " << field_address << " = getelementptr " << record.llvm_type_name
-                   << ", ptr " << storage << ", i32 0, i32 " << field.index << "\n";
-            if (is_owned_binding_consumed(session.state.ownership_transfers, field_owner_name)) {
-                output << "  store " << field.llvm_type
-                       << " zeroinitializer, ptr " << field_address << "\n";
-                continue;
-            }
-            auto const nested_record = context.lowering.records.find(field.source_type_name);
-            if (nested_record == context.lowering.records.end() ||
-                !emit_nested(
-                    emit_nested,
-                    nested_record->second,
-                    field_owner_name,
-                    field_address
-                )) {
-                return false;
-            }
-        }
-        return true;
-    };
 
     for (auto const& name : names) {
         auto const source_type = session.state.source_type_names.find(name);
@@ -685,8 +698,10 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
         if (record == context.lowering.records.end() || !storage.has_value() || !symbol.has_value()) {
             return false;
         }
-        if (!emit_moved_field_zeros(
-                emit_moved_field_zeros,
+        if (!emit_moved_owned_recur_record_field_zeros(
+                context,
+                session,
+                output,
                 record->second,
                 name,
                 *storage
@@ -702,6 +717,66 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
     return true;
 }
 
+auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::vector<std::string> const& names
+) -> bool {
+    for (auto const& name : names) {
+        auto const source_type = session.state.source_type_names.find(name);
+        if (source_type == session.state.source_type_names.end() ||
+            !is_supported_owned_recur_fixed_array_parameter(source_type->second, context.lowering)) {
+            return false;
+        }
+        auto const element_source_type = array_element_source_type_name(source_type->second);
+        auto const array_type = lowered_type_for_source_type_name(source_type->second, context.lowering);
+        auto const storage = aggregate_storage_for_name(name, session.state);
+        if (!element_source_type.has_value() || !array_type.has_value() || !storage.has_value()) {
+            return false;
+        }
+        auto const parsed_array_type = parse_llvm_array_type(array_type->type);
+        auto const element_record = context.lowering.records.find(*element_source_type);
+        auto const symbol = owned_cleanup_symbol_available(
+            *element_source_type,
+            context.lowering.package_name,
+            context.options
+        );
+        if (!parsed_array_type.has_value() || element_record == context.lowering.records.end() ||
+            !symbol.has_value()) {
+            return false;
+        }
+
+        for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
+            auto const element_owner_name = name + ".element" + std::to_string(index);
+            auto const element_pointer = "%" + name + ".recur.cleanup.element" +
+                std::to_string(index) + ".addr" +
+                std::to_string(session.state.next_temporary_index++);
+            output << "  " << element_pointer << " = getelementptr " << array_type->type
+                   << ", ptr " << *storage << ", i64 0, i64 " << index << "\n";
+            if (is_owned_binding_consumed(session.state.ownership_transfers, element_owner_name)) {
+                output << "  store " << parsed_array_type->element_type
+                       << " zeroinitializer, ptr " << element_pointer << "\n";
+            } else if (!emit_moved_owned_recur_record_field_zeros(
+                           context,
+                           session,
+                           output,
+                           element_record->second,
+                           element_owner_name,
+                           element_pointer
+                       )) {
+                return false;
+            }
+            output << "  call void @" << *symbol << "(ptr " << element_pointer << ")\n";
+            output << "  store " << parsed_array_type->element_type
+                   << " zeroinitializer, ptr " << element_pointer << "\n";
+        }
+        remove_local_dynamic_array_cleanup_plans_for_owner(name, session);
+        mark_owned_binding_consumed(session.state.ownership_transfers, name);
+    }
+    return true;
+}
+
 auto emit_owned_cleanup_fixed_array_local_cleanups(
     EmissionContext const& context,
     FunctionLoweringSession& session,
@@ -710,7 +785,9 @@ auto emit_owned_cleanup_fixed_array_local_cleanups(
     auto names = std::vector<std::string> {};
     names.reserve(session.state.source_type_names.size());
     for (auto const& [name, source_type_name] : session.state.source_type_names) {
-        if (std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end()) {
+        auto const is_parameter =
+            std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end();
+        if (is_parameter && !session.state.owned_recur_fixed_array_parameter_names.contains(name)) {
             continue;
         }
         if (consumed_owned_binding_or_descendant_name(session.state.ownership_transfers, name).has_value()) {
@@ -729,7 +806,7 @@ auto emit_owned_cleanup_fixed_array_local_cleanups(
         if (!source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {
             continue;
         }
-        if (!owner_has_local_dynamic_array_cleanup_plan(name, session)) {
+        if (!is_parameter && !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
         if (!owned_cleanup_symbol_available(
@@ -2163,6 +2240,20 @@ auto lower_direct_final_recur_statement(
                     function.parameters[index].name
                 );
             }
+        } else if (source_type_name.has_value() &&
+                   is_supported_owned_recur_fixed_array_parameter(*source_type_name, context.lowering)) {
+            release_moved_owned_cleanup_expression(
+                statement.arguments[index],
+                context.lowering,
+                session.state
+            );
+            if (statement.arguments[index].kind == syntax::ExpressionKind::name &&
+                statement.arguments[index].text == function.parameters[index].name) {
+                mark_owned_binding_consumed(
+                    session.state.ownership_transfers,
+                    function.parameters[index].name
+                );
+            }
         }
     }
 
@@ -2226,6 +2317,25 @@ auto lower_direct_final_recur_statement(
             recurrence_record_parameter_cleanup_owners
         )) {
         diagnostics.error(statement.line, "recur could not finalize a replaced owned record parameter");
+        return false;
+    }
+
+    auto recurrence_fixed_array_parameter_cleanup_owners = std::vector<std::string> {};
+    for (auto const& parameter : function.parameters) {
+        auto source_type = session.state.source_type_names.find(parameter.name);
+        if (source_type != session.state.source_type_names.end() &&
+            is_supported_owned_recur_fixed_array_parameter(source_type->second, context.lowering) &&
+            !is_owned_binding_consumed(session.state.ownership_transfers, parameter.name)) {
+            recurrence_fixed_array_parameter_cleanup_owners.push_back(parameter.name);
+        }
+    }
+    if (!emit_owned_recur_fixed_array_parameter_cleanups_for_names(
+            context,
+            session,
+            recurrence_cleanup_output,
+            recurrence_fixed_array_parameter_cleanup_owners
+        )) {
+        diagnostics.error(statement.line, "recur could not finalize a replaced owned fixed-array parameter");
         return false;
     }
 
@@ -2725,9 +2835,11 @@ void emit_function_body(
                 is_trivially_finalizable_source_type(source_type_name, context.lowering);
             auto const supported_owned_record_parameter =
                 is_supported_owned_recur_record_parameter(source_type_name, context.lowering);
+            auto const supported_owned_fixed_array_parameter =
+                is_supported_owned_recur_fixed_array_parameter(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
                 !owned_dynamic_array_parameter && !trivially_finalizable_aggregate_parameter &&
-                !supported_owned_record_parameter) {
+                !supported_owned_record_parameter && !supported_owned_fixed_array_parameter) {
                 diagnostics.error(
                     function.body_statements.back().line,
                     "recur lowering does not yet support parameter type '" + source_type_name + "'"
@@ -2803,6 +2915,12 @@ void emit_function_body(
                 context.lowering
             )) {
             state.owned_recur_record_parameter_names.insert(function.parameters[index].name);
+        }
+        if (has_final_recur && is_supported_owned_recur_fixed_array_parameter(
+                state.source_type_names.at(function.parameters[index].name),
+                context.lowering
+            )) {
+            state.owned_recur_fixed_array_parameter_names.insert(function.parameters[index].name);
         }
         if (is_exclusive_receiver_parameter(function, function.parameters[index])) {
             state.exclusive_receiver_bindings.insert(function.parameters[index].name);

@@ -928,6 +928,87 @@ auto main() -> int {
         ) == std::string::npos
     );
 
+    auto owned_fixed_array_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_fixed_array_parameter_main.or"
+    );
+    assert(!owned_fixed_array_recur_ir.has_errors());
+    auto owned_fixed_array_holder_cleanup = owned_fixed_array_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_fixed_array_cycle = owned_fixed_array_recur_ir.ir_text.find("define i32 @cycle");
+    auto owned_fixed_array_main = owned_fixed_array_recur_ir.ir_text.find(
+        "define i32 @main",
+        owned_fixed_array_cycle
+    );
+    assert(owned_fixed_array_holder_cleanup != std::string::npos);
+    assert(owned_fixed_array_cycle != std::string::npos);
+    assert(owned_fixed_array_main != std::string::npos);
+    auto owned_fixed_array_cleanup_ir = owned_fixed_array_recur_ir.ir_text.substr(
+        owned_fixed_array_holder_cleanup,
+        owned_fixed_array_cycle - owned_fixed_array_holder_cleanup
+    );
+    auto fixed_array_left_deallocation = owned_fixed_array_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.left.cleanup.data"
+    );
+    auto fixed_array_right_element_cleanup = owned_fixed_array_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Payload"
+    );
+    auto fixed_array_right_deallocation = owned_fixed_array_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.right.cleanup.data"
+    );
+    assert(fixed_array_left_deallocation != std::string::npos);
+    assert(fixed_array_right_element_cleanup != std::string::npos);
+    assert(fixed_array_right_deallocation != std::string::npos);
+    assert(fixed_array_left_deallocation < fixed_array_right_element_cleanup);
+    assert(fixed_array_right_element_cleanup < fixed_array_right_deallocation);
+    auto owned_fixed_array_cycle_ir = owned_fixed_array_recur_ir.ir_text.substr(
+        owned_fixed_array_cycle,
+        owned_fixed_array_main - owned_fixed_array_cycle
+    );
+    assert(
+        owned_fixed_array_cycle_ir.find(
+            "%holders.recur.current = phi [2 x %record.Holder]"
+        ) != std::string::npos
+    );
+    auto replacement_element_zero_cleanup = owned_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_fixed_array_cycle_ir.find("%holders.recur.cleanup.element0.addr")
+    );
+    auto moved_element_one_zero = owned_fixed_array_cycle_ir.find(
+        "store %record.Holder zeroinitializer, ptr %holders.recur.cleanup.element1.addr"
+    );
+    auto moved_element_one_cleanup = owned_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_element_one_zero
+    );
+    auto owned_fixed_array_backedge = owned_fixed_array_cycle_ir.find("\nrecur.backedge:");
+    assert(replacement_element_zero_cleanup != std::string::npos);
+    assert(moved_element_one_zero != std::string::npos);
+    assert(moved_element_one_cleanup != std::string::npos);
+    assert(owned_fixed_array_backedge != std::string::npos);
+    assert(replacement_element_zero_cleanup < moved_element_one_zero);
+    assert(moved_element_one_zero < moved_element_one_cleanup);
+    assert(moved_element_one_cleanup < owned_fixed_array_backedge);
+    assert(owned_fixed_array_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(owned_fixed_array_cycle_ir.find("br label %recur.header") != std::string::npos);
+    auto owned_fixed_array_cleanup_call = owned_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    for (auto cleanup_index = 0; cleanup_index < 3; ++cleanup_index) {
+        assert(owned_fixed_array_cleanup_call != std::string::npos);
+        owned_fixed_array_cleanup_call = owned_fixed_array_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            owned_fixed_array_cleanup_call + 1
+        );
+    }
+    assert(owned_fixed_array_cleanup_call != std::string::npos);
+    assert(
+        owned_fixed_array_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            owned_fixed_array_cleanup_call + 1
+        ) == std::string::npos
+    );
+
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"
     );

@@ -25,6 +25,8 @@ field-count limit.
 `recur_nested_owned_record_fields_main.or` demonstrates nested field transfer and recursive record cleanup during
 record recurrence.
 `recur_trivial_fixed_array_parameter_main.or` demonstrates replacement and forwarding of a trivial fixed-array parameter.
+`recur_owned_fixed_array_parameter_main.or` demonstrates partial element transfer and recursive cleanup for an owned
+fixed-array recurrence parameter.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

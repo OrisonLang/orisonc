@@ -4458,3 +4458,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   Ownership transfer zeroes nested descriptor paths or an entire transferred inner record before outer cleanup.
   Generated cleanup was corrected to preserve declaration order across mixed nested-record and DynamicArray fields.
   Compile-link-run and IR coverage execute all three transfer shapes. No syntax or ABI changed.
+- 2026-11-30: Recurrent fixed arrays now support owned record elements with supported DynamicArray cleanup graphs.
+  Static-index element transfer uses independent ownership names, moved elements are zeroed before index-order cleanup,
+  full forwarding emits no edge cleanup, and final exit cleans both elements. Cleanup definitions are emitted only for
+  recurrent fixed-array element types. No syntax or ABI changed.

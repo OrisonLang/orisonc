@@ -1697,6 +1697,14 @@ auto lower_array_literal_expression(
         if (!lowered_element.has_value()) {
             return std::nullopt;
         }
+        if (element_source_type_name.has_value()) {
+            mark_constructor_owned_argument_cleanup_consumed(
+                element,
+                *element_source_type_name,
+                context,
+                session
+            );
+        }
 
         auto aggregate_name = next_llvm_temporary_name(session.state.next_temporary_index);
         output << "  " << aggregate_name << " = insertvalue " << expected_llvm_type << " "

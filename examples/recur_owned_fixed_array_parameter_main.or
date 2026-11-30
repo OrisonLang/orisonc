@@ -1,0 +1,32 @@
+package examples.recurownedfixedarrayparametermain
+
+record Payload
+    public value: UInt32
+
+record Holder
+    public left: DynamicArray<UInt32>
+    public right: DynamicArray<Payload>
+
+function cycle(value: UInt32, replace: Bool, holders: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => holders[0 as UInt64].left[0] + holders[0 as UInt64].right[0].value + holders[1 as UInt64].left[0] + holders[1 as UInt64].right[0].value - 6 as UInt32
+        default =>
+            if replace
+                var next_left: DynamicArray<UInt32> = DynamicArray()
+                var next_right: DynamicArray<Payload> = DynamicArray()
+                next_left.push(value)
+                next_right.push(Payload(value))
+                recur(value - 1 as UInt32, false, [Holder(next_left, next_right), holders[1 as UInt64]])
+            else
+                recur(value - 1 as UInt32, true, holders)
+
+function main() -> UInt32
+    var first_left: DynamicArray<UInt32> = DynamicArray()
+    var first_right: DynamicArray<Payload> = DynamicArray()
+    var second_left: DynamicArray<UInt32> = DynamicArray()
+    var second_right: DynamicArray<Payload> = DynamicArray()
+    first_left.push(7 as UInt32)
+    first_right.push(Payload(8 as UInt32))
+    second_left.push(1 as UInt32)
+    second_right.push(Payload(1 as UInt32))
+    cycle(4 as UInt32, true, [Holder(first_left, first_right), Holder(second_left, second_right)])

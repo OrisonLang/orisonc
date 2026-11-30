@@ -441,7 +441,10 @@ analysis, and lowering components.
   remaining fields finalize independently in declaration order. Whole nested-record transfer zeroes the complete
   nested value. Owned named-record elements use the existing compiler-authorized element-cleanup walk before descriptor
   deallocation. Lowering records this cleanup responsibility only for parameters of recurrent functions; ordinary
-  record parameters retain their established transfer behavior. Other cleanup-bearing aggregates remain unsupported.
+  record parameters retain their established transfer behavior. Fixed `Array<Record, N>` recurrence parameters use the
+  same replacement model when the element record has a supported cleanup graph. Static-index element transfers are
+  tracked independently; transferred elements are zeroed before index-order cleanup of the current array. Other
+  cleanup-bearing aggregates remain unsupported.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

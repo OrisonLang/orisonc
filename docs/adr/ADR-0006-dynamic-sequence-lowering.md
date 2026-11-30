@@ -4151,3 +4151,8 @@ representation.
   leaf or a transferred whole nested record before outer cleanup. Generated record cleanup now emits every field
   category in declaration order rather than grouping DynamicArrays before nested records. Linked and IR coverage rotate
   both nested-leaf and whole-inner-record transfer without changing syntax or ABI.
+- 2026-11-30 Fixed `Array<Record, N>` recurrence parameters now use replacement and forwarding semantics when the
+  element record has a supported DynamicArray cleanup graph. Array-literal lowering registers static-index ownership
+  transfer, recurrent cleanup zeroes transferred elements before calling element cleanup in index order, and final
+  exits clean every remaining element. Module emission includes element cleanup definitions only for functions that
+  contain recurrence. Linked execution and IR coverage include scalar and owned-record DynamicArray fields.

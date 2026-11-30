@@ -3,11 +3,13 @@
 #include "orison/lowering/aggregate_path.hpp"
 #include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/ownership_transfer.hpp"
+#include "orison/lowering/runtime_index_expression.hpp"
 #include "orison/lowering/source_type_queries.hpp"
 #include "orison/syntax/module_parser.hpp"
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace orison::lowering {
@@ -66,24 +68,40 @@ void release_moved_owned_cleanup_expression(
     if (path.has_value() && path->base_expression != nullptr) {
         auto owner_source_type = state.source_type_names.find(path->base_expression->text);
         if (owner_source_type != state.source_type_names.end()) {
-            auto field_names = std::vector<std::string> {};
-            field_names.reserve(path->steps.size());
+            auto binding_name = path->base_expression->text;
+            auto current_source_type = owner_source_type->second;
+            auto resolved = true;
             for (auto const& step : path->steps) {
-                if (step.kind != AggregatePathStepKind::member) {
-                    field_names.clear();
+                if (step.kind == AggregatePathStepKind::member) {
+                    auto record = context.records.find(current_source_type);
+                    auto const* field = record != context.records.end()
+                        ? find_record_field(record->second, step.field_name)
+                        : nullptr;
+                    if (field == nullptr) {
+                        resolved = false;
+                        break;
+                    }
+                    binding_name += "." + step.field_name;
+                    current_source_type = field->source_type_name;
+                    continue;
+                }
+                if (step.index_expression == nullptr) {
+                    resolved = false;
                     break;
                 }
-                field_names.push_back(step.field_name);
+                auto element_source_type = array_element_source_type_name(current_source_type);
+                auto index_text = decimal_integer_literal_text(*step.index_expression);
+                if (!element_source_type.has_value() || !index_text.has_value()) {
+                    resolved = false;
+                    break;
+                }
+                binding_name += ".element";
+                binding_name += *index_text;
+                current_source_type = std::move(*element_source_type);
             }
-            auto transfer = owned_record_member_path_transfer(
-                path->base_expression->text,
-                owner_source_type->second,
-                field_names,
-                context
-            );
-            if (transfer.has_value()) {
-                remove_local_dynamic_array_cleanup_plans_for_owner(transfer->binding_name, state);
-                mark_owned_binding_consumed(state.ownership_transfers, transfer->binding_name);
+            if (resolved && is_owned_transfer_source_type(current_source_type, context)) {
+                remove_local_dynamic_array_cleanup_plans_for_owner(binding_name, state);
+                mark_owned_binding_consumed(state.ownership_transfers, std::move(binding_name));
             }
         }
         return;

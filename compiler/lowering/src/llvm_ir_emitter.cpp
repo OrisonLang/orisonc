@@ -602,6 +602,11 @@ auto collect_owned_cleanup_definition_symbols(
     LlvmIrEmissionOptions const& options
 ) -> std::vector<std::string>;
 
+auto recurrent_fixed_array_element_cleanup_types(
+    syntax::ModuleSyntax const& module,
+    LoweringContext const& context
+) -> std::vector<std::string>;
+
 void add_compiler_intrinsic_cleanup_dependency(
     std::string_view source_type_name,
     syntax::ModuleSyntax const& module,
@@ -642,6 +647,15 @@ auto emit_owned_cleanup_definitions(
     for (auto const& implementation : compiler_intrinsic_implementations) {
         add_compiler_intrinsic_cleanup_dependency(
             implementation.source_type_name,
+            module,
+            context,
+            implementations,
+            active_source_types
+        );
+    }
+    for (auto const& source_type : recurrent_fixed_array_element_cleanup_types(module, context)) {
+        add_compiler_intrinsic_cleanup_dependency(
+            source_type,
             module,
             context,
             implementations,
@@ -695,6 +709,61 @@ auto record_declaration_line(
         return 0;
     }
     return record->line;
+}
+
+auto statement_contains_recur(syntax::StatementSyntax const& statement) -> bool {
+    if (statement.kind == syntax::StatementKind::recur_statement) {
+        return true;
+    }
+    if (std::ranges::any_of(statement.nested_statements, statement_contains_recur) ||
+        std::ranges::any_of(statement.alternate_statements, statement_contains_recur)) {
+        return true;
+    }
+    return std::ranges::any_of(statement.switch_cases, [](syntax::SwitchCaseSyntax const& switch_case) {
+        return std::ranges::any_of(
+            switch_case.statements,
+            [](std::unique_ptr<syntax::StatementSyntax> const& nested) {
+                return nested != nullptr && statement_contains_recur(*nested);
+            }
+        );
+    });
+}
+
+auto recurrent_fixed_array_element_cleanup_types(
+    syntax::ModuleSyntax const& module,
+    LoweringContext const& context
+) -> std::vector<std::string> {
+    auto source_types = std::vector<std::string> {};
+    auto collect_function = [&](syntax::FunctionSyntax const& function) {
+        if (!std::ranges::any_of(function.body_statements, statement_contains_recur)) {
+            return;
+        }
+        for (auto const& parameter : function.parameters) {
+            auto element_source_type = array_element_source_type_name(
+                render_source_type_name(parameter.type)
+            );
+            if (!element_source_type.has_value() ||
+                !context.records.contains(*element_source_type) ||
+                std::ranges::find(source_types, *element_source_type) != source_types.end()) {
+                continue;
+            }
+            source_types.push_back(std::move(*element_source_type));
+        }
+    };
+    for (auto const& function : module.functions) {
+        collect_function(function);
+    }
+    for (auto const& implementation : module.implementations) {
+        for (auto const& method : implementation.methods) {
+            collect_function(method);
+        }
+    }
+    for (auto const& extension : module.extensions) {
+        for (auto const& method : extension.methods) {
+            collect_function(method);
+        }
+    }
+    return source_types;
 }
 
 void add_compiler_intrinsic_cleanup_dependency(
@@ -885,13 +954,30 @@ auto collect_owned_cleanup_definition_symbols(
             active_source_types
         );
     }
+    auto recurrent_fixed_array_element_types =
+        recurrent_fixed_array_element_cleanup_types(module, context);
+    for (auto const& source_type : recurrent_fixed_array_element_types) {
+        add_compiler_intrinsic_cleanup_dependency(
+            source_type,
+            module,
+            context,
+            implementations,
+            active_source_types
+        );
+    }
     auto symbols = std::vector<std::string> {};
     active_source_types.clear();
-    for (auto const& source_type : collect_direct_owned_cleanup_definition_types(
-             implementations,
-             authorizations,
-             options
-         )) {
+    auto direct_source_types = collect_direct_owned_cleanup_definition_types(
+        implementations,
+        authorizations,
+        options
+    );
+    for (auto const& source_type : recurrent_fixed_array_element_types) {
+        if (std::ranges::find(direct_source_types, source_type) == direct_source_types.end()) {
+            direct_source_types.push_back(source_type);
+        }
+    }
+    for (auto const& source_type : direct_source_types) {
         add_owned_cleanup_definition_symbol_with_dependencies(
             source_type,
             context,
