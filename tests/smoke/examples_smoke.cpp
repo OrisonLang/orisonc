@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 167> {
+    constexpr auto backend_examples = std::array<std::string_view, 169> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -194,6 +194,8 @@ auto main() -> int {
         "recur_nested_owned_choice_parameter_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_choice_parameter_main.or",
+        "recur_owned_choice_record_fixed_array_parameter_main.or",
+        "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
         "recur_trivial_choice_parameter_main.or",
@@ -1010,6 +1012,72 @@ auto main() -> int {
             owned_fixed_array_cleanup_call + 1
         ) == std::string::npos
     );
+
+    auto owned_choice_record_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_record_parameter_main.or"
+    );
+    assert(!owned_choice_record_recur_ir.has_errors());
+    auto owned_choice_record_cleanup = owned_choice_record_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_choice_record_cycle = owned_choice_record_recur_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    assert(owned_choice_record_cleanup != std::string::npos);
+    assert(owned_choice_record_cycle != std::string::npos);
+    auto owned_choice_record_cleanup_ir = owned_choice_record_recur_ir.ir_text.substr(
+        owned_choice_record_cleanup,
+        owned_choice_record_cycle - owned_choice_record_cleanup
+    );
+    assert(
+        owned_choice_record_cleanup_ir.find(
+            "%Holder.drop.buffer.Ready.is_active = icmp eq i32"
+        ) != std::string::npos
+    );
+    assert(
+        owned_choice_record_cleanup_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) != std::string::npos
+    );
+    assert(
+        owned_choice_record_recur_ir.ir_text.find(
+            "%holder.recur.current = phi %record.Holder"
+        ) != std::string::npos
+    );
+
+    auto owned_choice_record_array_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_record_fixed_array_parameter_main.or"
+    );
+    assert(!owned_choice_record_array_recur_ir.has_errors());
+    auto owned_choice_record_array_cycle = owned_choice_record_array_recur_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto owned_choice_record_array_main = owned_choice_record_array_recur_ir.ir_text.find(
+        "define i32 @main",
+        owned_choice_record_array_cycle
+    );
+    assert(owned_choice_record_array_cycle != std::string::npos);
+    assert(owned_choice_record_array_main != std::string::npos);
+    auto owned_choice_record_array_cycle_ir = owned_choice_record_array_recur_ir.ir_text.substr(
+        owned_choice_record_array_cycle,
+        owned_choice_record_array_main - owned_choice_record_array_cycle
+    );
+    assert(
+        owned_choice_record_array_cycle_ir.find(
+            "%holders.recur.current = phi [2 x %record.Holder]"
+        ) != std::string::npos
+    );
+    auto moved_choice_record_element = owned_choice_record_array_cycle_ir.find(
+        "store %record.Holder zeroinitializer, ptr %holders.recur.cleanup.element1.addr"
+    );
+    auto moved_choice_record_cleanup = owned_choice_record_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_choice_record_element
+    );
+    assert(moved_choice_record_element != std::string::npos);
+    assert(moved_choice_record_cleanup != std::string::npos);
+    assert(moved_choice_record_element < moved_choice_record_cleanup);
+    assert(owned_choice_record_array_cycle_ir.find("call i32 @cycle") == std::string::npos);
 
     auto owned_choice_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_parameter_main.or"

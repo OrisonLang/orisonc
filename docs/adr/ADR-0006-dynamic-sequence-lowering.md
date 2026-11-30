@@ -4166,3 +4166,7 @@ representation.
   for all descendant descriptors, while live local inner-choice bindings finalize before the backedge. Linked and IR
   coverage reconstruct nested variants, replace owned and empty variants, forward the outer choice, and clean the final
   value. Records and fixed arrays containing cleanup-bearing choices remain unsupported recurrence parameters.
+- 2026-11-30 Generated record cleanup now traverses cleanup-bearing choice fields through active-variant tag guards.
+  Record recurrence uses the existing whole-record replacement model, and fixed-array recurrence composes the same
+  cleanup through each record element while preserving moved-element zeroing. Compile-link-run and IR coverage prove
+  replacement, forwarding, final cleanup, and fixed-array element transfer. Partial choice-field transfer remains open.

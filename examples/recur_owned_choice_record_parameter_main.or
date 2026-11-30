@@ -1,0 +1,24 @@
+package examples.recurownedchoicerecordparametermain
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public buffer: Buffer
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                var next: DynamicArray<UInt32> = DynamicArray()
+                next.push(value)
+                recur(value - 1 as UInt32, false, Holder(Ready(next)))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var initial: DynamicArray<UInt32> = DynamicArray()
+    initial.push(8 as UInt32)
+    cycle(4 as UInt32, true, Holder(Ready(initial)))

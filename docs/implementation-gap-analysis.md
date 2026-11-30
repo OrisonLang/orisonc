@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend cleanup-bearing recurrence to records and fixed arrays containing supported choices, completing mixed
-  aggregate cleanup-graph composition.
+- Add partial choice-field transfer coverage for recurrent records and fixed-array record elements, proving that moved
+  choice fields are zeroed before generated record cleanup while untouched choice fields finalize normally.

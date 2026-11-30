@@ -30,6 +30,8 @@ fixed-array recurrence parameter.
 `recur_owned_choice_parameter_main.or` demonstrates replacement, forwarding, and active-variant cleanup for a choice
 with an owned dynamic-array payload.
 `recur_nested_owned_choice_parameter_main.or` demonstrates the same ownership model through two choice tag levels.
+`recur_owned_choice_record_parameter_main.or` demonstrates tag-sensitive cleanup through a recurrent record field.
+`recur_owned_choice_record_fixed_array_parameter_main.or` composes that cleanup with fixed-array element transfer.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

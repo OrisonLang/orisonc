@@ -474,6 +474,186 @@ auto emit_fixed_array_dynamic_array_owned_cleanup_field_sequence(
     return output.str();
 }
 
+auto emit_owned_cleanup_value_at_pointer(
+    std::string_view source_type_name,
+    std::string_view llvm_type_name,
+    std::string_view pointer_name,
+    std::string_view name_prefix,
+    LoweringContext const& context,
+    std::vector<semantics::OwnedCleanupImplementation> const& implementations,
+    std::size_t depth
+) -> std::optional<std::string>;
+
+auto choice_payload_field_type(LoweredChoiceLayout const& layout) -> std::optional<std::string_view> {
+    auto type = std::string_view {layout.llvm_type_name};
+    if (type == "i32") {
+        return std::nullopt;
+    }
+    if (!type.starts_with("{ i32, ") || !type.ends_with(" }")) {
+        return std::nullopt;
+    }
+    return type.substr(7, type.size() - 9);
+}
+
+auto emit_choice_owned_cleanup_at_pointer(
+    LoweredChoiceLayout const& choice,
+    std::string_view pointer_name,
+    std::string_view name_prefix,
+    LoweringContext const& context,
+    std::vector<semantics::OwnedCleanupImplementation> const& implementations,
+    std::size_t depth
+) -> std::optional<std::string> {
+    if (depth > 16) {
+        return std::nullopt;
+    }
+    auto payload_field_type = choice_payload_field_type(choice);
+    if (!payload_field_type.has_value()) {
+        return std::string {};
+    }
+
+    auto output = std::ostringstream {};
+    auto const prefix = std::string {name_prefix};
+    auto label_prefix = prefix;
+    if (!label_prefix.empty() && label_prefix.front() == '%') {
+        label_prefix.erase(label_prefix.begin());
+    }
+    auto const choice_value = prefix + ".value";
+    auto const tag_value = prefix + ".tag";
+    output << "  " << choice_value << " = load " << choice.llvm_type_name
+           << ", ptr " << pointer_name << "\n";
+    output << "  " << tag_value << " = extractvalue " << choice.llvm_type_name
+           << " " << choice_value << ", 0\n";
+
+    for (auto const& variant : choice.variants) {
+        auto payload_output = std::ostringstream {};
+        auto const variant_prefix = prefix + "." + cleanup_local_name_part(variant.name);
+        auto const payload_storage_pointer = variant_prefix + ".payload.addr";
+        for (auto const& payload : variant.payloads) {
+            auto payload_pointer = payload_storage_pointer;
+            if (variant.payloads.size() != 1 || variant.lowered_payload_type != payload.llvm_type) {
+                payload_pointer = variant_prefix + "." + cleanup_local_name_part(payload.name) + ".addr";
+                payload_output << "  " << payload_pointer << " = getelementptr "
+                               << variant.lowered_payload_type << ", ptr " << payload_storage_pointer
+                               << ", i32 0, i32 " << payload.index << "\n";
+            }
+            auto cleanup = emit_owned_cleanup_value_at_pointer(
+                payload.source_type_name,
+                payload.llvm_type,
+                payload_pointer,
+                variant_prefix + "." + cleanup_local_name_part(payload.name),
+                context,
+                implementations,
+                depth + 1
+            );
+            if (!cleanup.has_value()) {
+                return std::nullopt;
+            }
+            payload_output << *cleanup;
+        }
+        if (payload_output.str().empty()) {
+            continue;
+        }
+
+        auto const active_value = variant_prefix + ".is_active";
+        auto const cleanup_block = label_prefix + "." + cleanup_local_name_part(variant.name) + ".cleanup";
+        auto const after_block = label_prefix + "." + cleanup_local_name_part(variant.name) + ".after";
+        output << "  " << active_value << " = icmp eq i32 " << tag_value
+               << ", " << variant.tag << "\n";
+        output << "  br i1 " << active_value << ", label %" << cleanup_block
+               << ", label %" << after_block << "\n";
+        output << cleanup_block << ":\n";
+        output << "  " << payload_storage_pointer << " = getelementptr "
+               << choice.llvm_type_name << ", ptr " << pointer_name << ", i32 0, i32 1\n";
+        output << payload_output.str();
+        output << "  br label %" << after_block << "\n";
+        output << after_block << ":\n";
+    }
+    return output.str();
+}
+
+auto emit_owned_cleanup_value_at_pointer(
+    std::string_view source_type_name,
+    std::string_view llvm_type_name,
+    std::string_view pointer_name,
+    std::string_view name_prefix,
+    LoweringContext const& context,
+    std::vector<semantics::OwnedCleanupImplementation> const& implementations,
+    std::size_t depth
+) -> std::optional<std::string> {
+    if (depth > 16) {
+        return std::nullopt;
+    }
+    if (auto plan = plan_dynamic_array_descriptor_cleanup(name_prefix, source_type_name, context)) {
+        return emit_dynamic_array_owned_cleanup_field_sequence(
+            *plan,
+            pointer_name,
+            name_prefix,
+            owned_cleanup_element_symbol(plan->element_source_type_name, implementations)
+        );
+    }
+    if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
+        return std::nullopt;
+    }
+    if (auto choice = context.choices.find(std::string {source_type_name});
+        choice != context.choices.end()) {
+        return emit_choice_owned_cleanup_at_pointer(
+            choice->second,
+            pointer_name,
+            name_prefix,
+            context,
+            implementations,
+            depth + 1
+        );
+    }
+    if (context.records.contains(std::string {source_type_name})) {
+        auto symbol = owned_cleanup_element_symbol(source_type_name, implementations);
+        if (!symbol.has_value()) {
+            return std::nullopt;
+        }
+        auto output = std::ostringstream {};
+        output << "  call void @" << *symbol << "(ptr " << pointer_name << ")\n";
+        output << "  store " << llvm_type_name << " zeroinitializer, ptr " << pointer_name << "\n";
+        return output.str();
+    }
+    if (auto element_source_type = array_element_source_type_name(source_type_name)) {
+        auto length = fixed_array_length_value(source_type_name);
+        auto element_llvm_type = llvm_type_for_source_type_name(*element_source_type, context);
+        auto symbol = owned_cleanup_element_symbol(*element_source_type, implementations);
+        if (!length.has_value() || !element_llvm_type.has_value() || !symbol.has_value() ||
+            !context.records.contains(*element_source_type)) {
+            return std::nullopt;
+        }
+        auto output = std::ostringstream {};
+        auto const prefix = std::string {name_prefix};
+        auto label_prefix = prefix;
+        if (!label_prefix.empty() && label_prefix.front() == '%') {
+            label_prefix.erase(label_prefix.begin());
+        }
+        output << "  br label %" << label_prefix << ".cleanup.entry\n";
+        output << label_prefix << ".cleanup.entry:\n";
+        output << "  br label %" << label_prefix << ".drop.walk\n";
+        output << label_prefix << ".drop.walk:\n";
+        output << "  " << prefix << ".drop.index = phi i64 [ 0, %" << label_prefix
+               << ".cleanup.entry ], [ " << prefix << ".drop.next, %" << label_prefix
+               << ".drop.body ]\n";
+        output << "  " << prefix << ".drop.more = icmp ult i64 " << prefix
+               << ".drop.index, " << *length << "\n";
+        output << "  br i1 " << prefix << ".drop.more, label %" << label_prefix
+               << ".drop.body, label %" << label_prefix << ".drop.done\n";
+        output << label_prefix << ".drop.body:\n";
+        output << "  " << prefix << ".drop.element.addr = getelementptr " << llvm_type_name
+               << ", ptr " << pointer_name << ", i64 0, i64 " << prefix << ".drop.index\n";
+        output << "  call void @" << *symbol << "(ptr " << prefix << ".drop.element.addr)\n";
+        output << "  store " << *element_llvm_type << " zeroinitializer, ptr "
+               << prefix << ".drop.element.addr\n";
+        output << "  " << prefix << ".drop.next = add i64 " << prefix << ".drop.index, 1\n";
+        output << "  br label %" << label_prefix << ".drop.walk\n";
+        output << label_prefix << ".drop.done:\n";
+        return output.str();
+    }
+    return std::string {};
+}
+
 auto emit_record_owned_cleanup_body(
     std::string_view source_type_name,
     LoweringContext const& context,
@@ -506,6 +686,26 @@ auto emit_record_owned_cleanup_body(
             continue;
         }
         if (dynamic_array_element_source_type_name(field.source_type_name).has_value()) {
+            continue;
+        }
+        if (context.choices.contains(field.source_type_name)) {
+            auto field_pointer_name = "%" + cleanup_name + ".drop." + field.name + ".addr";
+            output << "  " << field_pointer_name << " = getelementptr " << layout->second.llvm_type_name
+                   << ", ptr %value, i32 0, i32 " << field.index << "\n";
+            auto cleanup = emit_owned_cleanup_value_at_pointer(
+                field.source_type_name,
+                field.llvm_type,
+                field_pointer_name,
+                "%" + cleanup_name + ".drop." + field.name,
+                context,
+                implementations,
+                0
+            );
+            if (cleanup.has_value()) {
+                output << *cleanup;
+                output << "  store " << field.llvm_type << " zeroinitializer, ptr "
+                       << field_pointer_name << "\n";
+            }
             continue;
         }
         auto drop_symbol = owned_cleanup_element_symbol(field.source_type_name, implementations);
@@ -577,6 +777,24 @@ auto owned_cleanup_type_requires_dynamic_array_deallocation(
             *element_source_type,
             context,
             depth + 1
+        );
+    }
+    auto const choice = context.choices.find(std::string {source_type_name});
+    if (choice != context.choices.end()) {
+        return std::ranges::any_of(
+            choice->second.variants,
+            [&](LoweredChoiceVariant const& variant) {
+                return std::ranges::any_of(
+                    variant.payloads,
+                    [&](LoweredChoicePayload const& payload) {
+                        return owned_cleanup_type_requires_dynamic_array_deallocation(
+                            payload.source_type_name,
+                            context,
+                            depth + 1
+                        );
+                    }
+                );
+            }
         );
     }
     auto const record = context.records.find(std::string {source_type_name});
@@ -774,33 +992,36 @@ void add_compiler_intrinsic_cleanup_dependency(
     std::vector<std::string>& active_source_types
 ) {
     auto const source_type = std::string {source_type_name};
-    if (!context.records.contains(source_type)) {
+    auto const record = context.records.find(source_type);
+    auto const choice = context.choices.find(source_type);
+    if (record == context.records.end() && choice == context.choices.end()) {
         return;
     }
     if (std::ranges::find(active_source_types, source_type) != active_source_types.end()) {
         return;
     }
 
-    auto const symbol_name = semantics::owned_cleanup_abi_symbol_name(module.package_name, source_type);
-    auto implementation = std::ranges::find_if(
-        implementations,
-        [&](semantics::OwnedCleanupImplementation const& candidate) {
-            return candidate.source_type_name == source_type &&
-                candidate.abi_symbol_name == symbol_name;
+    if (record != context.records.end()) {
+        auto const symbol_name = semantics::owned_cleanup_abi_symbol_name(module.package_name, source_type);
+        auto implementation = std::ranges::find_if(
+            implementations,
+            [&](semantics::OwnedCleanupImplementation const& candidate) {
+                return candidate.source_type_name == source_type &&
+                    candidate.abi_symbol_name == symbol_name;
+            }
+        );
+        if (implementation == implementations.end()) {
+            implementations.push_back(semantics::compiler_intrinsic_owned_cleanup_implementation(
+                module.package_name,
+                source_type,
+                record_declaration_line(source_type, module)
+            ));
         }
-    );
-    if (implementation == implementations.end()) {
-        implementations.push_back(semantics::compiler_intrinsic_owned_cleanup_implementation(
-            module.package_name,
-            source_type,
-            record_declaration_line(source_type, module)
-        ));
     }
 
     active_source_types.push_back(source_type);
-    auto const& layout = context.records.at(source_type);
-    for (auto const& field : layout.fields) {
-        if (auto element_source_type = dynamic_array_element_source_type_name(field.source_type_name)) {
+    auto add_dependency = [&](std::string_view dependency_source_type) {
+        if (auto element_source_type = dynamic_array_element_source_type_name(dependency_source_type)) {
             add_compiler_intrinsic_cleanup_dependency(
                 *element_source_type,
                 module,
@@ -808,9 +1029,9 @@ void add_compiler_intrinsic_cleanup_dependency(
                 implementations,
                 active_source_types
             );
-            continue;
+            return;
         }
-        if (auto element_source_type = array_element_source_type_name(field.source_type_name)) {
+        if (auto element_source_type = array_element_source_type_name(dependency_source_type)) {
             add_compiler_intrinsic_cleanup_dependency(
                 *element_source_type,
                 module,
@@ -818,15 +1039,26 @@ void add_compiler_intrinsic_cleanup_dependency(
                 implementations,
                 active_source_types
             );
-            continue;
+            return;
         }
         add_compiler_intrinsic_cleanup_dependency(
-            field.source_type_name,
+            dependency_source_type,
             module,
             context,
             implementations,
             active_source_types
         );
+    };
+    if (record != context.records.end()) {
+        for (auto const& field : record->second.fields) {
+            add_dependency(field.source_type_name);
+        }
+    } else {
+        for (auto const& variant : choice->second.variants) {
+            for (auto const& payload : variant.payloads) {
+                add_dependency(payload.source_type_name);
+            }
+        }
     }
     active_source_types.pop_back();
 }
@@ -856,6 +1088,32 @@ void add_owned_cleanup_definition_symbol_with_dependencies(
     std::vector<std::string>& symbols,
     std::vector<std::string>& active_source_types
 ) {
+    auto const choice = context.choices.find(std::string {source_type_name});
+    if (choice != context.choices.end()) {
+        if (std::ranges::find(active_source_types, source_type_name) != active_source_types.end()) {
+            return;
+        }
+        active_source_types.emplace_back(source_type_name);
+        for (auto const& variant : choice->second.variants) {
+            for (auto const& payload : variant.payloads) {
+                auto dependency_source_type = std::string_view {payload.source_type_name};
+                if (auto element_source_type = dynamic_array_element_source_type_name(dependency_source_type)) {
+                    dependency_source_type = *element_source_type;
+                } else if (auto element_source_type = array_element_source_type_name(dependency_source_type)) {
+                    dependency_source_type = *element_source_type;
+                }
+                add_owned_cleanup_definition_symbol_with_dependencies(
+                    dependency_source_type,
+                    context,
+                    implementations,
+                    symbols,
+                    active_source_types
+                );
+            }
+        }
+        active_source_types.pop_back();
+        return;
+    }
     auto implementation = owned_cleanup_implementation_for_type(source_type_name, implementations);
     if (!implementation.has_value()) {
         return;

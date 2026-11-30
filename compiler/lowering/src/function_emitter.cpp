@@ -446,6 +446,24 @@ auto source_type_has_dynamic_array_cleanup_descendant(
             depth + 1
         );
     }
+    auto const choice = context.choices.find(std::string {source_type_name});
+    if (choice != context.choices.end()) {
+        return std::ranges::any_of(
+            choice->second.variants,
+            [&](LoweredChoiceVariant const& variant) {
+                return std::ranges::any_of(
+                    variant.payloads,
+                    [&](LoweredChoicePayload const& payload) {
+                        return source_type_has_dynamic_array_cleanup_descendant(
+                            payload.source_type_name,
+                            context,
+                            depth + 1
+                        );
+                    }
+                );
+            }
+        );
+    }
     auto const record = context.records.find(std::string {source_type_name});
     if (record == context.records.end()) {
         return false;
@@ -462,6 +480,17 @@ auto source_type_has_dynamic_array_cleanup_descendant(
     );
 }
 
+auto is_supported_owned_recur_choice_parameter(
+    std::string_view source_type_name,
+    LoweringContext const& context,
+    std::size_t depth
+) -> bool;
+
+auto is_supported_owned_recur_fixed_array_parameter(
+    std::string_view source_type_name,
+    LoweringContext const& context
+) -> bool;
+
 auto is_supported_owned_recur_record_parameter(
     std::string_view source_type_name,
     LoweringContext const& context,
@@ -471,16 +500,33 @@ auto is_supported_owned_recur_record_parameter(
         return false;
     }
     auto const record = context.records.find(std::string {source_type_name});
-    if (record == context.records.end() || record->second.fields.empty()) {
+    if (record == context.records.end() || record->second.fields.empty() ||
+        !source_type_has_dynamic_array_cleanup_descendant(source_type_name, context, depth)) {
         return false;
     }
     return std::ranges::all_of(
         record->second.fields,
         [&](LoweredRecordField const& field) {
+            if (is_trivially_finalizable_source_type(field.source_type_name, context)) {
+                return true;
+            }
             auto element_source_type = dynamic_array_element_source_type_name(field.source_type_name);
             if (element_source_type.has_value()) {
                 return is_scalar_or_nonowning_source_type(*element_source_type) ||
                     context.records.contains(*element_source_type);
+            }
+            if (context.choices.contains(field.source_type_name)) {
+                return is_supported_owned_recur_choice_parameter(
+                    field.source_type_name,
+                    context,
+                    depth + 1
+                );
+            }
+            if (array_element_source_type_name(field.source_type_name).has_value()) {
+                return is_supported_owned_recur_fixed_array_parameter(
+                    field.source_type_name,
+                    context
+                );
             }
             return is_supported_owned_recur_record_parameter(
                 field.source_type_name,

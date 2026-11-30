@@ -4471,3 +4471,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   nested descriptor cleanup, consumed outer payloads suppress all descendant cleanup, and live local inner choices
   finalize before the recurrence backedge. Compile-link-run and IR coverage execute nested reconstruction, empty and
   owned replacement, whole-choice forwarding, and final cleanup. No syntax or ABI changed.
+- 2026-11-30: Recurrent records and fixed arrays of records now support cleanup-bearing choice fields. Generated record
+  cleanup checks the active variant before recursively finalizing its payload, while fixed-array recurrence retains
+  moved-element zeroing and index-order cleanup. Compile-link-run and IR coverage execute replacement, forwarding,
+  final cleanup, and one transferred fixed-array element. No syntax or ABI changed.
