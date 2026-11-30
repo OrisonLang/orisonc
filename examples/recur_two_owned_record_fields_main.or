@@ -1,0 +1,28 @@
+package examples.recurtwoownedrecordfieldsmain
+
+record Payload
+    public value: UInt32
+
+record Holder
+    public left: DynamicArray<UInt32>
+    public right: DynamicArray<Payload>
+
+function cycle(value: UInt32, replace_left: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => holder.left[0] + holder.right[0].value - 3 as UInt32
+        default =>
+            if replace_left
+                var next_left: DynamicArray<UInt32> = DynamicArray()
+                next_left.push(value)
+                recur(value - 1 as UInt32, false, Holder(next_left, holder.right))
+            else
+                var next_right: DynamicArray<Payload> = DynamicArray()
+                next_right.push(Payload(value))
+                recur(value - 1 as UInt32, true, Holder(holder.left, next_right))
+
+function main() -> UInt32
+    var left: DynamicArray<UInt32> = DynamicArray()
+    var right: DynamicArray<Payload> = DynamicArray()
+    left.push(8 as UInt32)
+    right.push(Payload(8 as UInt32))
+    cycle(4 as UInt32, true, Holder(left, right))

@@ -673,6 +673,78 @@ auto main() -> int {
         ) == std::string::npos
     );
 
+    auto two_field_record_recur_ir = pipeline.emit_llvm(
+        examples / "recur_two_owned_record_fields_main.or"
+    );
+    assert(!two_field_record_recur_ir.has_errors());
+    auto two_field_holder_cleanup = two_field_record_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto two_field_cycle = two_field_record_recur_ir.ir_text.find("define i32 @cycle");
+    auto two_field_main = two_field_record_recur_ir.ir_text.find("define i32 @main", two_field_cycle);
+    assert(two_field_holder_cleanup != std::string::npos);
+    assert(two_field_cycle != std::string::npos);
+    assert(two_field_main != std::string::npos);
+    auto two_field_cleanup_ir = two_field_record_recur_ir.ir_text.substr(
+        two_field_holder_cleanup,
+        two_field_cycle - two_field_holder_cleanup
+    );
+    auto left_deallocation = two_field_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.left.cleanup.data"
+    );
+    auto right_element_cleanup = two_field_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Payload"
+    );
+    auto right_deallocation = two_field_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.right.cleanup.data"
+    );
+    assert(left_deallocation != std::string::npos);
+    assert(right_element_cleanup != std::string::npos);
+    assert(right_deallocation != std::string::npos);
+    assert(left_deallocation < right_element_cleanup);
+    assert(right_element_cleanup < right_deallocation);
+    auto two_field_cycle_ir = two_field_record_recur_ir.ir_text.substr(
+        two_field_cycle,
+        two_field_main - two_field_cycle
+    );
+    auto moved_right_zero = two_field_cycle_ir.find("%holder.recur.cleanup.right.moved.addr");
+    auto moved_right_cleanup = two_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_right_zero
+    );
+    auto moved_left_zero = two_field_cycle_ir.find("%holder.recur.cleanup.left.moved.addr");
+    auto moved_left_cleanup = two_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_left_zero
+    );
+    auto two_field_backedge = two_field_cycle_ir.find("\nrecur.backedge:");
+    assert(moved_right_zero != std::string::npos);
+    assert(moved_right_cleanup != std::string::npos);
+    assert(moved_left_zero != std::string::npos);
+    assert(moved_left_cleanup != std::string::npos);
+    assert(moved_right_zero < moved_right_cleanup);
+    assert(moved_left_zero < moved_left_cleanup);
+    assert(moved_right_cleanup < two_field_backedge);
+    assert(moved_left_cleanup < two_field_backedge);
+    auto first_holder_cleanup = two_field_cycle_ir.find("call void @__orison_owned_cleanup.Holder");
+    assert(first_holder_cleanup != std::string::npos);
+    auto second_holder_cleanup = two_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        first_holder_cleanup + 1
+    );
+    assert(second_holder_cleanup != std::string::npos);
+    auto third_holder_cleanup = two_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        second_holder_cleanup + 1
+    );
+    assert(third_holder_cleanup != std::string::npos);
+    assert(
+        two_field_cycle_ir.find(
+            "call void @__orison_owned_cleanup.Holder",
+            third_holder_cleanup + 1
+        ) == std::string::npos
+    );
+
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"
     );

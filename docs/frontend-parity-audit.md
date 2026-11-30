@@ -4446,3 +4446,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   cleanup definition; linked coverage executes replacement, forwarding, and final cleanup. Multi-field and
   choice-element boundaries remain rejected. Explicit recurrent-parameter registration prevents ordinary aggregate
   forwarding paths from acquiring record-parameter cleanup. No syntax or ABI changed.
+- 2026-11-30: Recurrent records now support two direct DynamicArray fields with independent partial transfer. Each
+  moved current descriptor is zeroed before whole-record cleanup; remaining fields finalize in declaration order.
+  Checked-in IR covers scalar and owned-record element fields, both alternating transfer directions, two replacement
+  edges, and final cleanup. Linked coverage executes the complete path. No syntax or ABI changed.

@@ -431,13 +431,14 @@ auto main() -> int {
             "        default => recur(value - 1 as UInt32, holder)",
         }
     );
-    auto recur_multi_cleanup_output = read_failing_command_output(
+    auto recur_multi_cleanup_output = read_command_output(
         executable.string() + " --emit-llvm " + recur_multi_cleanup_path.string()
     );
     assert(
-        recur_multi_cleanup_output.find("recur lowering does not yet support parameter type 'Holder'") !=
+        recur_multi_cleanup_output.find("%holder.recur.current = phi %record.Holder") !=
         std::string::npos
     );
+    assert(recur_multi_cleanup_output.find("call void @__orison_owned_cleanup.Holder") != std::string::npos);
 
     auto recur_choice_element_path = smoke_temp_root / "orison_cli_recur_choice_element_record_parameter.or";
     write_lines(

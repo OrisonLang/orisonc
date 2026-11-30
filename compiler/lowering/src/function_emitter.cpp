@@ -467,15 +467,19 @@ auto is_supported_owned_recur_record_parameter(
     LoweringContext const& context
 ) -> bool {
     auto const record = context.records.find(std::string {source_type_name});
-    if (record == context.records.end() || record->second.fields.size() != 1) {
+    if (record == context.records.end() || record->second.fields.empty() ||
+        record->second.fields.size() > 2) {
         return false;
     }
-    auto element_source_type = dynamic_array_element_source_type_name(
-        record->second.fields.front().source_type_name
+    return std::ranges::all_of(
+        record->second.fields,
+        [&](LoweredRecordField const& field) {
+            auto element_source_type = dynamic_array_element_source_type_name(field.source_type_name);
+            return element_source_type.has_value() &&
+                (is_scalar_or_nonowning_source_type(*element_source_type) ||
+                 context.records.contains(*element_source_type));
+        }
     );
-    return element_source_type.has_value() &&
-        (is_scalar_or_nonowning_source_type(*element_source_type) ||
-         context.records.contains(*element_source_type));
 }
 
 auto owned_cleanup_symbol_available(
@@ -633,6 +637,18 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
         );
         if (record == context.lowering.records.end() || !storage.has_value() || !symbol.has_value()) {
             return false;
+        }
+        for (auto const& field : record->second.fields) {
+            auto const field_owner_name = name + "." + field.name;
+            if (!is_owned_binding_consumed(session.state.ownership_transfers, field_owner_name)) {
+                continue;
+            }
+            auto const field_address = "%" + name + ".recur.cleanup." + field.name +
+                ".moved.addr" + std::to_string(session.state.next_temporary_index++);
+            output << "  " << field_address << " = getelementptr " << record->second.llvm_type_name
+                   << ", ptr " << *storage << ", i32 0, i32 " << field.index << "\n";
+            output << "  store " << dynamic_array_descriptor_llvm_type()
+                   << " zeroinitializer, ptr " << field_address << "\n";
         }
         output << "  call void @" << *symbol << "(ptr " << *storage << ")\n";
         output << "  store " << record->second.llvm_type_name

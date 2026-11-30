@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend cleanup-bearing record recurrence from one direct DynamicArray field to two direct DynamicArray fields,
-  preserving independent transfer and deterministic field-cleanup order.
+- Generalize cleanup-bearing record recurrence from two to any finite number of direct supported DynamicArray fields;
+  retain the existing partial-transfer zeroing and declaration-order cleanup model.

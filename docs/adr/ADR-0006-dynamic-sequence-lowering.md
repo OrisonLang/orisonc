@@ -4136,3 +4136,8 @@ representation.
   parameter model. Multiple, nested, fixed-array-contained, choice-element, and choice-payload cleanup shapes remain
   unsupported. Recurrent owned-record parameters are registered explicitly in function lowering state; type shape alone
   must not schedule parameter cleanup for ordinary functions.
+- 2026-11-30 Record recurrence now accepts two direct supported DynamicArray fields. Recur argument transfer may move
+  either current field into the next record independently; lowering zeroes each moved descriptor in current storage
+  before invoking the existing whole-record cleanup. Remaining fields finalize in declaration order, including
+  compiler-authorized owned-element walks. Records with more than two fields and nested cleanup-bearing fields remain
+  unsupported.
