@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Generalize cleanup-bearing record recurrence from two to any finite number of direct supported DynamicArray fields;
-  retain the existing partial-transfer zeroing and declaration-order cleanup model.
+- Extend cleanup-bearing record recurrence to direct record fields that recursively contain supported DynamicArray
+  fields; retain nested-path transfer zeroing and declaration-order cleanup.

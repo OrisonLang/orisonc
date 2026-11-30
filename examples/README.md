@@ -20,6 +20,8 @@ parameter with one direct scalar-element DynamicArray field.
 for every initialized owned record element before descriptor deallocation.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
 direct DynamicArray fields during record recurrence.
+`recur_three_owned_record_fields_main.or` demonstrates that the same transfer and cleanup model scales without a
+field-count limit.
 `recur_trivial_fixed_array_parameter_main.or` demonstrates replacement and forwarding of a trivial fixed-array parameter.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,

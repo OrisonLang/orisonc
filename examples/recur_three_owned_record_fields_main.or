@@ -1,0 +1,36 @@
+package examples.recurthreeownedrecordfieldsmain
+
+record Payload
+    public value: UInt32
+
+record Holder
+    public first: DynamicArray<UInt32>
+    public second: DynamicArray<Payload>
+    public third: DynamicArray<UInt32>
+
+function cycle(value: UInt32, field: UInt32, holder: Holder) -> UInt32
+    switch value
+        0 => holder.first[0] + holder.second[0].value + holder.third[0] - 6 as UInt32
+        default =>
+            switch field
+                0 =>
+                    var next_first: DynamicArray<UInt32> = DynamicArray()
+                    next_first.push(value)
+                    recur(value - 1 as UInt32, 1 as UInt32, Holder(next_first, holder.second, holder.third))
+                1 =>
+                    var next_second: DynamicArray<Payload> = DynamicArray()
+                    next_second.push(Payload(value))
+                    recur(value - 1 as UInt32, 2 as UInt32, Holder(holder.first, next_second, holder.third))
+                default =>
+                    var next_third: DynamicArray<UInt32> = DynamicArray()
+                    next_third.push(value)
+                    recur(value - 1 as UInt32, 0 as UInt32, Holder(holder.first, holder.second, next_third))
+
+function main() -> UInt32
+    var first: DynamicArray<UInt32> = DynamicArray()
+    var second: DynamicArray<Payload> = DynamicArray()
+    var third: DynamicArray<UInt32> = DynamicArray()
+    first.push(10 as UInt32)
+    second.push(Payload(20 as UInt32))
+    third.push(30 as UInt32)
+    cycle(6 as UInt32, 0 as UInt32, Holder(first, second, third))

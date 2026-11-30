@@ -467,8 +467,7 @@ auto is_supported_owned_recur_record_parameter(
     LoweringContext const& context
 ) -> bool {
     auto const record = context.records.find(std::string {source_type_name});
-    if (record == context.records.end() || record->second.fields.empty() ||
-        record->second.fields.size() > 2) {
+    if (record == context.records.end() || record->second.fields.empty()) {
         return false;
     }
     return std::ranges::all_of(

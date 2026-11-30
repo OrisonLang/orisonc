@@ -4450,3 +4450,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   moved current descriptor is zeroed before whole-record cleanup; remaining fields finalize in declaration order.
   Checked-in IR covers scalar and owned-record element fields, both alternating transfer directions, two replacement
   edges, and final cleanup. Linked coverage executes the complete path. No syntax or ABI changed.
+- 2026-11-30: Recurrent records now support any nonzero finite number of direct supported DynamicArray fields. A
+  three-field fixture rotates replacement across scalar-element and owned-record-element arrays while forwarding the
+  other two fields. IR coverage proves every forwarded descriptor is zeroed, cleanup remains in declaration order,
+  and recurrence uses PHIs plus a backedge without a self-call. No syntax or ABI changed.

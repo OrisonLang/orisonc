@@ -4141,3 +4141,8 @@ representation.
   before invoking the existing whole-record cleanup. Remaining fields finalize in declaration order, including
   compiler-authorized owned-element walks. Records with more than two fields and nested cleanup-bearing fields remain
   unsupported.
+- 2026-11-30 Record recurrence now accepts any nonzero finite number of direct supported DynamicArray fields. The
+  existing field iteration already zeroed every transferred descriptor and retained declaration-order whole-record
+  cleanup; removing the arbitrary two-field admission cap required no new ownership mechanism. Three-field linked and
+  IR coverage rotates one replacement while forwarding two fields on each backedge. Nested cleanup-bearing fields
+  remain unsupported.

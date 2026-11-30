@@ -434,7 +434,8 @@ analysis, and lowering components.
   owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
   storage is refreshed from the recurrence-header PHI on every iteration. Named record, fixed-array, and choice
   parameters whose complete element, field, or variant-payload graph is recursively trivial to finalize use the same
-  aggregate PHIs without cleanup IR. A record with one or two direct `DynamicArray<T>` fields also uses replacement
+  aggregate PHIs without cleanup IR. A record with any nonzero finite number of direct supported `DynamicArray<T>`
+  fields also uses replacement
   semantics: replacement finalizes the current record after next-argument evaluation, forwarding transfers it, and
   terminating paths finalize the last value. A field moved into the next record is zeroed in current storage before
   whole-record cleanup, so remaining fields finalize independently in declaration order. Owned named-record elements

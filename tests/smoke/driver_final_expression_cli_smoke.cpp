@@ -425,6 +425,7 @@ auto main() -> int {
             "record Holder",
             "    public first: DynamicArray<UInt32>",
             "    public second: DynamicArray<UInt32>",
+            "    public third: DynamicArray<UInt32>",
             "function demo(value: UInt32, holder: Holder) -> UInt32",
             "    switch value",
             "        0 => value",
