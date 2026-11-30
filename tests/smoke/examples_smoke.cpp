@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 166> {
+    constexpr auto backend_examples = std::array<std::string_view, 167> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -191,6 +191,7 @@ auto main() -> int {
         "recur_local_and_parameter_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
+        "recur_nested_owned_choice_parameter_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_choice_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
@@ -1055,6 +1056,73 @@ auto main() -> int {
     assert(owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat4.payload") != std::string::npos);
     assert(owned_choice_cycle_ir.find("call i32 @cycle") == std::string::npos);
     assert(owned_choice_cycle_ir.find("br label %recur.header") != std::string::npos);
+
+    auto nested_owned_choice_recur_ir = pipeline.emit_llvm(
+        examples / "recur_nested_owned_choice_parameter_main.or"
+    );
+    assert(!nested_owned_choice_recur_ir.has_errors());
+    auto nested_owned_choice_cycle = nested_owned_choice_recur_ir.ir_text.find("define i32 @cycle");
+    auto nested_owned_choice_main = nested_owned_choice_recur_ir.ir_text.find(
+        "define i32 @main",
+        nested_owned_choice_cycle
+    );
+    assert(nested_owned_choice_cycle != std::string::npos);
+    assert(nested_owned_choice_main != std::string::npos);
+    auto nested_owned_choice_cycle_ir = nested_owned_choice_recur_ir.ir_text.substr(
+        nested_owned_choice_cycle,
+        nested_owned_choice_main - nested_owned_choice_cycle
+    );
+    assert(
+        nested_owned_choice_cycle_ir.find(
+            "%envelope.recur.current = phi { i32, { i32, { ptr, i64, i64 } } }"
+        ) != std::string::npos
+    );
+    assert(
+        nested_owned_choice_cycle_ir.find(
+            "envelope.Buffered.buffer.Ready.values.choice_dynamic_array_cleanup.nested0.is_active"
+        ) != std::string::npos
+    );
+    assert(
+        nested_owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat1.nested0") ==
+        std::string::npos
+    );
+    assert(
+        nested_owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat2.nested0") ==
+        std::string::npos
+    );
+    assert(
+        nested_owned_choice_cycle_ir.find("choice_dynamic_array_cleanup.repeat3.nested0") !=
+        std::string::npos
+    );
+    auto nested_owned_choice_next_phi = nested_owned_choice_cycle_ir.find(
+        "%envelope.recur.next = phi { i32, { i32, { ptr, i64, i64 } } }"
+    );
+    assert(nested_owned_choice_next_phi != std::string::npos);
+    auto nested_owned_choice_next_phi_end = nested_owned_choice_cycle_ir.find(
+        '\n',
+        nested_owned_choice_next_phi
+    );
+    assert(nested_owned_choice_next_phi_end != std::string::npos);
+    auto nested_owned_choice_next_phi_text = nested_owned_choice_cycle_ir.substr(
+        nested_owned_choice_next_phi,
+        nested_owned_choice_next_phi_end - nested_owned_choice_next_phi
+    );
+    assert(nested_owned_choice_next_phi_text.find("%switch.case.5.0") != std::string::npos);
+    assert(nested_owned_choice_next_phi_text.find("%envelope.recur.current") != std::string::npos);
+    auto nested_owned_choice_deallocation_count = std::size_t {0};
+    auto nested_owned_choice_deallocation = nested_owned_choice_cycle_ir.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    while (nested_owned_choice_deallocation != std::string::npos) {
+        ++nested_owned_choice_deallocation_count;
+        nested_owned_choice_deallocation = nested_owned_choice_cycle_ir.find(
+            "call void @__orison_dynamic_array_deallocate",
+            nested_owned_choice_deallocation + 1
+        );
+    }
+    assert(nested_owned_choice_deallocation_count == 5);
+    assert(nested_owned_choice_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(nested_owned_choice_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto trivial_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_trivial_fixed_array_parameter_main.or"

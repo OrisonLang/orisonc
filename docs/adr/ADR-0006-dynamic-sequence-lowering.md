@@ -4161,3 +4161,8 @@ representation.
   payload graphs. Reconstructed variants suppress cleanup for transferred payload descendants, whole-choice forwarding
   emits no edge cleanup, and final exit cleans the active payload. Choice cleanup LLVM locals are invocation-unique so
   multiple recurrent exits compose in one function. Nested cleanup-bearing choices remain unsupported.
+- 2026-11-30 Nested cleanup-bearing choice payloads now recur through recursive tag guards. Each guard projects the
+  active nested payload before the existing descriptor cleanup sequence. Consuming an outer payload suppresses cleanup
+  for all descendant descriptors, while live local inner-choice bindings finalize before the backedge. Linked and IR
+  coverage reconstruct nested variants, replace owned and empty variants, forward the outer choice, and clean the final
+  value. Records and fixed arrays containing cleanup-bearing choices remain unsupported recurrence parameters.

@@ -14,6 +14,7 @@
 #include <iterator>
 #include <sstream>
 #include <string_view>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 
@@ -381,9 +382,21 @@ struct AggregateExtractionStep {
     std::size_t index = 0;
 };
 
+struct NestedChoicePayloadGuard {
+    std::vector<AggregateExtractionStep> extraction_steps;
+    std::string choice_llvm_type;
+    std::string payload_field_llvm_type;
+    std::string variant_payload_llvm_type;
+    std::string payload_llvm_type;
+    std::size_t tag = 0;
+    std::size_t payload_index = 0;
+    std::size_t payload_count = 0;
+};
+
 struct ChoicePayloadDescriptorCleanup {
     DynamicArrayDescriptorCleanupPlan descriptor_cleanup;
     std::vector<AggregateExtractionStep> extraction_steps;
+    std::vector<NestedChoicePayloadGuard> nested_choice_guards;
 };
 
 struct MaybePayloadDescriptorCleanup {
@@ -401,9 +414,14 @@ auto collect_payload_descriptor_cleanups(
     std::string_view source_type_name,
     std::string_view llvm_type,
     LoweringContext const& context,
-    std::vector<AggregateExtractionStep> extraction_steps = {}
+    std::vector<AggregateExtractionStep> extraction_steps = {},
+    std::vector<NestedChoicePayloadGuard> nested_choice_guards = {},
+    std::size_t depth = 0
 ) -> std::optional<std::vector<DescriptorCleanup>> {
     auto cleanups = std::vector<DescriptorCleanup> {};
+    if (depth > 16) {
+        return std::nullopt;
+    }
 
     if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
         auto cleanup_plan = plan_dynamic_array_descriptor_cleanup(owner_name, source_type_name, context);
@@ -411,11 +429,60 @@ auto collect_payload_descriptor_cleanups(
             return std::nullopt;
         }
         cleanup_plan->descriptor_storage_status = DynamicArrayDescriptorStorageStatus::lowered_local_descriptor;
-        cleanups.push_back(DescriptorCleanup {
-            .descriptor_cleanup = std::move(*cleanup_plan),
-            .extraction_steps = std::move(extraction_steps),
-        });
+        auto cleanup = DescriptorCleanup {};
+        cleanup.descriptor_cleanup = std::move(*cleanup_plan);
+        cleanup.extraction_steps = std::move(extraction_steps);
+        if constexpr (std::is_same_v<DescriptorCleanup, ChoicePayloadDescriptorCleanup>) {
+            cleanup.nested_choice_guards = std::move(nested_choice_guards);
+        }
+        cleanups.push_back(std::move(cleanup));
         return cleanups;
+    }
+
+    if constexpr (std::is_same_v<DescriptorCleanup, ChoicePayloadDescriptorCleanup>) {
+        auto choice = context.choices.find(std::string {source_type_name});
+        if (choice != context.choices.end()) {
+            if (is_trivially_finalizable_source_type(source_type_name, context)) {
+                return cleanups;
+            }
+            auto payload_field_type = choice_payload_field_type(choice->second);
+            if (!payload_field_type.has_value()) {
+                return std::nullopt;
+            }
+            for (auto const& variant : choice->second.variants) {
+                for (auto const& payload : variant.payloads) {
+                    auto guards = nested_choice_guards;
+                    guards.push_back(NestedChoicePayloadGuard {
+                        .extraction_steps = extraction_steps,
+                        .choice_llvm_type = choice->second.llvm_type_name,
+                        .payload_field_llvm_type = std::string {*payload_field_type},
+                        .variant_payload_llvm_type = variant.lowered_payload_type,
+                        .payload_llvm_type = payload.llvm_type,
+                        .tag = variant.tag,
+                        .payload_index = payload.index,
+                        .payload_count = variant.payloads.size(),
+                    });
+                    auto nested = collect_payload_descriptor_cleanups<DescriptorCleanup>(
+                        std::string {owner_name} + "." + variant.name + "." + payload.name,
+                        payload.source_type_name,
+                        payload.llvm_type,
+                        context,
+                        {},
+                        std::move(guards),
+                        depth + 1
+                    );
+                    if (!nested.has_value()) {
+                        return std::nullopt;
+                    }
+                    cleanups.insert(
+                        cleanups.end(),
+                        std::make_move_iterator(nested->begin()),
+                        std::make_move_iterator(nested->end())
+                    );
+                }
+            }
+            return cleanups;
+        }
     }
 
     if (auto element_source_type = array_element_source_type_name(source_type_name)) {
@@ -436,7 +503,9 @@ auto collect_payload_descriptor_cleanups(
                 *element_source_type,
                 array_type->element_type,
                 context,
-                std::move(element_steps)
+                std::move(element_steps),
+                nested_choice_guards,
+                depth + 1
             );
             if (!nested.has_value()) {
                 return std::nullopt;
@@ -465,7 +534,9 @@ auto collect_payload_descriptor_cleanups(
                 field.source_type_name,
                 field.llvm_type,
                 context,
-                std::move(field_steps)
+                std::move(field_steps),
+                nested_choice_guards,
+                depth + 1
             );
             if (!nested.has_value()) {
                 return std::nullopt;
@@ -587,8 +658,16 @@ auto should_skip_choice_payload_descriptor_cleanup(
     std::string_view descriptor_owner_name,
     OwnershipTransferState const& ownership_transfers
 ) -> bool {
-    return runtime_indexed_cleanup_handles_descriptor_owner(descriptor_owner_name, ownership_transfers) ||
-        is_owned_binding_consumed(ownership_transfers, descriptor_owner_name);
+    if (runtime_indexed_cleanup_handles_descriptor_owner(descriptor_owner_name, ownership_transfers) ||
+        is_owned_binding_consumed(ownership_transfers, descriptor_owner_name)) {
+        return true;
+    }
+    return std::ranges::any_of(
+        ownership_transfers.consumed_owned_bindings,
+        [&](std::string const& consumed_name) {
+            return descriptor_owner_name.starts_with(consumed_name + ".");
+        }
+    );
 }
 
 }  // namespace
@@ -1354,6 +1433,56 @@ auto emit_choice_dynamic_array_payload_cleanups_for_owner_filter(
                         output << "  " << payload_value << " = extractvalue "
                                << variant.lowered_payload_type << " " << variant_payload_value
                                << ", " << payload.index << "\n";
+                    }
+                    for (auto guard_index = std::size_t {0};
+                         guard_index < descriptor_cleanup.nested_choice_guards.size();
+                         ++guard_index) {
+                        auto const& guard = descriptor_cleanup.nested_choice_guards[guard_index];
+                        auto guard_prefix = "%" + descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            cleanup_value_suffix + ".nested" + std::to_string(guard_index);
+                        auto nested_choice_value = emit_aggregate_extraction_chain(
+                            payload_value,
+                            guard.extraction_steps,
+                            guard_prefix + ".choice",
+                            session,
+                            output
+                        );
+                        auto nested_tag = guard_prefix + ".tag";
+                        output << "  " << nested_tag << " = extractvalue " << guard.choice_llvm_type
+                               << " " << nested_choice_value << ", 0\n";
+                        auto nested_is_active = guard_prefix + ".is_active";
+                        output << "  " << nested_is_active << " = icmp eq i32 " << nested_tag
+                               << ", " << guard.tag << "\n";
+                        auto nested_active_block = descriptor_owner_name + ".choice_dynamic_array_cleanup" +
+                            std::to_string(next_llvm_block_index(session.state.next_block_index)) +
+                            ".nested" + std::to_string(guard_index) + ".active";
+                        output << "  br i1 " << nested_is_active << ", label %" << nested_active_block
+                               << ", label %" << after_block << "\n";
+                        output << nested_active_block << ":\n";
+                        auto nested_payload_storage = guard_prefix + ".payload.storage";
+                        output << "  " << nested_payload_storage << " = extractvalue "
+                               << guard.choice_llvm_type << " " << nested_choice_value << ", 1\n";
+                        auto nested_variant_payload = nested_payload_storage;
+                        if (guard.payload_field_llvm_type != guard.variant_payload_llvm_type) {
+                            auto nested_payload_address = guard_prefix + ".payload.addr";
+                            output << "  " << nested_payload_address << " = alloca "
+                                   << guard.payload_field_llvm_type << ", align 8\n";
+                            output << "  store " << guard.payload_field_llvm_type << " "
+                                   << nested_payload_storage << ", ptr " << nested_payload_address
+                                   << ", align 8\n";
+                            nested_variant_payload = guard_prefix + ".payload";
+                            output << "  " << nested_variant_payload << " = load "
+                                   << guard.variant_payload_llvm_type << ", ptr " << nested_payload_address
+                                   << ", align 8\n";
+                        }
+                        payload_value = nested_variant_payload;
+                        if (guard.payload_count != 1 ||
+                            guard.variant_payload_llvm_type != guard.payload_llvm_type) {
+                            payload_value = guard_prefix + ".payload.value";
+                            output << "  " << payload_value << " = extractvalue "
+                                   << guard.variant_payload_llvm_type << " " << nested_variant_payload
+                                   << ", " << guard.payload_index << "\n";
+                        }
                     }
                     auto descriptor_value = emit_aggregate_extraction_chain(
                         payload_value,

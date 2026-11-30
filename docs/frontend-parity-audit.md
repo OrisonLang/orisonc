@@ -4467,3 +4467,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   descendants, and whole-choice forwarding emits no edge cleanup. Repeated cleanup sites now use unique LLVM locals.
   Compile-link-run and IR coverage execute payload reconstruction, both variant replacements, forwarding, and final
   cleanup. No syntax or ABI changed.
+- 2026-11-30: Recurrent choices now support nested cleanup-bearing choice payloads. Recursive tag guards protect each
+  nested descriptor cleanup, consumed outer payloads suppress all descendant cleanup, and live local inner choices
+  finalize before the recurrence backedge. Compile-link-run and IR coverage execute nested reconstruction, empty and
+  owned replacement, whole-choice forwarding, and final cleanup. No syntax or ABI changed.

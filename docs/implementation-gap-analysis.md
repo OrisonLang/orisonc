@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend cleanup-bearing recurrence through nested choice payloads, preserving active-tag cleanup and ownership
-  transfer at every choice level.
+- Extend cleanup-bearing recurrence to records and fixed arrays containing supported choices, completing mixed
+  aggregate cleanup-graph composition.

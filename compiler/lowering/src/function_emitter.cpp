@@ -502,8 +502,12 @@ auto is_supported_owned_recur_fixed_array_parameter(
 
 auto is_supported_owned_recur_choice_parameter(
     std::string_view source_type_name,
-    LoweringContext const& context
+    LoweringContext const& context,
+    std::size_t depth = 0
 ) -> bool {
+    if (depth > 16) {
+        return false;
+    }
     auto const choice = context.choices.find(std::string {source_type_name});
     if (choice == context.choices.end() || choice->second.llvm_type_name == "i32") {
         return false;
@@ -524,6 +528,15 @@ auto is_supported_owned_recur_choice_parameter(
             }
             if (is_supported_owned_recur_record_parameter(payload.source_type_name, context) ||
                 is_supported_owned_recur_fixed_array_parameter(payload.source_type_name, context)) {
+                has_owned_payload = true;
+                continue;
+            }
+            if (context.choices.contains(payload.source_type_name) &&
+                is_supported_owned_recur_choice_parameter(
+                    payload.source_type_name,
+                    context,
+                    depth + 1
+                )) {
                 has_owned_payload = true;
                 continue;
             }
@@ -2386,20 +2399,19 @@ auto lower_direct_final_recur_statement(
         return false;
     }
 
-    auto recurrence_choice_parameter_cleanup_owners = std::vector<std::string> {};
-    for (auto const& parameter : function.parameters) {
-        auto source_type = session.state.source_type_names.find(parameter.name);
-        if (source_type != session.state.source_type_names.end() &&
-            is_supported_owned_recur_choice_parameter(source_type->second, context.lowering) &&
-            !is_owned_binding_consumed(session.state.ownership_transfers, parameter.name)) {
-            recurrence_choice_parameter_cleanup_owners.push_back(parameter.name);
+    auto recurrence_choice_cleanup_owners = std::vector<std::string> {};
+    for (auto const& [name, source_type_name] : session.state.source_type_names) {
+        if (is_supported_owned_recur_choice_parameter(source_type_name, context.lowering) &&
+            !is_owned_binding_consumed(session.state.ownership_transfers, name)) {
+            recurrence_choice_cleanup_owners.push_back(name);
         }
     }
+    std::ranges::sort(recurrence_choice_cleanup_owners);
     if (!emit_choice_dynamic_array_payload_cleanups_for_names(
             context,
             session,
             recurrence_cleanup_output,
-            recurrence_choice_parameter_cleanup_owners
+            recurrence_choice_cleanup_owners
         )) {
         diagnostics.error(statement.line, "recur could not finalize a replaced owned choice parameter");
         return false;

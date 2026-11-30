@@ -448,7 +448,10 @@ analysis, and lowering components.
   every payload is trivial or has a supported DynamicArray cleanup graph. The active variant tag gates payload
   cleanup, transferred payload descendants suppress their matching descriptor cleanup, whole-choice forwarding emits
   no edge cleanup, and terminating paths finalize the last active payload. Repeated choice cleanup emission uses
-  invocation-unique LLVM locals. Nested cleanup-bearing choices remain unsupported.
+  invocation-unique LLVM locals. Nested choice payloads use recursive tag guards before descriptor cleanup. A moved
+  outer payload suppresses cleanup for every owned descendant, and live local inner-choice bindings finalize before
+  the recurrence backedge. Records and fixed arrays containing cleanup-bearing choices remain unsupported recurrence
+  parameters.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
