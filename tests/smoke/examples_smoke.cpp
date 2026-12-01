@@ -1144,15 +1144,20 @@ auto main() -> int {
         "call void @__orison_owned_cleanup.Holder",
         moved_array_choice
     );
+    auto moved_second_array_choice = owned_choice_record_array_field_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holders.element1.recur.cleanup.second.moved.addr"
+    );
+    auto second_array_choice_sibling_cleanup = owned_choice_record_array_field_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        moved_second_array_choice
+    );
     assert(moved_array_choice != std::string::npos);
     assert(array_choice_sibling_cleanup != std::string::npos);
+    assert(moved_second_array_choice != std::string::npos);
+    assert(second_array_choice_sibling_cleanup != std::string::npos);
     assert(moved_array_choice < array_choice_sibling_cleanup);
-    assert(
-        owned_choice_record_array_field_cycle_ir.find(
-            "call void @__orison_owned_cleanup.Holder",
-            array_choice_sibling_cleanup + 1
-        ) != std::string::npos
-    );
+    assert(array_choice_sibling_cleanup < moved_second_array_choice);
+    assert(moved_second_array_choice < second_array_choice_sibling_cleanup);
 
     auto owned_choice_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_parameter_main.or"

@@ -245,15 +245,11 @@ void mark_seeded_dynamic_array_cleanup_descendants_consumed(
 auto decimal_index_owner_segment(
     syntax::ExpressionSyntax const& expression
 ) -> std::optional<std::string> {
-    if (expression.kind != syntax::ExpressionKind::integer_literal || expression.text.empty()) {
+    auto literal_text = decimal_integer_literal_text(expression);
+    if (!literal_text.has_value()) {
         return std::nullopt;
     }
-    if (!std::ranges::all_of(expression.text, [](char character) {
-            return std::isdigit(static_cast<unsigned char>(character)) != 0;
-        })) {
-        return std::nullopt;
-    }
-    return "element" + expression.text;
+    return "element" + std::string {*literal_text};
 }
 
 struct OwnedAggregatePathTransfer {

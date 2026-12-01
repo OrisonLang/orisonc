@@ -15,11 +15,9 @@ function cycle(value: UInt32, replace: Bool, holders: Array<Holder, 2>) -> UInt3
             if replace
                 var next_first: DynamicArray<UInt32> = DynamicArray()
                 var next_second: DynamicArray<UInt32> = DynamicArray()
-                var next_third: DynamicArray<UInt32> = DynamicArray()
                 next_first.push(value)
                 next_second.push(value)
-                next_third.push(value)
-                recur(value - 1 as UInt32, false, [Holder(holders[0].first, Ready(next_first)), Holder(Ready(next_second), Ready(next_third))])
+                recur(value - 1 as UInt32, false, [Holder(holders[0 as UInt64].first, Ready(next_first)), Holder(Ready(next_second), holders[1 as UInt64].second)])
             else
                 recur(value - 1 as UInt32, true, holders)
 

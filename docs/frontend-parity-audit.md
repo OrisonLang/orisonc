@@ -4480,3 +4480,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   cleanup, while sibling choice fields finalize through their active tags. An uncast literal index retains the static
   `elementN` ownership identity; casted constants remain a separate normalization gap. No compiler, syntax, or ABI
   change was required.
+- 2026-11-30: Casted decimal fixed-array indices now normalize to the same static `elementN` ownership identity as
+  uncast literals. Two casted indices independently transfer choice fields from separate recurrent array elements;
+  source fields are zeroed before per-element sibling cleanup, and linked execution completes without false use-after-
+  move diagnostics. No syntax or ABI changed.

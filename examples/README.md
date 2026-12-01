@@ -33,7 +33,7 @@ with an owned dynamic-array payload.
 `recur_owned_choice_record_parameter_main.or` demonstrates tag-sensitive cleanup through a recurrent record field.
 `recur_owned_choice_record_fixed_array_parameter_main.or` composes that cleanup with fixed-array element transfer.
 `recur_owned_choice_record_field_transfer_main.or` alternates partial choice-field transfer and sibling cleanup.
-`recur_owned_choice_record_fixed_array_field_transfer_main.or` proves the same field transfer through a static array index.
+`recur_owned_choice_record_fixed_array_field_transfer_main.or` transfers fields through two casted constant array indices.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

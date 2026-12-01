@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Normalize casted compile-time fixed-array indices to the same static `elementN` ownership identity as uncast integer
-  literals, then cover independent partial field transfers from multiple statically selected elements.
+- Support moving a statically indexed owned aggregate projection into an explicitly typed local binding, preserving the
+  source ownership path so later reconstruction and automatic cleanup remain safe.

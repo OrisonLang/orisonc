@@ -4174,3 +4174,7 @@ representation.
   record recurrence. The moved choice field is zeroed before whole-record cleanup, so untouched choice siblings retain
   active-tag cleanup. Static fixed-array element paths compose with the same mechanism. Compile-link-run and IR coverage
   now pin both shapes. A casted constant index is not yet normalized to the equivalent static `elementN` identity.
+- 2026-11-30 Static fixed-array ownership paths now use the shared decimal-literal query, which unwraps an explicit
+  integer cast before forming `elementN`. Casted and uncast constant indices therefore share ownership identity.
+  Compile-link-run and IR coverage transfer independent choice fields from elements zero and one on one recurrent edge,
+  zero both source fields, and clean each remaining sibling before the backedge. No syntax or ABI changed.
