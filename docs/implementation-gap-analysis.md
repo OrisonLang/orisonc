@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Cover independent runtime-indexed typed-local transfers from distinct fixed-array roots, then isolate the proof
-  required to admit multiple runtime indices into one root without weakening conservative alias safety.
+- Define a narrow same-root runtime-index disjointness proof, starting with distinct compile-time-valued immutable index
+  bindings, while retaining conservative rejection for index pairs whose inequality cannot be proven.

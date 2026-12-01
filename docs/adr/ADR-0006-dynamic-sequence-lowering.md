@@ -4188,3 +4188,7 @@ representation.
   predecessor retargeting, and source-slot zeroing. Aggregate-path reads honor the active transfer scope while later
   reads of the same owner/index identity report use after move. Linked recurrence and IR coverage reconstruct a
   cleanup-bearing choice and retain sibling cleanup. No syntax or ABI changed.
+- 2026-12-01 Runtime-indexed typed-local transfers from two distinct fixed-array roots now have compile-link-run and IR
+  coverage on one recurrent edge. Each root retains its own bounds check, selected-field zeroing, typed local,
+  replacement cleanup, aggregate PHI, and shared-backedge input. Existing root-qualified ownership identities required
+  no compiler, syntax, or ABI change. Multiple runtime indices into one root remain conservatively aliasing.

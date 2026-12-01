@@ -35,6 +35,8 @@ with an owned dynamic-array payload.
 `recur_owned_choice_record_field_transfer_main.or` alternates partial choice-field transfer and sibling cleanup.
 `recur_owned_choice_record_fixed_array_field_transfer_main.or` transfers fields through runtime and constant array
 indices, explicitly typed immutable locals, and recurrent reconstruction.
+`runtime_indexed_typed_local_distinct_roots_main.or` transfers owned projections through runtime indices from two
+independent fixed-array roots and cleans both replaced roots before recurrence.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

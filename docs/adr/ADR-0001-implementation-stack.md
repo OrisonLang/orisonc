@@ -460,6 +460,8 @@ analysis, and lowering components.
   path is consumed, and a later constructor transfer consumes the local without duplicating automatic cleanup.
   Runtime-indexed fixed-array projections use the same typed-local boundary through the existing indexed move gate,
   bounds-checked load, source-slot zeroing, and runtime cleanup identity.
+  Runtime-indexed typed-local transfers from distinct fixed-array roots retain independent ownership identities and
+  compose on one recurrent edge; each root is cleaned independently before the shared backedge.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

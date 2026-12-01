@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 171> {
+    constexpr auto backend_examples = std::array<std::string_view, 172> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -196,6 +196,7 @@ auto main() -> int {
         "recur_owned_choice_parameter_main.or",
         "recur_owned_choice_record_field_transfer_main.or",
         "recur_owned_choice_record_fixed_array_field_transfer_main.or",
+        "runtime_indexed_typed_local_distinct_roots_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
@@ -1175,6 +1176,66 @@ auto main() -> int {
     assert(first_local_storage < array_choice_sibling_cleanup);
     assert(array_choice_sibling_cleanup < moved_second_array_choice);
     assert(moved_second_array_choice < second_array_choice_sibling_cleanup);
+
+    auto distinct_root_runtime_transfer_ir = pipeline.emit_llvm(
+        examples / "runtime_indexed_typed_local_distinct_roots_main.or"
+    );
+    assert(!distinct_root_runtime_transfer_ir.has_errors());
+    auto distinct_root_cycle = distinct_root_runtime_transfer_ir.ir_text.find("define i32 @cycle");
+    auto distinct_root_main = distinct_root_runtime_transfer_ir.ir_text.find(
+        "define i32 @main",
+        distinct_root_cycle
+    );
+    assert(distinct_root_cycle != std::string::npos);
+    assert(distinct_root_main != std::string::npos);
+    auto distinct_root_cycle_ir = distinct_root_runtime_transfer_ir.ir_text.substr(
+        distinct_root_cycle,
+        distinct_root_main - distinct_root_cycle
+    );
+    auto left_runtime_bounds = distinct_root_cycle_ir.find("icmp ult i64 %left_index, 2");
+    auto left_source_clear = distinct_root_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %tmp",
+        left_runtime_bounds
+    );
+    auto left_local_storage = distinct_root_cycle_ir.find(
+        "%selected_left.addr = alloca { i32, { ptr, i64, i64 } }"
+    );
+    auto right_runtime_bounds = distinct_root_cycle_ir.find("icmp ult i64 %right_index, 2");
+    auto right_source_clear = distinct_root_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %tmp",
+        right_runtime_bounds
+    );
+    auto right_local_storage = distinct_root_cycle_ir.find(
+        "%selected_right.addr = alloca { i32, { ptr, i64, i64 } }"
+    );
+    auto left_root_cleanup = distinct_root_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder.examples.runtimeindexedtypedlocaldistinctrootsmain(ptr %left.recur.cleanup.element0",
+        right_local_storage
+    );
+    auto right_root_cleanup = distinct_root_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder.examples.runtimeindexedtypedlocaldistinctrootsmain(ptr %right.recur.cleanup.element0",
+        left_root_cleanup
+    );
+    auto recurrence_backedge = distinct_root_cycle_ir.find("recur.backedge:");
+    assert(left_runtime_bounds != std::string::npos);
+    assert(left_source_clear != std::string::npos);
+    assert(left_local_storage != std::string::npos);
+    assert(right_runtime_bounds != std::string::npos);
+    assert(right_source_clear != std::string::npos);
+    assert(right_local_storage != std::string::npos);
+    assert(left_root_cleanup != std::string::npos);
+    assert(right_root_cleanup != std::string::npos);
+    assert(recurrence_backedge != std::string::npos);
+    assert(distinct_root_cycle_ir.find("%left.recur.current = phi [2 x %record.Holder]") != std::string::npos);
+    assert(distinct_root_cycle_ir.find("%right.recur.current = phi [2 x %record.Holder]") != std::string::npos);
+    assert(left_runtime_bounds < left_source_clear);
+    assert(left_source_clear < left_local_storage);
+    assert(left_local_storage < right_runtime_bounds);
+    assert(right_runtime_bounds < right_source_clear);
+    assert(right_source_clear < right_local_storage);
+    assert(right_local_storage < left_root_cleanup);
+    assert(left_root_cleanup < right_root_cleanup);
+    assert(right_root_cleanup < recurrence_backedge);
 
     auto owned_choice_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_parameter_main.or"

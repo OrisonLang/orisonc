@@ -1,0 +1,33 @@
+package examples.runtimeindexedtypedlocaldistinctrootsmain
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public value: Buffer
+
+function cycle(value: UInt32, left: Array<Holder, 2>, right: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            var next_left: DynamicArray<UInt32> = DynamicArray()
+            var next_right: DynamicArray<UInt32> = DynamicArray()
+            next_left.push(value)
+            next_right.push(value)
+            let left_index: UInt64 = 0 as UInt64
+            let right_index: UInt64 = 1 as UInt64
+            let selected_left: Buffer = left[left_index].value
+            let selected_right: Buffer = right[right_index].value
+            recur(value - 1 as UInt32, [Holder(selected_left), Holder(Ready(next_left))], [Holder(Ready(next_right)), Holder(selected_right)])
+
+function main() -> UInt32
+    var left_selected: DynamicArray<UInt32> = DynamicArray()
+    var left_sibling: DynamicArray<UInt32> = DynamicArray()
+    var right_sibling: DynamicArray<UInt32> = DynamicArray()
+    var right_selected: DynamicArray<UInt32> = DynamicArray()
+    left_selected.push(7 as UInt32)
+    left_sibling.push(11 as UInt32)
+    right_sibling.push(13 as UInt32)
+    right_selected.push(17 as UInt32)
+    cycle(3 as UInt32, [Holder(Ready(left_selected)), Holder(Ready(left_sibling))], [Holder(Ready(right_sibling)), Holder(Ready(right_selected))])

@@ -4494,3 +4494,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   aggregate without duplicate cleanup, and a repeated read of the same owner/index identity is rejected. Mutable and
   inferred local projections remain unchanged. Multiple runtime indices into one owner remain conservatively aliasing.
   No syntax or ABI changed.
+- 2026-12-01: Distinct fixed-array roots now have executable runtime-indexed typed-local transfer coverage. Two owned
+  projections move independently on one recurrent edge, each selected field is zeroed, both replaced roots clean their
+  remaining elements, and separate aggregate PHIs feed the shared backedge. Existing lowering required no compiler,
+  syntax, or ABI change. Same-root runtime-index inequality remains unproven.
