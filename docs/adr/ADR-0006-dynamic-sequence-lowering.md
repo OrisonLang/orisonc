@@ -4192,3 +4192,7 @@ representation.
   coverage on one recurrent edge. Each root retains its own bounds check, selected-field zeroing, typed local,
   replacement cleanup, aggregate PHI, and shared-backedge input. Existing root-qualified ownership identities required
   no compiler, syntax, or ABI change. Multiple runtime indices into one root remain conservatively aliasing.
+- 2026-12-01 Same-root runtime-indexed typed-local transfers of the same owned member now require a narrow disjointness
+  proof. Immutable integer bindings initialized directly from decimal literals, with optional integer casts, record
+  canonical constant values. Unequal values admit independent moves; equal values and unproven parameter-derived
+  indices report use after move. Branch scopes preserve and restore these facts. No syntax or ABI changed.

@@ -2915,6 +2915,15 @@ auto lower_let_statement(
         .value = std::move(local_name),
         .signedness = lowered->signedness,
     };
+    session.state.immutable_integer_constant_values.erase(statement.name);
+    if (lowered->type.starts_with("i")) {
+        if (auto literal = decimal_integer_literal_text(statement.expression)) {
+            auto canonical_literal = std::string {*literal};
+            auto first_nonzero = canonical_literal.find_first_not_of('0');
+            session.state.immutable_integer_constant_values[statement.name] =
+                first_nonzero == std::string::npos ? "0" : canonical_literal.substr(first_nonzero);
+        }
+    }
     bind_addressable_aggregate_value(
         statement.name,
         session.state.immutable_bindings.at(statement.name),

@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Define a narrow same-root runtime-index disjointness proof, starting with distinct compile-time-valued immutable index
-  bindings, while retaining conservative rejection for index pairs whose inequality cannot be proven.
+- Extend same-root runtime-index disjointness to immutable integer bindings initialized from foldable constant
+  expressions, while retaining conservative rejection for parameter-derived and otherwise unproven index pairs.

@@ -58,6 +58,7 @@ struct LoopTargets {
 
 struct FunctionLoweringState {
     std::unordered_map<std::string, LoweredExpression> immutable_bindings;
+    std::unordered_map<std::string, std::string> immutable_integer_constant_values;
     std::unordered_map<std::string, MutableBinding> mutable_bindings;
     std::unordered_map<std::string, AddressableBinding> addressable_bindings;
     std::unordered_set<std::string> exclusive_receiver_bindings;

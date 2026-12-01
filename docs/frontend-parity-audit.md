@@ -4498,3 +4498,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   projections move independently on one recurrent edge, each selected field is zeroed, both replaced roots clean their
   remaining elements, and separate aggregate PHIs feed the shared backedge. Existing lowering required no compiler,
   syntax, or ABI change. Same-root runtime-index inequality remains unproven.
+- 2026-12-01: Same-root runtime-index inequality is now proven for differently valued immutable integer bindings whose
+  initializers are decimal literals with optional casts. Compile-link-run and IR coverage move the same owned field
+  from elements zero and one, clear both source slots, clean the replaced root, and recur through an aggregate PHI.
+  Equal constants and parameter-derived pairs remain rejected. No syntax or ABI changed.

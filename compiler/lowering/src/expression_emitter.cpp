@@ -5844,6 +5844,34 @@ auto lower_runtime_indexed_owned_projection_transfer(
         context.lowering,
         session.state
     );
+    if (candidate.has_value()) {
+        auto candidate_constant = session.state.immutable_integer_constant_values.find(
+            candidate->index_expression_text
+        );
+        for (auto const& recorded : session.state.ownership_transfers.runtime_indexed_partial_owners) {
+            if (!recorded.constructor_move_enabled ||
+                recorded.owner_name != candidate->owner_name ||
+                recorded.moved_source_type_name != candidate->moved_source_type_name ||
+                recorded.moved_member_path != candidate->moved_member_path ||
+                recorded.index_expression_text == candidate->index_expression_text) {
+                continue;
+            }
+            auto recorded_constant = session.state.immutable_integer_constant_values.find(
+                recorded.index_expression_text
+            );
+            auto const proven_disjoint =
+                candidate_constant != session.state.immutable_integer_constant_values.end() &&
+                recorded_constant != session.state.immutable_integer_constant_values.end() &&
+                candidate_constant->second != recorded_constant->second;
+            if (!proven_disjoint) {
+                record_use_after_move_failure(
+                    session.failures,
+                    runtime_indexed_constructor_argument_key(*candidate)
+                );
+                return std::nullopt;
+            }
+        }
+    }
     if (candidate.has_value() &&
         has_recorded_runtime_indexed_constructor_move(*candidate, session.state)) {
         record_use_after_move_failure(

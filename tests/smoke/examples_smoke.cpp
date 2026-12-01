@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 172> {
+    constexpr auto backend_examples = std::array<std::string_view, 173> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -197,6 +197,7 @@ auto main() -> int {
         "recur_owned_choice_record_field_transfer_main.or",
         "recur_owned_choice_record_fixed_array_field_transfer_main.or",
         "runtime_indexed_typed_local_distinct_roots_main.or",
+        "runtime_indexed_typed_local_same_root_disjoint_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
@@ -1236,6 +1237,67 @@ auto main() -> int {
     assert(right_local_storage < left_root_cleanup);
     assert(left_root_cleanup < right_root_cleanup);
     assert(right_root_cleanup < recurrence_backedge);
+
+    auto same_root_disjoint_transfer_ir = pipeline.emit_llvm(
+        examples / "runtime_indexed_typed_local_same_root_disjoint_main.or"
+    );
+    assert(!same_root_disjoint_transfer_ir.has_errors());
+    auto same_root_cycle = same_root_disjoint_transfer_ir.ir_text.find("define i32 @cycle");
+    auto same_root_main = same_root_disjoint_transfer_ir.ir_text.find("define i32 @main", same_root_cycle);
+    assert(same_root_cycle != std::string::npos);
+    assert(same_root_main != std::string::npos);
+    auto same_root_cycle_ir = same_root_disjoint_transfer_ir.ir_text.substr(
+        same_root_cycle,
+        same_root_main - same_root_cycle
+    );
+    auto first_same_root_bounds = same_root_cycle_ir.find("icmp ult i64 %first_index, 2");
+    auto first_same_root_clear = same_root_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %tmp",
+        first_same_root_bounds
+    );
+    auto second_same_root_bounds = same_root_cycle_ir.find("icmp ult i64 %second_index, 2");
+    auto second_same_root_clear = same_root_cycle_ir.find(
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %tmp",
+        second_same_root_bounds
+    );
+    auto same_root_cleanup = same_root_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder.examples.runtimeindexedtypedlocalsamerootdisjointmain(ptr %holders.recur.cleanup.element0",
+        second_same_root_clear
+    );
+    auto same_root_backedge = same_root_cycle_ir.find("recur.backedge:");
+    assert(first_same_root_bounds != std::string::npos);
+    assert(first_same_root_clear != std::string::npos);
+    assert(second_same_root_bounds != std::string::npos);
+    assert(second_same_root_clear != std::string::npos);
+    assert(same_root_cleanup != std::string::npos);
+    assert(same_root_backedge != std::string::npos);
+    assert(same_root_cycle_ir.find("%holders.recur.current = phi [2 x %record.Holder]") != std::string::npos);
+    assert(first_same_root_bounds < first_same_root_clear);
+    assert(first_same_root_clear < second_same_root_bounds);
+    assert(second_same_root_bounds < second_same_root_clear);
+    assert(second_same_root_clear < same_root_cleanup);
+    assert(same_root_cleanup < same_root_backedge);
+
+    auto same_root_negative_fixtures =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures";
+    auto same_root_equal_constants = pipeline.emit_llvm(
+        same_root_negative_fixtures /
+        "runtime_indexed_typed_local_same_root_equal_constants_rejected.or"
+    );
+    auto same_root_unproven = pipeline.emit_llvm(
+        same_root_negative_fixtures /
+        "runtime_indexed_typed_local_same_root_unproven_rejected.or"
+    );
+    assert(same_root_equal_constants.has_errors());
+    assert(same_root_unproven.has_errors());
+    assert(
+        same_root_equal_constants.error_text.find("use after move: holders[second_index]") !=
+        std::string::npos
+    );
+    assert(
+        same_root_unproven.error_text.find("use after move: holders[second_index]") !=
+        std::string::npos
+    );
 
     auto owned_choice_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_parameter_main.or"

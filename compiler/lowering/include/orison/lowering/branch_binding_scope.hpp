@@ -24,6 +24,7 @@ public:
 private:
     FunctionLoweringState& state_;
     std::unordered_map<std::string, LoweredExpression> saved_immutable_bindings_;
+    std::unordered_map<std::string, std::string> saved_immutable_integer_constant_values_;
     std::unordered_map<std::string, MutableBinding> saved_mutable_bindings_;
     std::unordered_map<std::string, AddressableBinding> saved_addressable_bindings_;
     std::unordered_map<std::string, std::string> saved_source_type_names_;
