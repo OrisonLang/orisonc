@@ -456,6 +456,8 @@ analysis, and lowering components.
   walk: the moved field is zeroed before generated record cleanup, while sibling choice fields remain live. The same
   behavior composes through a fixed array. Casted and uncast decimal constant indices resolve to the same static
   `elementN` ownership identity, so independent projected fields from multiple elements may transfer on one edge.
+  An explicitly typed immutable local may receive such a statically indexed owned projection; the source `elementN`
+  path is consumed, and a later constructor transfer consumes the local without duplicating automatic cleanup.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

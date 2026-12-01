@@ -115,17 +115,40 @@ auto is_thread_expression(syntax::ExpressionSyntax const& expression) -> bool {
     return expression.kind == syntax::ExpressionKind::thread;
 }
 
-auto owned_aggregate_projection_value_read_diagnostic(
+auto is_statically_indexed_aggregate_projection(
+    syntax::ExpressionSyntax const& expression
+) -> bool {
+    auto path = collect_named_aggregate_path(expression);
+    if (!path.has_value()) {
+        return false;
+    }
+
+    auto contains_index = false;
+    for (auto const& step : path->steps) {
+        if (step.kind != AggregatePathStepKind::index) {
+            continue;
+        }
+        if (step.index_expression == nullptr ||
+            !decimal_integer_literal_text(*step.index_expression).has_value()) {
+            return false;
+        }
+        contains_index = true;
+    }
+    return contains_index;
+}
+
+auto owned_aggregate_projection_access_diagnostic(
     syntax::ExpressionSyntax const& expression,
     LoweringContext const& context,
     LoweringEmissionContext const& emission_context,
-    FunctionLoweringState& state
+    FunctionLoweringState& state,
+    AggregateProjectionAccessIntent intent
 ) -> std::string {
     auto plan = describe_named_aggregate_projection_access(
         expression,
         context,
         state,
-        AggregateProjectionAccessIntent::value_read
+        intent
     );
     if (emission_context.options.collect_aggregate_projection_access_metadata &&
         plan.status != AggregateProjectionAccessStatus::not_named_aggregate_path) {
@@ -134,16 +157,18 @@ auto owned_aggregate_projection_value_read_diagnostic(
     return aggregate_projection_access_diagnostic(plan);
 }
 
-auto reject_owned_aggregate_projection_value_read(
+auto reject_owned_aggregate_projection_access(
     syntax::ExpressionSyntax const& expression,
     LoweringEmissionContext const& context,
-    FunctionLoweringSession& session
+    FunctionLoweringSession& session,
+    AggregateProjectionAccessIntent intent
 ) -> bool {
-    auto diagnostic = owned_aggregate_projection_value_read_diagnostic(
+    auto diagnostic = owned_aggregate_projection_access_diagnostic(
         expression,
         context.lowering,
         context,
-        session.state
+        session.state,
+        intent
     );
     if (diagnostic.empty()) {
         return false;
@@ -2813,7 +2838,16 @@ auto lower_let_statement(
         }
     }
 
-    if (reject_owned_aggregate_projection_value_read(statement.expression, context, session)) {
+    auto const projection_intent = !statement.annotated_type.name.empty() &&
+            is_statically_indexed_aggregate_projection(statement.expression)
+        ? AggregateProjectionAccessIntent::explicit_transfer
+        : AggregateProjectionAccessIntent::value_read;
+    if (reject_owned_aggregate_projection_access(
+            statement.expression,
+            context,
+            session,
+            projection_intent
+        )) {
         diagnostics.error(
             statement.line,
             append_expression_lowering_failure(
@@ -2953,7 +2987,12 @@ auto lower_var_statement(
         }
     }
 
-    if (reject_owned_aggregate_projection_value_read(statement.expression, context, session)) {
+    if (reject_owned_aggregate_projection_access(
+            statement.expression,
+            context,
+            session,
+            AggregateProjectionAccessIntent::value_read
+        )) {
         diagnostics.error(
             statement.line,
             append_expression_lowering_failure(

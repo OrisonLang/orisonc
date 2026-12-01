@@ -4484,3 +4484,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   uncast literals. Two casted indices independently transfer choice fields from separate recurrent array elements;
   source fields are zeroed before per-element sibling cleanup, and linked execution completes without false use-after-
   move diagnostics. No syntax or ABI changed.
+- 2026-11-30: Explicitly typed immutable locals now preserve ownership transfers from statically indexed aggregate
+  projections. Two cleanup-bearing choice fields move from separate fixed-array elements through local bindings into
+  reconstructed records; the original fields are zeroed before sibling cleanup, and the consumed locals are not
+  finalized again. Member-only, inferred, mutable, and runtime-indexed local projection reads remain unchanged. No
+  syntax or ABI changed.

@@ -1140,6 +1140,9 @@ auto main() -> int {
     auto moved_array_choice = owned_choice_record_array_field_cycle_ir.find(
         "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holders.element0.recur.cleanup.first.moved.addr"
     );
+    auto first_local_storage = owned_choice_record_array_field_cycle_ir.find(
+        "%first.addr = alloca { i32, { ptr, i64, i64 } }"
+    );
     auto array_choice_sibling_cleanup = owned_choice_record_array_field_cycle_ir.find(
         "call void @__orison_owned_cleanup.Holder",
         moved_array_choice
@@ -1147,14 +1150,21 @@ auto main() -> int {
     auto moved_second_array_choice = owned_choice_record_array_field_cycle_ir.find(
         "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holders.element1.recur.cleanup.second.moved.addr"
     );
+    auto second_local_storage = owned_choice_record_array_field_cycle_ir.find(
+        "%second.addr = alloca { i32, { ptr, i64, i64 } }"
+    );
     auto second_array_choice_sibling_cleanup = owned_choice_record_array_field_cycle_ir.find(
         "call void @__orison_owned_cleanup.Holder",
         moved_second_array_choice
     );
     assert(moved_array_choice != std::string::npos);
+    assert(first_local_storage != std::string::npos);
     assert(array_choice_sibling_cleanup != std::string::npos);
     assert(moved_second_array_choice != std::string::npos);
+    assert(second_local_storage != std::string::npos);
     assert(second_array_choice_sibling_cleanup != std::string::npos);
+    assert(owned_choice_record_array_field_cycle_ir.find("%first.choice_dynamic_array_cleanup") == std::string::npos);
+    assert(owned_choice_record_array_field_cycle_ir.find("%second.choice_dynamic_array_cleanup") == std::string::npos);
     assert(moved_array_choice < array_choice_sibling_cleanup);
     assert(array_choice_sibling_cleanup < moved_second_array_choice);
     assert(moved_second_array_choice < second_array_choice_sibling_cleanup);

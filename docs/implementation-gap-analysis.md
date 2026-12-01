@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Support moving a statically indexed owned aggregate projection into an explicitly typed local binding, preserving the
-  source ownership path so later reconstruction and automatic cleanup remain safe.
+- Support moving a runtime-indexed fixed-array owned projection into an explicitly typed immutable local, preserving
+  the selected ownership identity through reconstruction and automatic cleanup.

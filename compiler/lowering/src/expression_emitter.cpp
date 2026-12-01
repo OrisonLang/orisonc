@@ -416,6 +416,9 @@ void mark_constructor_owned_argument_cleanup_consumed(
             session.state.ownership_transfers
         );
         release_moved_owned_cleanup_expression(argument, context.lowering, session.state);
+        if (!is_trivially_finalizable_source_type(expected_source_type, context.lowering)) {
+            mark_owned_binding_consumed(session.state.ownership_transfers, argument.text);
+        }
         return;
     }
 

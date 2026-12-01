@@ -4178,3 +4178,8 @@ representation.
   integer cast before forming `elementN`. Casted and uncast constant indices therefore share ownership identity.
   Compile-link-run and IR coverage transfer independent choice fields from elements zero and one on one recurrent edge,
   zero both source fields, and clean each remaining sibling before the backedge. No syntax or ABI changed.
+- 2026-11-30 Explicitly typed immutable locals now accept owned projections through compile-time fixed-array indices.
+  Lowering consumes the original `elementN` path, binds the projected value locally, and consumes that local when a
+  later constructor reconstructs the recurrent aggregate. Named cleanup-bearing choice constructor arguments are now
+  marked consumed after cleanup-plan release, preventing duplicate local cleanup. Compile-link-run and IR coverage
+  route two independent choice fields through typed locals. No syntax or ABI changed.

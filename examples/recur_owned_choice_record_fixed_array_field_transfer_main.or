@@ -17,7 +17,9 @@ function cycle(value: UInt32, replace: Bool, holders: Array<Holder, 2>) -> UInt3
                 var next_second: DynamicArray<UInt32> = DynamicArray()
                 next_first.push(value)
                 next_second.push(value)
-                recur(value - 1 as UInt32, false, [Holder(holders[0 as UInt64].first, Ready(next_first)), Holder(Ready(next_second), holders[1 as UInt64].second)])
+                let first: Buffer = holders[0 as UInt64].first
+                let second: Buffer = holders[1 as UInt64].second
+                recur(value - 1 as UInt32, false, [Holder(first, Ready(next_first)), Holder(Ready(next_second), second)])
             else
                 recur(value - 1 as UInt32, true, holders)
 
