@@ -7519,6 +7519,11 @@ auto main(int argc, char** argv) -> int {
         "absent",
         "absent"
     );
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "runtime_indexed_fixed_array_typed_local_reuse_rejected.or",
+        "use after move: items[index]"
+    );
     assert_cli_run_fixture_success(
         executable,
         fixtures / "choice_constructor_multi_variant_computed_index_member_path_move_run.or"

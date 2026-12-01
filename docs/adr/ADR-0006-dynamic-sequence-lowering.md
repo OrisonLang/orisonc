@@ -4183,3 +4183,8 @@ representation.
   later constructor reconstructs the recurrent aggregate. Named cleanup-bearing choice constructor arguments are now
   marked consumed after cleanup-plan release, preventing duplicate local cleanup. Compile-link-run and IR coverage
   route two independent choice fields through typed locals. No syntax or ABI changed.
+- 2026-11-30 Explicitly typed immutable locals now accept runtime-indexed fixed-array owned projections. The local
+  transfer reuses the production constructor move gate, active runtime-index scope, bounds check, cleanup-plan
+  predecessor retargeting, and source-slot zeroing. Aggregate-path reads honor the active transfer scope while later
+  reads of the same owner/index identity report use after move. Linked recurrence and IR coverage reconstruct a
+  cleanup-bearing choice and retain sibling cleanup. No syntax or ABI changed.

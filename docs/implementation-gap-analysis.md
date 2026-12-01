@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Support moving a runtime-indexed fixed-array owned projection into an explicitly typed immutable local, preserving
-  the selected ownership identity through reconstruction and automatic cleanup.
+- Cover independent runtime-indexed typed-local transfers from distinct fixed-array roots, then isolate the proof
+  required to admit multiple runtime indices into one root without weakening conservative alias safety.

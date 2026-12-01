@@ -4489,3 +4489,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   reconstructed records; the original fields are zeroed before sibling cleanup, and the consumed locals are not
   finalized again. Member-only, inferred, mutable, and runtime-indexed local projection reads remain unchanged. No
   syntax or ABI changed.
+- 2026-11-30: Runtime-indexed fixed-array owned projections now transfer into explicitly typed immutable locals. The
+  existing runtime move gate supplies bounds checking and selected-slot zeroing, the local may reconstruct a recurrent
+  aggregate without duplicate cleanup, and a repeated read of the same owner/index identity is rejected. Mutable and
+  inferred local projections remain unchanged. Multiple runtime indices into one owner remain conservatively aliasing.
+  No syntax or ABI changed.

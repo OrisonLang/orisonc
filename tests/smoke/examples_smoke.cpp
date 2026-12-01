@@ -1137,8 +1137,12 @@ auto main() -> int {
             owned_choice_record_array_field_cycle,
             owned_choice_record_array_field_main - owned_choice_record_array_field_cycle
         );
+    auto runtime_first_index_bounds = owned_choice_record_array_field_cycle_ir.find(
+        "icmp ult i64 %first_index, 2"
+    );
     auto moved_array_choice = owned_choice_record_array_field_cycle_ir.find(
-        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %holders.element0.recur.cleanup.first.moved.addr"
+        "store { i32, { ptr, i64, i64 } } zeroinitializer, ptr %tmp",
+        runtime_first_index_bounds
     );
     auto first_local_storage = owned_choice_record_array_field_cycle_ir.find(
         "%first.addr = alloca { i32, { ptr, i64, i64 } }"
@@ -1158,6 +1162,7 @@ auto main() -> int {
         moved_second_array_choice
     );
     assert(moved_array_choice != std::string::npos);
+    assert(runtime_first_index_bounds != std::string::npos);
     assert(first_local_storage != std::string::npos);
     assert(array_choice_sibling_cleanup != std::string::npos);
     assert(moved_second_array_choice != std::string::npos);
@@ -1165,7 +1170,9 @@ auto main() -> int {
     assert(second_array_choice_sibling_cleanup != std::string::npos);
     assert(owned_choice_record_array_field_cycle_ir.find("%first.choice_dynamic_array_cleanup") == std::string::npos);
     assert(owned_choice_record_array_field_cycle_ir.find("%second.choice_dynamic_array_cleanup") == std::string::npos);
-    assert(moved_array_choice < array_choice_sibling_cleanup);
+    assert(runtime_first_index_bounds < moved_array_choice);
+    assert(moved_array_choice < first_local_storage);
+    assert(first_local_storage < array_choice_sibling_cleanup);
     assert(array_choice_sibling_cleanup < moved_second_array_choice);
     assert(moved_second_array_choice < second_array_choice_sibling_cleanup);
 

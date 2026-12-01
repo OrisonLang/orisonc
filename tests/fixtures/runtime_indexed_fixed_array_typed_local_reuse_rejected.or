@@ -1,0 +1,11 @@
+package tests.fixtures.runtime_indexed_fixed_array_typed_local_reuse_rejected
+
+record Inner
+    value: UInt32
+
+function main() -> UInt32
+    let items: Array<Inner, 2> = [Inner(7 as UInt32), Inner(11 as UInt32)]
+    let index: UInt64 = 0 as UInt64
+    let selected: Inner = items[index]
+    let reused: Inner = items[index]
+    0 as UInt32

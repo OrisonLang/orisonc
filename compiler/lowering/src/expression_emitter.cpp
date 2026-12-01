@@ -2773,7 +2773,8 @@ auto lower_aggregate_path_read_from_storage(
             base_source_type_name,
             context.lowering,
             session.state
-        )) {
+        ); moved_member_name.has_value() &&
+        !runtime_indexed_constructor_argument_active(session.state, *moved_member_name)) {
         record_use_after_move_failure(session.failures, *moved_member_name);
         return std::nullopt;
     }
@@ -5808,6 +5809,115 @@ auto lower_expression(
         output,
         expected_source_type_name
     );
+}
+
+auto lower_runtime_indexed_owned_projection_transfer(
+    syntax::ExpressionSyntax const& expression,
+    std::string_view expected_source_type_name,
+    std::string_view expected_llvm_type,
+    IntegerSignedness expected_signedness,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> std::optional<LoweredExpression> {
+    reset_expression_lowering_failure(session.failures);
+    if (!is_indexed_owned_constructor_argument(
+            expression,
+            expected_source_type_name,
+            context.lowering
+        ) || has_owned_literal_indexed_constructor_argument_transfer(
+            expression,
+            expected_source_type_name,
+            context.lowering,
+            session.state
+        )) {
+        record_expression_lowering_failure(
+            session.failures,
+            ExpressionLoweringFailureReason::unsupported_expression,
+            "runtime-indexed owned projection transfer"
+        );
+        return std::nullopt;
+    }
+    auto candidate = runtime_indexed_partial_owner_for_constructor_argument(
+        expression,
+        expected_source_type_name,
+        context.lowering,
+        session.state
+    );
+    if (candidate.has_value() &&
+        has_recorded_runtime_indexed_constructor_move(*candidate, session.state)) {
+        record_use_after_move_failure(
+            session.failures,
+            runtime_indexed_constructor_argument_key(*candidate)
+        );
+        return std::nullopt;
+    }
+    if (!runtime_indexed_constructor_move_enabled(
+            expression,
+            expected_source_type_name,
+            context,
+            session
+        )) {
+        record_expression_lowering_failure(
+            session.failures,
+            ExpressionLoweringFailureReason::unsupported_expression,
+            unsupported_indexed_constructor_ownership_detail(
+                expression,
+                expected_source_type_name,
+                context,
+                session
+            )
+        );
+        return std::nullopt;
+    }
+
+    auto argument_key = runtime_indexed_constructor_argument_key(
+        expression,
+        expected_source_type_name,
+        context.lowering,
+        session.state
+    );
+    auto lowered = std::optional<LoweredExpression> {};
+    {
+        auto argument_scope = RuntimeIndexedConstructorArgumentScope {
+            session.state,
+            argument_key
+        };
+        lowered = lowered_expression(
+            expression,
+            expected_llvm_type,
+            expected_signedness,
+            context,
+            session,
+            output,
+            expected_source_type_name
+        );
+    }
+    if (!lowered.has_value()) {
+        return std::nullopt;
+    }
+
+    retarget_runtime_indexed_constructor_cleanup_predecessor(
+        session.state,
+        argument_key,
+        session.state.current_block
+    );
+    if (!emit_runtime_indexed_constructor_source_slot_finalization(
+            expression,
+            expected_source_type_name,
+            expected_llvm_type,
+            context,
+            session,
+            output
+        )) {
+        record_expression_lowering_failure(
+            session.failures,
+            ExpressionLoweringFailureReason::unsupported_expression,
+            "runtime-indexed owned projection source slot finalization"
+        );
+        return std::nullopt;
+    }
+    return lowered;
 }
 
 auto infer_expression_type(

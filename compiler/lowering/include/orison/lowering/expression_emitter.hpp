@@ -23,6 +23,16 @@ auto lower_expression(
     std::optional<std::string_view> expected_source_type_name = std::nullopt
 ) -> std::optional<LoweredExpression>;
 
+auto lower_runtime_indexed_owned_projection_transfer(
+    syntax::ExpressionSyntax const& expression,
+    std::string_view expected_source_type_name,
+    std::string_view expected_llvm_type,
+    IntegerSignedness expected_signedness,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> std::optional<LoweredExpression>;
+
 auto infer_expression_type(
     syntax::ExpressionSyntax const& expression,
     LoweringEmissionContext const& context,

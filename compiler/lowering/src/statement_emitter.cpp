@@ -137,6 +137,18 @@ auto is_statically_indexed_aggregate_projection(
     return contains_index;
 }
 
+auto is_indexed_aggregate_projection(
+    syntax::ExpressionSyntax const& expression
+) -> bool {
+    auto path = collect_named_aggregate_path(expression);
+    return path.has_value() && std::ranges::any_of(
+        path->steps,
+        [](AggregatePathStep const& step) {
+            return step.kind == AggregatePathStepKind::index;
+        }
+    );
+}
+
 auto owned_aggregate_projection_access_diagnostic(
     syntax::ExpressionSyntax const& expression,
     LoweringContext const& context,
@@ -2838,8 +2850,10 @@ auto lower_let_statement(
         }
     }
 
-    auto const projection_intent = !statement.annotated_type.name.empty() &&
-            is_statically_indexed_aggregate_projection(statement.expression)
+    auto const explicitly_typed_indexed_projection =
+        !statement.annotated_type.name.empty() &&
+        is_indexed_aggregate_projection(statement.expression);
+    auto const projection_intent = explicitly_typed_indexed_projection
         ? AggregateProjectionAccessIntent::explicit_transfer
         : AggregateProjectionAccessIntent::value_read;
     if (reject_owned_aggregate_projection_access(
@@ -2858,15 +2872,26 @@ auto lower_let_statement(
         return false;
     }
 
-    auto lowered = lower_expression(
-        statement.expression,
-        type.type,
-        type.signedness,
-        context,
-        session,
-        output,
-        annotated_source_type_name
-    );
+    auto lowered = explicitly_typed_indexed_projection &&
+            !is_statically_indexed_aggregate_projection(statement.expression)
+        ? lower_runtime_indexed_owned_projection_transfer(
+            statement.expression,
+            *annotated_source_type_name,
+            type.type,
+            type.signedness,
+            context,
+            session,
+            output
+        )
+        : lower_expression(
+            statement.expression,
+            type.type,
+            type.signedness,
+            context,
+            session,
+            output,
+            annotated_source_type_name
+        );
     if (!lowered.has_value()) {
         diagnostics.error(
             statement.line,
