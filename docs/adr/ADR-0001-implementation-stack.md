@@ -467,7 +467,8 @@ analysis, and lowering components.
   constants, imported constant aliases, immutable locals, and direct expressions participate when they resolve to
   unsigned `i64`. Narrower unsigned constants may participate through an explicit widening cast; signed widening,
   narrowing, equal, shadowed, or unresolved values retain conservative alias rejection. Direct arithmetic expressions
-  use the same proof without intermediate locals.
+  use the same proof without intermediate locals. Foldable unsigned arithmetic also retains exact-width facts when
+  bound to immutable narrow locals, allowing a later explicit widening cast to use the proof.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

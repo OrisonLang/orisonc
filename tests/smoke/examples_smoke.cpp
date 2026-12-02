@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 177> {
+    constexpr auto backend_examples = std::array<std::string_view, 178> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -201,6 +201,7 @@ auto main() -> int {
         "runtime_indexed_typed_local_same_root_direct_folded_main.or",
         "runtime_indexed_typed_local_same_root_folded_main.or",
         "runtime_indexed_typed_local_same_root_module_constants_main.or",
+        "runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or",
         "runtime_indexed_typed_local_same_root_widened_constants_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
@@ -1309,6 +1310,19 @@ auto main() -> int {
     assert(!same_root_widened_constants_ir.has_errors());
     assert(same_root_widened_constants_ir.ir_text.find("zext i32 0 to i64") != std::string::npos);
     assert(same_root_widened_constants_ir.ir_text.find("zext i32 1 to i64") != std::string::npos);
+
+    auto same_root_narrow_local_arithmetic_ir = pipeline.emit_llvm(
+        examples / "runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or"
+    );
+    assert(!same_root_narrow_local_arithmetic_ir.has_errors());
+    assert(
+        same_root_narrow_local_arithmetic_ir.ir_text.find("zext i32 %first_base to i64") !=
+        std::string::npos
+    );
+    assert(
+        same_root_narrow_local_arithmetic_ir.ir_text.find("zext i32 %second_base to i64") !=
+        std::string::npos
+    );
 
     auto same_root_negative_fixtures =
         std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures";

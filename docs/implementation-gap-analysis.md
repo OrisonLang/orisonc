@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Preserve typed constant facts for narrow unsigned immutable locals initialized from foldable arithmetic, so a later
-  explicit widening cast can use the same disjointness proof without requiring the arithmetic inside the cast.
+- Contextualize bare integer literals against a proven narrow unsigned sibling during constant folding, matching
+  existing expression lowering without admitting mixed-width or signed index facts.

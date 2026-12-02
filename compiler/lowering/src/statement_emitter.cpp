@@ -2922,15 +2922,16 @@ auto lower_let_statement(
             auto first_nonzero = canonical_literal.find_first_not_of('0');
             session.state.immutable_integer_constant_values[statement.name] =
                 first_nonzero == std::string::npos ? "0" : canonical_literal.substr(first_nonzero);
-        } else if (lowered->type == "i64" &&
-                   lowered->signedness == IntegerSignedness::unsigned_integer) {
-            if (auto constant = folded_uint64_index_constant(
+        } else if (lowered->signedness == IntegerSignedness::unsigned_integer) {
+            if (auto constant = folded_integer_index_constant(
                     statement.expression,
                     session.state,
                     context.lowering
-                )) {
+                ); constant.has_value() &&
+                    lowered->type == "i" + std::to_string(constant->bit_width) &&
+                    constant->signedness == lowered->signedness) {
                 session.state.immutable_integer_constant_values[statement.name] =
-                    std::to_string(*constant);
+                    std::to_string(constant->value);
             }
         }
     }

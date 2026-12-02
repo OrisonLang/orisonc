@@ -4216,3 +4216,6 @@ representation.
   materialization. Unsigned arithmetic over those aliases can widen explicitly to UInt64 and participate in same-root
   disjointness through direct expressions or final UInt64 locals. Existing typed folding required no compiler, syntax,
   package-interface, or ABI change.
+- 2026-12-02 Immutable unsigned integer bindings now preserve foldable non-literal facts at their exact lowered width.
+  UInt32 arithmetic can therefore bind to an intermediate local and widen explicitly to UInt64 at a later index site.
+  Width mismatch, signed arithmetic, narrowing, and unresolved values remain unrecorded. No syntax or ABI changed.

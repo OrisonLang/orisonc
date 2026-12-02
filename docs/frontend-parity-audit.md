@@ -4520,3 +4520,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   facts through explicit widening to UInt64. A direct widened expression and a final UInt64 local independently move
   same-root owned fields without weakening signed or narrowing rejection. Existing compiler behavior required no
   syntax, package-interface, or ABI change.
+- 2026-12-02: Immutable narrow unsigned locals now retain exact-width facts from foldable arithmetic. Compile-link-run
+  coverage binds two UInt32 arithmetic results, widens one directly and one through a final UInt64 local, then moves
+  disjoint same-root owned fields. Signed, narrowing, width-mismatched, and unresolved facts remain excluded. No syntax
+  or ABI changed.

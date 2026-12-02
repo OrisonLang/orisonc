@@ -47,6 +47,8 @@ the two proven-disjoint runtime indices.
 index expressions without intermediate local bindings.
 `runtime_indexed_typed_local_same_root_widened_constants_main.or` widens two UInt32 module constants explicitly to
 UInt64 before proving the same-root indices disjoint.
+`runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or` preserves UInt32 arithmetic through immutable
+locals before explicitly widening the proven-disjoint indices to UInt64.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.
