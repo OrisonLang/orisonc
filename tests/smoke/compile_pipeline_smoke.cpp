@@ -2097,13 +2097,16 @@ auto main() -> int {
         output << "public const ANSWER: UInt32 = BASE + 2\n";
         output << "public const FIRST_INDEX: UInt64 = 0\n";
         output << "public const SECOND_INDEX: UInt64 = 1\n";
+        output << "public const INDEX_ZERO: UInt32 = 0\n";
+        output << "public const FIRST_BASE: UInt32 = 0\n";
+        output << "public const SECOND_BASE: UInt32 = 1\n";
     }
     auto imported_constant_producer = pipeline.analyze(imported_constant_producer_path);
     assert(!imported_constant_producer.has_errors());
     auto imported_constant_interface = orison::semantics::build_package_interface(
         imported_constant_producer.parse_result.module
     );
-    assert(imported_constant_interface.exported_constants.size() == 3);
+    assert(imported_constant_interface.exported_constants.size() == 6);
     assert(imported_constant_interface.exported_constants.front().initializer_text == "(40 + 2)");
 
     auto imported_constant_consumer_path = smoke_temp_root / "imported_constant_consumer.or";
@@ -2169,6 +2172,42 @@ auto main() -> int {
     assert(!imported_index_constant_consumer.has_errors());
     assert(imported_index_constant_consumer.ir_text.find("icmp ult i64 0, 2") != std::string::npos);
     assert(imported_index_constant_consumer.ir_text.find("icmp ult i64 1, 2") != std::string::npos);
+
+    auto imported_widened_index_consumer_path =
+        smoke_temp_root / "imported_widened_index_consumer.or";
+    {
+        std::ofstream output(imported_widened_index_consumer_path);
+        output << "package demo.widenedconstantindeximports\n";
+        output << "import\n";
+        output << "    INDEX_ZERO as IndexZero from external.constants\n";
+        output << "    FIRST_BASE as FirstBase from external.constants\n";
+        output << "    SECOND_BASE as SecondBase from external.constants\n";
+        output << "choice Buffer\n";
+        output << "    Ready(values: DynamicArray<UInt32>)\n";
+        output << "    Empty\n";
+        output << "record Holder\n";
+        output << "    public value: Buffer\n";
+        output << "function select(holders: Array<Holder, 2>) -> UInt32\n";
+        output << "    let second_index: UInt64 = (SecondBase bit_or IndexZero) as UInt64\n";
+        output << "    let first: Buffer = holders[(FirstBase + IndexZero) as UInt64].value\n";
+        output << "    let second: Buffer = holders[second_index].value\n";
+        output << "    0 as UInt32\n";
+        output << "function main() -> UInt32\n";
+        output << "    var first: DynamicArray<UInt32> = DynamicArray()\n";
+        output << "    var second: DynamicArray<UInt32> = DynamicArray()\n";
+        output << "    select([Holder(Ready(first)), Holder(Ready(second))])\n";
+    }
+    auto imported_widened_index_options =
+        orison::pipeline::production_compile_pipeline_options();
+    imported_widened_index_options.available_package_interfaces = {imported_constant_interface};
+    auto imported_widened_index_consumer = pipeline.emit_llvm(
+        imported_widened_index_consumer_path,
+        imported_widened_index_options
+    );
+    assert(!imported_widened_index_consumer.has_errors());
+    assert(imported_widened_index_consumer.ir_text.find("add i32 0, 0") != std::string::npos);
+    assert(imported_widened_index_consumer.ir_text.find("or i32 1, 0") != std::string::npos);
+    assert(imported_widened_index_consumer.ir_text.find("zext i32") != std::string::npos);
 
     auto imported_aggregate_producer_path = smoke_temp_root / "imported_aggregate_producer.or";
     {

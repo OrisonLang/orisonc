@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Verify typed runtime-index folding through imported UInt32 constant aliases and widened arithmetic expressions, then
-  keep any signed, narrowing, or unresolved conversion conservatively outside the disjointness proof.
+- Preserve typed constant facts for narrow unsigned immutable locals initialized from foldable arithmetic, so a later
+  explicit widening cast can use the same disjointness proof without requiring the arithmetic inside the cast.

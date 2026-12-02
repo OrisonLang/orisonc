@@ -4212,3 +4212,7 @@ representation.
   widening from UInt32 to UInt64 participates in same-root disjointness through direct expressions and immutable
   locals. Signed widening and narrowing remain conservatively unproven, and alias checks still require distinct final
   unsigned 64-bit values. No syntax or ABI changed.
+- 2026-12-01 Imported UInt32 constant aliases retain their declared width and signedness through package-interface
+  materialization. Unsigned arithmetic over those aliases can widen explicitly to UInt64 and participate in same-root
+  disjointness through direct expressions or final UInt64 locals. Existing typed folding required no compiler, syntax,
+  package-interface, or ABI change.

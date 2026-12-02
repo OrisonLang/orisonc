@@ -4516,3 +4516,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   disjoint same-root transfers from UInt32 module constants explicitly widened to UInt64 through both a direct index
   expression and an immutable local. Signed widening and narrowing remain rejected by the proof. No syntax or ABI
   changed.
+- 2026-12-01: Package-interface pipeline coverage now proves imported UInt32 constant aliases retain typed arithmetic
+  facts through explicit widening to UInt64. A direct widened expression and a final UInt64 local independently move
+  same-root owned fields without weakening signed or narrowing rejection. Existing compiler behavior required no
+  syntax, package-interface, or ABI change.
