@@ -2095,13 +2095,15 @@ auto main() -> int {
         output << "package external.constants\n";
         output << "const BASE: UInt32 = 40\n";
         output << "public const ANSWER: UInt32 = BASE + 2\n";
+        output << "public const FIRST_INDEX: UInt64 = 0\n";
+        output << "public const SECOND_INDEX: UInt64 = 1\n";
     }
     auto imported_constant_producer = pipeline.analyze(imported_constant_producer_path);
     assert(!imported_constant_producer.has_errors());
     auto imported_constant_interface = orison::semantics::build_package_interface(
         imported_constant_producer.parse_result.module
     );
-    assert(imported_constant_interface.exported_constants.size() == 1);
+    assert(imported_constant_interface.exported_constants.size() == 3);
     assert(imported_constant_interface.exported_constants.front().initializer_text == "(40 + 2)");
 
     auto imported_constant_consumer_path = smoke_temp_root / "imported_constant_consumer.or";
@@ -2134,6 +2136,39 @@ auto main() -> int {
     );
     assert(!imported_constant_link.has_errors());
     assert(std::system(imported_constant_executable.string().c_str()) == 0);
+
+    auto imported_index_constant_consumer_path =
+        smoke_temp_root / "imported_index_constant_consumer.or";
+    {
+        std::ofstream output(imported_index_constant_consumer_path);
+        output << "package demo.constantindeximports\n";
+        output << "import\n";
+        output << "    FIRST_INDEX as FirstIndex from external.constants\n";
+        output << "    SECOND_INDEX as SecondIndex from external.constants\n";
+        output << "choice Buffer\n";
+        output << "    Ready(values: DynamicArray<UInt32>)\n";
+        output << "    Empty\n";
+        output << "record Holder\n";
+        output << "    public value: Buffer\n";
+        output << "function select(holders: Array<Holder, 2>) -> UInt32\n";
+        output << "    let first: Buffer = holders[FirstIndex].value\n";
+        output << "    let second: Buffer = holders[SecondIndex].value\n";
+        output << "    0 as UInt32\n";
+        output << "function main() -> UInt32\n";
+        output << "    var first: DynamicArray<UInt32> = DynamicArray()\n";
+        output << "    var second: DynamicArray<UInt32> = DynamicArray()\n";
+        output << "    select([Holder(Ready(first)), Holder(Ready(second))])\n";
+    }
+    auto imported_index_constant_options =
+        orison::pipeline::production_compile_pipeline_options();
+    imported_index_constant_options.available_package_interfaces = {imported_constant_interface};
+    auto imported_index_constant_consumer = pipeline.emit_llvm(
+        imported_index_constant_consumer_path,
+        imported_index_constant_options
+    );
+    assert(!imported_index_constant_consumer.has_errors());
+    assert(imported_index_constant_consumer.ir_text.find("icmp ult i64 0, 2") != std::string::npos);
+    assert(imported_index_constant_consumer.ir_text.find("icmp ult i64 1, 2") != std::string::npos);
 
     auto imported_aggregate_producer_path = smoke_temp_root / "imported_aggregate_producer.or";
     {

@@ -4200,3 +4200,7 @@ representation.
   previously proven immutable names, UInt64 casts, unary integer operators, arithmetic, bitwise operators, and valid
   shifts produce canonical 64-bit values. Equal folded results, division by zero, invalid shifts, parameter-derived
   values, and other unproven expressions retain conservative alias rejection. No syntax or ABI changed.
+- 2026-12-01 Same-root runtime-index disjointness now accepts resolved module-level and imported UInt64 constants.
+  Direct index names compare canonical lowered values; local UInt64 folding resolves the same constants transitively.
+  Local or parameter shadowing blocks fallback to module facts, and non-UInt64 constants remain unproven. Package-
+  interface serialization and runtime ABI are unchanged.

@@ -464,7 +464,9 @@ analysis, and lowering components.
   compose on one recurrent edge; each root is cleaned independently before the shared backedge.
   Same-root transfers of the same owned member require immutable integer index bindings with distinct compile-time
   values. Direct decimal literals retain integer-width support; side-effect-free folding through known immutable names
-  currently requires UInt64. Equal or unproven values retain conservative alias rejection.
+  currently requires UInt64. Resolved module constants and imported constant aliases participate when their lowered
+  representation is unsigned `i64`. Equal, shadowed, unresolved, or differently represented values retain
+  conservative alias rejection.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

@@ -41,6 +41,8 @@ independent fixed-array roots and cleans both replaced roots before recurrence.
 through two immutable indices whose compile-time values are provably unequal.
 `runtime_indexed_typed_local_same_root_folded_main.or` derives those unequal indices through immutable UInt64
 arithmetic before transferring the owned fields.
+`runtime_indexed_typed_local_same_root_module_constants_main.or` uses resolved module UInt64 constants directly as
+the two proven-disjoint runtime indices.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

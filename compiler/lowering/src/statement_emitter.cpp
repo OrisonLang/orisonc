@@ -128,7 +128,8 @@ auto parsed_uint64_constant(std::string_view text) -> std::optional<std::uint64_
 
 auto folded_uint64_index_constant(
     syntax::ExpressionSyntax const& expression,
-    FunctionLoweringState const& state
+    FunctionLoweringState const& state,
+    LoweringContext const& context
 ) -> std::optional<std::uint64_t> {
     using syntax::ExpressionKind;
     if (expression.kind == ExpressionKind::integer_literal) {
@@ -137,19 +138,30 @@ auto folded_uint64_index_constant(
     if (expression.kind == ExpressionKind::name) {
         auto binding = state.immutable_bindings.find(expression.text);
         auto constant = state.immutable_integer_constant_values.find(expression.text);
-        return binding == state.immutable_bindings.end() ||
-                binding->second.type != "i64" ||
-                binding->second.signedness != IntegerSignedness::unsigned_integer ||
-                constant == state.immutable_integer_constant_values.end()
+        if (binding != state.immutable_bindings.end()) {
+            return binding->second.type != "i64" ||
+                    binding->second.signedness != IntegerSignedness::unsigned_integer ||
+                    constant == state.immutable_integer_constant_values.end()
+                ? std::nullopt
+                : parsed_uint64_constant(constant->second);
+        }
+        if (state.mutable_bindings.contains(expression.text) ||
+            std::ranges::find(state.parameter_names, expression.text) != state.parameter_names.end()) {
+            return std::nullopt;
+        }
+        auto module_constant = context.constants.find(expression.text);
+        return module_constant == context.constants.end() ||
+                module_constant->second.value.type != "i64" ||
+                module_constant->second.value.signedness != IntegerSignedness::unsigned_integer
             ? std::nullopt
-            : parsed_uint64_constant(constant->second);
+            : parsed_uint64_constant(module_constant->second.value.value);
     }
     if (expression.kind == ExpressionKind::cast && expression.left != nullptr &&
         expression.text == "UInt64") {
-        return folded_uint64_index_constant(*expression.left, state);
+        return folded_uint64_index_constant(*expression.left, state, context);
     }
     if (expression.kind == ExpressionKind::unary && expression.left != nullptr) {
-        auto operand = folded_uint64_index_constant(*expression.left, state);
+        auto operand = folded_uint64_index_constant(*expression.left, state, context);
         if (!operand.has_value()) {
             return std::nullopt;
         }
@@ -163,8 +175,8 @@ auto folded_uint64_index_constant(
         return std::nullopt;
     }
 
-    auto left = folded_uint64_index_constant(*expression.left, state);
-    auto right = folded_uint64_index_constant(*expression.right, state);
+    auto left = folded_uint64_index_constant(*expression.left, state, context);
+    auto right = folded_uint64_index_constant(*expression.right, state, context);
     if (!left.has_value() || !right.has_value()) {
         return std::nullopt;
     }
@@ -3000,7 +3012,8 @@ auto lower_let_statement(
                    lowered->signedness == IntegerSignedness::unsigned_integer) {
             if (auto constant = folded_uint64_index_constant(
                     statement.expression,
-                    session.state
+                    session.state,
+                    context.lowering
                 )) {
                 session.state.immutable_integer_constant_values[statement.name] =
                     std::to_string(*constant);

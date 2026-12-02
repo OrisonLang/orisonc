@@ -4506,3 +4506,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   local bindings. Compile-link-run coverage proves zero and one derived through addition and multiplication; an equal
   pair derived through subtraction retains the use-after-move diagnostic. Invalid and parameter-derived expressions
   remain unproven. No syntax or ABI changed.
+- 2026-12-01: Same-root runtime-index inequality now consumes canonical UInt64 values from module constants and
+  imported constant aliases. Direct module constants pass compile-link-run coverage; imported aliases pass package-
+  interface lowering coverage. Casts from UInt32 constants remain conservatively rejected. No syntax or ABI changed.

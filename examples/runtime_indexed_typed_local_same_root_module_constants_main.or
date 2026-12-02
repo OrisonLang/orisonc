@@ -1,0 +1,26 @@
+package examples.runtimeindexedtypedlocalsamerootmoduleconstantsmain
+
+const FIRST_INDEX: UInt64 = 0
+const SECOND_INDEX: UInt64 = FIRST_INDEX + 1
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public value: Buffer
+
+function cycle(value: UInt32, holders: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            let first: Buffer = holders[FIRST_INDEX].value
+            let second: Buffer = holders[SECOND_INDEX].value
+            recur(value - 1 as UInt32, [Holder(first), Holder(second)])
+
+function main() -> UInt32
+    var first_left: DynamicArray<UInt32> = DynamicArray()
+    var second_right: DynamicArray<UInt32> = DynamicArray()
+    first_left.push(7 as UInt32)
+    second_right.push(17 as UInt32)
+    cycle(3 as UInt32, [Holder(Ready(first_left)), Holder(Ready(second_right))])
