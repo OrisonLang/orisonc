@@ -4502,3 +4502,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   initializers are decimal literals with optional casts. Compile-link-run and IR coverage move the same owned field
   from elements zero and one, clear both source slots, clean the replaced root, and recur through an aggregate PHI.
   Equal constants and parameter-derived pairs remain rejected. No syntax or ABI changed.
+- 2026-12-01: Same-root runtime-index inequality now folds immutable UInt64 arithmetic transitively through known
+  local bindings. Compile-link-run coverage proves zero and one derived through addition and multiplication; an equal
+  pair derived through subtraction retains the use-after-move diagnostic. Invalid and parameter-derived expressions
+  remain unproven. No syntax or ABI changed.

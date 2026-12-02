@@ -39,6 +39,8 @@ indices, explicitly typed immutable locals, and recurrent reconstruction.
 independent fixed-array roots and cleans both replaced roots before recurrence.
 `runtime_indexed_typed_local_same_root_disjoint_main.or` transfers the same owned field from one fixed-array root
 through two immutable indices whose compile-time values are provably unequal.
+`runtime_indexed_typed_local_same_root_folded_main.or` derives those unequal indices through immutable UInt64
+arithmetic before transferring the owned fields.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

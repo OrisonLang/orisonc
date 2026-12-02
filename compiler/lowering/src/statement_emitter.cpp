@@ -31,7 +31,9 @@
 #include "orison/semantics/drop_model.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cctype>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <span>
@@ -113,6 +115,78 @@ auto lower_prefix_statement_block(
 
 auto is_thread_expression(syntax::ExpressionSyntax const& expression) -> bool {
     return expression.kind == syntax::ExpressionKind::thread;
+}
+
+auto parsed_uint64_constant(std::string_view text) -> std::optional<std::uint64_t> {
+    auto value = std::uint64_t {0};
+    auto const parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (text.empty() || parsed.ec != std::errc {} || parsed.ptr != text.data() + text.size()) {
+        return std::nullopt;
+    }
+    return value;
+}
+
+auto folded_uint64_index_constant(
+    syntax::ExpressionSyntax const& expression,
+    FunctionLoweringState const& state
+) -> std::optional<std::uint64_t> {
+    using syntax::ExpressionKind;
+    if (expression.kind == ExpressionKind::integer_literal) {
+        return parsed_uint64_constant(expression.text);
+    }
+    if (expression.kind == ExpressionKind::name) {
+        auto binding = state.immutable_bindings.find(expression.text);
+        auto constant = state.immutable_integer_constant_values.find(expression.text);
+        return binding == state.immutable_bindings.end() ||
+                binding->second.type != "i64" ||
+                binding->second.signedness != IntegerSignedness::unsigned_integer ||
+                constant == state.immutable_integer_constant_values.end()
+            ? std::nullopt
+            : parsed_uint64_constant(constant->second);
+    }
+    if (expression.kind == ExpressionKind::cast && expression.left != nullptr &&
+        expression.text == "UInt64") {
+        return folded_uint64_index_constant(*expression.left, state);
+    }
+    if (expression.kind == ExpressionKind::unary && expression.left != nullptr) {
+        auto operand = folded_uint64_index_constant(*expression.left, state);
+        if (!operand.has_value()) {
+            return std::nullopt;
+        }
+        if (expression.text == "+") return operand;
+        if (expression.text == "-") return std::uint64_t {0} - *operand;
+        if (expression.text == "bit_not") return ~*operand;
+        return std::nullopt;
+    }
+    if (expression.kind != ExpressionKind::binary || expression.left == nullptr ||
+        expression.right == nullptr) {
+        return std::nullopt;
+    }
+
+    auto left = folded_uint64_index_constant(*expression.left, state);
+    auto right = folded_uint64_index_constant(*expression.right, state);
+    if (!left.has_value() || !right.has_value()) {
+        return std::nullopt;
+    }
+    if (expression.text == "+") return *left + *right;
+    if (expression.text == "-") return *left - *right;
+    if (expression.text == "*") return *left * *right;
+    if (expression.text == "/") {
+        return *right == 0 ? std::nullopt : std::optional<std::uint64_t> {*left / *right};
+    }
+    if (expression.text == "%") {
+        return *right == 0 ? std::nullopt : std::optional<std::uint64_t> {*left % *right};
+    }
+    if (expression.text == "bit_and") return *left & *right;
+    if (expression.text == "bit_or") return *left | *right;
+    if (expression.text == "bit_xor") return *left ^ *right;
+    if (expression.text == "shift_left") {
+        return *right < 64 ? std::optional {*left << *right} : std::nullopt;
+    }
+    if (expression.text == "shift_right") {
+        return *right < 64 ? std::optional {*left >> *right} : std::nullopt;
+    }
+    return std::nullopt;
 }
 
 auto is_statically_indexed_aggregate_projection(
@@ -2922,6 +2996,15 @@ auto lower_let_statement(
             auto first_nonzero = canonical_literal.find_first_not_of('0');
             session.state.immutable_integer_constant_values[statement.name] =
                 first_nonzero == std::string::npos ? "0" : canonical_literal.substr(first_nonzero);
+        } else if (lowered->type == "i64" &&
+                   lowered->signedness == IntegerSignedness::unsigned_integer) {
+            if (auto constant = folded_uint64_index_constant(
+                    statement.expression,
+                    session.state
+                )) {
+                session.state.immutable_integer_constant_values[statement.name] =
+                    std::to_string(*constant);
+            }
         }
     }
     bind_addressable_aggregate_value(

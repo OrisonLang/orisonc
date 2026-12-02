@@ -463,7 +463,8 @@ analysis, and lowering components.
   Runtime-indexed typed-local transfers from distinct fixed-array roots retain independent ownership identities and
   compose on one recurrent edge; each root is cleaned independently before the shared backedge.
   Same-root transfers of the same owned member require immutable integer index bindings with distinct compile-time
-  literal values; equal or unproven values retain conservative alias rejection.
+  values. Direct decimal literals retain integer-width support; side-effect-free folding through known immutable names
+  currently requires UInt64. Equal or unproven values retain conservative alias rejection.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

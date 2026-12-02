@@ -4196,3 +4196,7 @@ representation.
   proof. Immutable integer bindings initialized directly from decimal literals, with optional integer casts, record
   canonical constant values. Unequal values admit independent moves; equal values and unproven parameter-derived
   indices report use after move. Branch scopes preserve and restore these facts. No syntax or ABI changed.
+- 2026-12-01 Same-root runtime-index disjointness now folds immutable UInt64 index expressions. Decimal literals,
+  previously proven immutable names, UInt64 casts, unary integer operators, arithmetic, bitwise operators, and valid
+  shifts produce canonical 64-bit values. Equal folded results, division by zero, invalid shifts, parameter-derived
+  values, and other unproven expressions retain conservative alias rejection. No syntax or ABI changed.

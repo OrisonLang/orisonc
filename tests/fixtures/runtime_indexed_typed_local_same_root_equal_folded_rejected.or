@@ -1,0 +1,22 @@
+package tests.fixtures.runtimeindexedtypedlocalsamerootdisjointequalfoldedrejected
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public value: Buffer
+
+function select(holders: Array<Holder, 2>) -> UInt32
+    let zero: UInt64 = 0 as UInt64
+    let one: UInt64 = 1 as UInt64
+    let first_index: UInt64 = zero + zero
+    let second_index: UInt64 = one - one
+    let first: Buffer = holders[first_index].value
+    let second: Buffer = holders[second_index].value
+    0 as UInt32
+
+function main() -> UInt32
+    var first: DynamicArray<UInt32> = DynamicArray()
+    var second: DynamicArray<UInt32> = DynamicArray()
+    select([Holder(Ready(first)), Holder(Ready(second))])

@@ -1,0 +1,27 @@
+package examples.runtimeindexedtypedlocalsamerootfoldedmain
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public value: Buffer
+
+function cycle(value: UInt32, holders: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            let zero: UInt64 = 0 as UInt64
+            let one: UInt64 = 1 as UInt64
+            let first_index: UInt64 = zero + zero
+            let second_index: UInt64 = one * one
+            let first: Buffer = holders[first_index].value
+            let second: Buffer = holders[second_index].value
+            recur(value - 1 as UInt32, [Holder(first), Holder(second)])
+
+function main() -> UInt32
+    var first_left: DynamicArray<UInt32> = DynamicArray()
+    var second_right: DynamicArray<UInt32> = DynamicArray()
+    first_left.push(7 as UInt32)
+    second_right.push(17 as UInt32)
+    cycle(3 as UInt32, [Holder(Ready(first_left)), Holder(Ready(second_right))])
