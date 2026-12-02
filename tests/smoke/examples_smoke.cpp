@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 175> {
+    constexpr auto backend_examples = std::array<std::string_view, 176> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -198,6 +198,7 @@ auto main() -> int {
         "recur_owned_choice_record_fixed_array_field_transfer_main.or",
         "runtime_indexed_typed_local_distinct_roots_main.or",
         "runtime_indexed_typed_local_same_root_disjoint_main.or",
+        "runtime_indexed_typed_local_same_root_direct_folded_main.or",
         "runtime_indexed_typed_local_same_root_folded_main.or",
         "runtime_indexed_typed_local_same_root_module_constants_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
@@ -1294,6 +1295,13 @@ auto main() -> int {
     assert(same_root_module_constant_ir.ir_text.find("icmp ult i64 0, 2") != std::string::npos);
     assert(same_root_module_constant_ir.ir_text.find("icmp ult i64 1, 2") != std::string::npos);
 
+    auto same_root_direct_folded_ir = pipeline.emit_llvm(
+        examples / "runtime_indexed_typed_local_same_root_direct_folded_main.or"
+    );
+    assert(!same_root_direct_folded_ir.has_errors());
+    assert(same_root_direct_folded_ir.ir_text.find("add i64 0, 0") != std::string::npos);
+    assert(same_root_direct_folded_ir.ir_text.find("add i64 1, 0") != std::string::npos);
+
     auto same_root_negative_fixtures =
         std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures";
     auto same_root_equal_constants = pipeline.emit_llvm(
@@ -1312,10 +1320,15 @@ auto main() -> int {
         same_root_negative_fixtures /
         "runtime_indexed_typed_local_same_root_non_uint64_constants_rejected.or"
     );
+    auto same_root_equal_direct_folded = pipeline.emit_llvm(
+        same_root_negative_fixtures /
+        "runtime_indexed_typed_local_same_root_equal_direct_folded_rejected.or"
+    );
     assert(same_root_equal_constants.has_errors());
     assert(same_root_unproven.has_errors());
     assert(same_root_equal_folded.has_errors());
     assert(same_root_non_uint64_constants.has_errors());
+    assert(same_root_equal_direct_folded.has_errors());
     assert(
         same_root_equal_constants.error_text.find("use after move: holders[second_index]") !=
         std::string::npos
@@ -1331,6 +1344,11 @@ auto main() -> int {
     assert(
         same_root_non_uint64_constants.error_text.find(
             "use after move: holders[second_index]"
+        ) != std::string::npos
+    );
+    assert(
+        same_root_equal_direct_folded.error_text.find(
+            "use after move: holders[(ONE - ONE)]"
         ) != std::string::npos
     );
 

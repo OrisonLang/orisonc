@@ -1,4 +1,6 @@
 #include "orison/lowering/runtime_index_expression.hpp"
+#include "orison/lowering/function_lowering_state.hpp"
+#include "orison/lowering/lowering_context.hpp"
 #include "orison/lowering/lowering_options.hpp"
 
 #include <cassert>
@@ -103,6 +105,7 @@ int main() {
     using orison::lowering::aggregate_index_owner_suffix;
     using orison::lowering::contains_runtime_indexed_projection;
     using orison::lowering::decimal_integer_literal_text;
+    using orison::lowering::folded_uint64_index_constant;
     using orison::lowering::is_runtime_index_expression;
     using orison::lowering::is_pure_runtime_index_expression;
     using orison::lowering::LlvmIrEmissionOptions;
@@ -149,6 +152,35 @@ int main() {
     assert(!contains_runtime_indexed_projection(index(name("items"), integer_literal("0"))));
     assert(contains_runtime_indexed_projection(index(name("items"), name("index"))));
     assert(contains_runtime_indexed_projection(member(index(name("items"), name("index")), "value")));
+
+    auto state = orison::lowering::FunctionLoweringState {};
+    state.immutable_bindings["offset"] = orison::lowering::LoweredExpression {
+        .type = "i64",
+        .value = "%offset",
+        .signedness = orison::lowering::IntegerSignedness::unsigned_integer,
+    };
+    state.immutable_integer_constant_values["offset"] = "1";
+    auto context = orison::lowering::LoweringContext {};
+    context.constants["BASE"] = orison::lowering::LoweredModuleConstant {
+        .source_type_name = "UInt64",
+        .value = orison::lowering::LoweredExpression {
+            .type = "i64",
+            .value = "2",
+            .signedness = orison::lowering::IntegerSignedness::unsigned_integer,
+        },
+    };
+    assert(
+        folded_uint64_index_constant(binary(name("BASE"), "+", name("offset")), state, context)
+            .value_or(0) == 3
+    );
+    state.mutable_bindings["BASE"] = orison::lowering::MutableBinding {
+        .type = orison::lowering::LoweredType {
+            .type = "i64",
+            .signedness = orison::lowering::IntegerSignedness::unsigned_integer,
+        },
+        .storage = "%BASE.addr",
+    };
+    assert(!folded_uint64_index_constant(name("BASE"), state, context).has_value());
 
     auto partial_options = LlvmIrEmissionOptions {};
     partial_options.enable_runtime_indexed_member_cleanup_ir_mutation_request = true;

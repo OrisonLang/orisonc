@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Carry resolved UInt64 values in runtime-index ownership metadata so direct foldable expressions such as
-  `holders[FIRST_INDEX + OFFSET]` can prove disjoint without intermediate local bindings.
+- Represent folded index constants with integer width and signedness so narrower unsigned constants and explicit
+  widening casts can participate without weakening the disjointness proof.

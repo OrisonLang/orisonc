@@ -4204,3 +4204,7 @@ representation.
   Direct index names compare canonical lowered values; local UInt64 folding resolves the same constants transitively.
   Local or parameter shadowing blocks fallback to module facts, and non-UInt64 constants remain unproven. Package-
   interface serialization and runtime ABI are unchanged.
+- 2026-12-01 Runtime-index partial-owner metadata now records the resolved UInt64 value of the complete index
+  expression. Same-root alias checks compare these values instead of looking up rendered expression text, so direct
+  arithmetic over local, module, and imported constants participates without an intermediate binding. Equal or
+  unresolvable expressions remain rejected. No syntax or ABI changed.

@@ -466,7 +466,8 @@ analysis, and lowering components.
   values. Direct decimal literals retain integer-width support; side-effect-free folding through known immutable names
   currently requires UInt64. Resolved module constants and imported constant aliases participate when their lowered
   representation is unsigned `i64`. Equal, shadowed, unresolved, or differently represented values retain
-  conservative alias rejection.
+  conservative alias rejection. Runtime-index ownership metadata carries a resolved UInt64 value when the complete
+  index expression folds, allowing direct arithmetic expressions to use the same proof without intermediate locals.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

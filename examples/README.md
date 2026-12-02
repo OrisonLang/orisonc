@@ -43,6 +43,8 @@ through two immutable indices whose compile-time values are provably unequal.
 arithmetic before transferring the owned fields.
 `runtime_indexed_typed_local_same_root_module_constants_main.or` uses resolved module UInt64 constants directly as
 the two proven-disjoint runtime indices.
+`runtime_indexed_typed_local_same_root_direct_folded_main.or` proves disjointness for two direct UInt64 arithmetic
+index expressions without intermediate local bindings.
 `recur_trivial_choice_parameter_main.or` demonstrates replacement and forwarding of a trivial choice parameter.
 `dynamic_array_parameter_reads.or` demonstrates scalar `DynamicArray<UInt32>` parameter descriptor `.length()`,
 checked indexing, iteration, and parameter cleanup on the default compiler path.

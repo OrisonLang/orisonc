@@ -4509,3 +4509,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-01: Same-root runtime-index inequality now consumes canonical UInt64 values from module constants and
   imported constant aliases. Direct module constants pass compile-link-run coverage; imported aliases pass package-
   interface lowering coverage. Casts from UInt32 constants remain conservatively rejected. No syntax or ABI changed.
+- 2026-12-01: Runtime-index ownership metadata now carries a resolved UInt64 value for complete foldable index
+  expressions. Compile-link-run coverage moves from `FIRST_INDEX + ZERO` and `SECOND_INDEX + ZERO` directly; equal
+  expressions derived through subtraction retain the use-after-move diagnostic. No syntax or ABI changed.

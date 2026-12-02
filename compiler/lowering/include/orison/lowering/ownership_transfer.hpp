@@ -20,6 +20,7 @@ struct FunctionLoweringState;
 struct RuntimeIndexedPartialOwner {
     std::string owner_name;
     std::string index_expression_text;
+    std::optional<std::string> resolved_index_constant_value;
     std::string element_source_type_name;
     std::string element_llvm_type_name;
     std::string owner_llvm_type_name;

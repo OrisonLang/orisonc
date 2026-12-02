@@ -5811,31 +5811,6 @@ auto lower_expression(
     );
 }
 
-namespace {
-
-auto known_runtime_index_constant(
-    std::string const& name,
-    LoweringContext const& context,
-    FunctionLoweringState const& state
-) -> std::optional<std::string_view> {
-    auto local_constant = state.immutable_integer_constant_values.find(name);
-    if (local_constant != state.immutable_integer_constant_values.end()) {
-        return local_constant->second;
-    }
-    if (state.immutable_bindings.contains(name) || state.mutable_bindings.contains(name) ||
-        std::ranges::find(state.parameter_names, name) != state.parameter_names.end()) {
-        return std::nullopt;
-    }
-    auto module_constant = context.constants.find(name);
-    return module_constant == context.constants.end() ||
-            module_constant->second.value.type != "i64" ||
-            module_constant->second.value.signedness != IntegerSignedness::unsigned_integer
-        ? std::nullopt
-        : std::optional<std::string_view> {module_constant->second.value.value};
-}
-
-}  // namespace
-
 auto lower_runtime_indexed_owned_projection_transfer(
     syntax::ExpressionSyntax const& expression,
     std::string_view expected_source_type_name,
@@ -5870,11 +5845,6 @@ auto lower_runtime_indexed_owned_projection_transfer(
         session.state
     );
     if (candidate.has_value()) {
-        auto candidate_constant = known_runtime_index_constant(
-            candidate->index_expression_text,
-            context.lowering,
-            session.state
-        );
         for (auto const& recorded : session.state.ownership_transfers.runtime_indexed_partial_owners) {
             if (!recorded.constructor_move_enabled ||
                 recorded.owner_name != candidate->owner_name ||
@@ -5883,14 +5853,10 @@ auto lower_runtime_indexed_owned_projection_transfer(
                 recorded.index_expression_text == candidate->index_expression_text) {
                 continue;
             }
-            auto recorded_constant = known_runtime_index_constant(
-                recorded.index_expression_text,
-                context.lowering,
-                session.state
-            );
             auto const proven_disjoint =
-                candidate_constant.has_value() && recorded_constant.has_value() &&
-                *candidate_constant != *recorded_constant;
+                candidate->resolved_index_constant_value.has_value() &&
+                recorded.resolved_index_constant_value.has_value() &&
+                *candidate->resolved_index_constant_value != *recorded.resolved_index_constant_value;
             if (!proven_disjoint) {
                 record_use_after_move_failure(
                     session.failures,
