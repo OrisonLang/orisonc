@@ -456,7 +456,7 @@ auto runtime_indexed_partial_owner_for_constructor_argument(
         moved_source_type_name = *element_source_type;
         current_source_type_name = std::move(*element_source_type);
         auto const index_expression_text = runtime_index_expression_key(*step.index_expression);
-        auto const resolved_index_constant = folded_uint64_index_constant(
+        auto const resolved_index_constant = folded_integer_index_constant(
             *step.index_expression,
             state,
             context
@@ -507,9 +507,7 @@ auto runtime_indexed_partial_owner_for_constructor_argument(
         return RuntimeIndexedPartialOwner {
             .owner_name = std::move(owner_name),
             .index_expression_text = index_expression_text,
-            .resolved_index_constant_value = resolved_index_constant.has_value()
-                ? std::optional<std::string> {std::to_string(*resolved_index_constant)}
-                : std::nullopt,
+            .resolved_index_constant = resolved_index_constant,
             .element_source_type_name = std::move(runtime_index_element_source_type_name),
             .element_llvm_type_name = std::move(*element_llvm_type_name),
             .owner_llvm_type_name =

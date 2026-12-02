@@ -2,11 +2,13 @@
 
 #include "orison/lowering/function_lowering_state.hpp"
 #include "orison/lowering/lowering_context.hpp"
+#include "orison/lowering/source_type_queries.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -22,6 +24,75 @@ auto parsed_uint64_constant(std::string_view text) -> std::optional<std::uint64_
         return std::nullopt;
     }
     return value;
+}
+
+auto integer_bit_width(std::string_view type) -> std::optional<unsigned> {
+    if (!type.starts_with("i") || type.size() == 1) {
+        return std::nullopt;
+    }
+    auto width = unsigned {0};
+    auto digits = type.substr(1);
+    auto const parsed = std::from_chars(digits.data(), digits.data() + digits.size(), width);
+    return parsed.ec == std::errc {} && parsed.ptr == digits.data() + digits.size() &&
+            width > 0 && width <= 64
+        ? std::optional<unsigned> {width}
+        : std::nullopt;
+}
+
+auto integer_mask(unsigned width) -> std::uint64_t {
+    return width == 64
+        ? std::numeric_limits<std::uint64_t>::max()
+        : (std::uint64_t {1} << width) - 1;
+}
+
+auto folded_binding_constant(
+    LoweredExpression const& binding,
+    std::string_view value
+) -> std::optional<FoldedIntegerConstant> {
+    auto width = integer_bit_width(binding.type);
+    auto parsed = parsed_uint64_constant(value);
+    if (!width.has_value() || !parsed.has_value() ||
+        binding.signedness == IntegerSignedness::not_integer ||
+        *parsed > integer_mask(*width)) {
+        return std::nullopt;
+    }
+    return FoldedIntegerConstant {
+        .value = *parsed,
+        .bit_width = *width,
+        .signedness = binding.signedness,
+    };
+}
+
+auto folded_unsigned_binary(
+    std::string_view operation,
+    FoldedIntegerConstant const& left,
+    FoldedIntegerConstant const& right
+) -> std::optional<FoldedIntegerConstant> {
+    if (left.bit_width != right.bit_width || left.signedness != right.signedness ||
+        left.signedness != IntegerSignedness::unsigned_integer) {
+        return std::nullopt;
+    }
+    auto value = std::uint64_t {0};
+    if (operation == "+") value = left.value + right.value;
+    else if (operation == "-") value = left.value - right.value;
+    else if (operation == "*") value = left.value * right.value;
+    else if (operation == "/" && right.value != 0) value = left.value / right.value;
+    else if (operation == "%" && right.value != 0) value = left.value % right.value;
+    else if (operation == "bit_and") value = left.value & right.value;
+    else if (operation == "bit_or") value = left.value | right.value;
+    else if (operation == "bit_xor") value = left.value ^ right.value;
+    else if (operation == "shift_left" && right.value < left.bit_width) {
+        value = left.value << right.value;
+    } else if (operation == "shift_right" && right.value < left.bit_width) {
+        value = left.value >> right.value;
+    } else {
+        return std::nullopt;
+    }
+    return FoldedIntegerConstant {
+        .value = value & integer_mask(left.bit_width),
+        .bit_width = left.bit_width,
+        .signedness = left.signedness,
+    };
 }
 
 }  // namespace
@@ -48,79 +119,106 @@ auto decimal_integer_literal_text(
         : std::nullopt;
 }
 
-auto folded_uint64_index_constant(
+auto folded_integer_index_constant(
     syntax::ExpressionSyntax const& expression,
     FunctionLoweringState const& state,
     LoweringContext const& context
-) -> std::optional<std::uint64_t> {
+) -> std::optional<FoldedIntegerConstant> {
     using syntax::ExpressionKind;
     if (expression.kind == ExpressionKind::integer_literal) {
-        return parsed_uint64_constant(expression.text);
+        auto value = parsed_uint64_constant(expression.text);
+        return value.has_value()
+            ? std::optional<FoldedIntegerConstant> {FoldedIntegerConstant {
+                .value = *value,
+                .bit_width = 64,
+                .signedness = IntegerSignedness::unsigned_integer,
+            }}
+            : std::nullopt;
     }
     if (expression.kind == ExpressionKind::name) {
         auto binding = state.immutable_bindings.find(expression.text);
         auto constant = state.immutable_integer_constant_values.find(expression.text);
         if (binding != state.immutable_bindings.end()) {
-            return binding->second.type != "i64" ||
-                    binding->second.signedness != IntegerSignedness::unsigned_integer ||
-                    constant == state.immutable_integer_constant_values.end()
+            return constant == state.immutable_integer_constant_values.end()
                 ? std::nullopt
-                : parsed_uint64_constant(constant->second);
+                : folded_binding_constant(binding->second, constant->second);
         }
         if (state.mutable_bindings.contains(expression.text) ||
             std::ranges::find(state.parameter_names, expression.text) != state.parameter_names.end()) {
             return std::nullopt;
         }
         auto module_constant = context.constants.find(expression.text);
-        return module_constant == context.constants.end() ||
-                module_constant->second.value.type != "i64" ||
-                module_constant->second.value.signedness != IntegerSignedness::unsigned_integer
+        return module_constant == context.constants.end()
             ? std::nullopt
-            : parsed_uint64_constant(module_constant->second.value.value);
+            : folded_binding_constant(
+                module_constant->second.value,
+                module_constant->second.value.value
+            );
     }
-    if (expression.kind == ExpressionKind::cast && expression.left != nullptr &&
-        expression.text == "UInt64") {
-        return folded_uint64_index_constant(*expression.left, state, context);
+    if (expression.kind == ExpressionKind::cast && expression.left != nullptr) {
+        auto target = lowered_type_for_source_type_name(expression.text, context);
+        auto target_width = target.has_value() ? integer_bit_width(target->type) : std::nullopt;
+        if (!target.has_value() || !target_width.has_value() ||
+            target->signedness != IntegerSignedness::unsigned_integer) {
+            return std::nullopt;
+        }
+        if (expression.left->kind == ExpressionKind::integer_literal) {
+            auto value = parsed_uint64_constant(expression.left->text);
+            if (!value.has_value() || *value > integer_mask(*target_width)) {
+                return std::nullopt;
+            }
+            return FoldedIntegerConstant {
+                .value = *value,
+                .bit_width = *target_width,
+                .signedness = target->signedness,
+            };
+        }
+        auto operand = folded_integer_index_constant(*expression.left, state, context);
+        if (!operand.has_value() ||
+            operand->signedness != IntegerSignedness::unsigned_integer ||
+            operand->bit_width > *target_width) {
+            return std::nullopt;
+        }
+        return FoldedIntegerConstant {
+            .value = operand->value,
+            .bit_width = *target_width,
+            .signedness = target->signedness,
+        };
     }
     if (expression.kind == ExpressionKind::unary && expression.left != nullptr) {
-        auto operand = folded_uint64_index_constant(*expression.left, state, context);
-        if (!operand.has_value()) {
+        auto operand = folded_integer_index_constant(*expression.left, state, context);
+        if (!operand.has_value() || operand->signedness != IntegerSignedness::unsigned_integer) {
             return std::nullopt;
         }
         if (expression.text == "+") return operand;
-        if (expression.text == "-") return std::uint64_t {0} - *operand;
-        if (expression.text == "bit_not") return ~*operand;
-        return std::nullopt;
+        if (expression.text == "-") operand->value = (0 - operand->value) & integer_mask(operand->bit_width);
+        else if (expression.text == "bit_not") operand->value = ~operand->value & integer_mask(operand->bit_width);
+        else return std::nullopt;
+        return operand;
     }
     if (expression.kind != ExpressionKind::binary || expression.left == nullptr ||
         expression.right == nullptr) {
         return std::nullopt;
     }
 
-    auto left = folded_uint64_index_constant(*expression.left, state, context);
-    auto right = folded_uint64_index_constant(*expression.right, state, context);
+    auto left = folded_integer_index_constant(*expression.left, state, context);
+    auto right = folded_integer_index_constant(*expression.right, state, context);
     if (!left.has_value() || !right.has_value()) {
         return std::nullopt;
     }
-    if (expression.text == "+") return *left + *right;
-    if (expression.text == "-") return *left - *right;
-    if (expression.text == "*") return *left * *right;
-    if (expression.text == "/") {
-        return *right == 0 ? std::nullopt : std::optional<std::uint64_t> {*left / *right};
-    }
-    if (expression.text == "%") {
-        return *right == 0 ? std::nullopt : std::optional<std::uint64_t> {*left % *right};
-    }
-    if (expression.text == "bit_and") return *left & *right;
-    if (expression.text == "bit_or") return *left | *right;
-    if (expression.text == "bit_xor") return *left ^ *right;
-    if (expression.text == "shift_left") {
-        return *right < 64 ? std::optional {*left << *right} : std::nullopt;
-    }
-    if (expression.text == "shift_right") {
-        return *right < 64 ? std::optional {*left >> *right} : std::nullopt;
-    }
-    return std::nullopt;
+    return folded_unsigned_binary(expression.text, *left, *right);
+}
+
+auto folded_uint64_index_constant(
+    syntax::ExpressionSyntax const& expression,
+    FunctionLoweringState const& state,
+    LoweringContext const& context
+) -> std::optional<std::uint64_t> {
+    auto constant = folded_integer_index_constant(expression, state, context);
+    return constant.has_value() && constant->bit_width == 64 &&
+            constant->signedness == IntegerSignedness::unsigned_integer
+        ? std::optional<std::uint64_t> {constant->value}
+        : std::nullopt;
 }
 
 auto is_runtime_index_expression(

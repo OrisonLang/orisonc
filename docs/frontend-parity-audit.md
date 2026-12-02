@@ -4512,3 +4512,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-01: Runtime-index ownership metadata now carries a resolved UInt64 value for complete foldable index
   expressions. Compile-link-run coverage moves from `FIRST_INDEX + ZERO` and `SECOND_INDEX + ZERO` directly; equal
   expressions derived through subtraction retain the use-after-move diagnostic. No syntax or ABI changed.
+- 2026-12-01: Folded runtime-index metadata now retains value, width, and signedness. Compile-link-run coverage proves
+  disjoint same-root transfers from UInt32 module constants explicitly widened to UInt64 through both a direct index
+  expression and an immutable local. Signed widening and narrowing remain rejected by the proof. No syntax or ABI
+  changed.

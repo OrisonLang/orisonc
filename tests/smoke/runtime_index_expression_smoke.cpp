@@ -105,6 +105,7 @@ int main() {
     using orison::lowering::aggregate_index_owner_suffix;
     using orison::lowering::contains_runtime_indexed_projection;
     using orison::lowering::decimal_integer_literal_text;
+    using orison::lowering::folded_integer_index_constant;
     using orison::lowering::folded_uint64_index_constant;
     using orison::lowering::is_runtime_index_expression;
     using orison::lowering::is_pure_runtime_index_expression;
@@ -169,10 +170,39 @@ int main() {
             .signedness = orison::lowering::IntegerSignedness::unsigned_integer,
         },
     };
+    context.constants["NARROW"] = orison::lowering::LoweredModuleConstant {
+        .source_type_name = "UInt32",
+        .value = orison::lowering::LoweredExpression {
+            .type = "i32",
+            .value = "7",
+            .signedness = orison::lowering::IntegerSignedness::unsigned_integer,
+        },
+    };
+    context.constants["SIGNED"] = orison::lowering::LoweredModuleConstant {
+        .source_type_name = "Int32",
+        .value = orison::lowering::LoweredExpression {
+            .type = "i32",
+            .value = "7",
+            .signedness = orison::lowering::IntegerSignedness::signed_integer,
+        },
+    };
     assert(
         folded_uint64_index_constant(binary(name("BASE"), "+", name("offset")), state, context)
             .value_or(0) == 3
     );
+    auto narrow = folded_integer_index_constant(name("NARROW"), state, context);
+    assert(narrow.has_value());
+    assert(narrow->value == 7);
+    assert(narrow->bit_width == 32);
+    assert(narrow->signedness == orison::lowering::IntegerSignedness::unsigned_integer);
+    auto widened = folded_integer_index_constant(cast(name("NARROW"), "UInt64"), state, context);
+    assert(widened.has_value());
+    assert(widened->value == 7);
+    assert(widened->bit_width == 64);
+    assert(widened->signedness == orison::lowering::IntegerSignedness::unsigned_integer);
+    assert(folded_uint64_index_constant(cast(name("NARROW"), "UInt64"), state, context) == 7);
+    assert(!folded_integer_index_constant(cast(name("BASE"), "UInt32"), state, context).has_value());
+    assert(!folded_integer_index_constant(cast(name("SIGNED"), "UInt64"), state, context).has_value());
     state.mutable_bindings["BASE"] = orison::lowering::MutableBinding {
         .type = orison::lowering::LoweredType {
             .type = "i64",

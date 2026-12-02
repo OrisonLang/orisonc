@@ -5854,9 +5854,16 @@ auto lower_runtime_indexed_owned_projection_transfer(
                 continue;
             }
             auto const proven_disjoint =
-                candidate->resolved_index_constant_value.has_value() &&
-                recorded.resolved_index_constant_value.has_value() &&
-                *candidate->resolved_index_constant_value != *recorded.resolved_index_constant_value;
+                candidate->resolved_index_constant.has_value() &&
+                recorded.resolved_index_constant.has_value() &&
+                candidate->resolved_index_constant->bit_width == 64 &&
+                recorded.resolved_index_constant->bit_width == 64 &&
+                candidate->resolved_index_constant->signedness ==
+                    IntegerSignedness::unsigned_integer &&
+                recorded.resolved_index_constant->signedness ==
+                    IntegerSignedness::unsigned_integer &&
+                candidate->resolved_index_constant->value !=
+                    recorded.resolved_index_constant->value;
             if (!proven_disjoint) {
                 record_use_after_move_failure(
                     session.failures,

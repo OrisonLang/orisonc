@@ -462,12 +462,12 @@ analysis, and lowering components.
   bounds-checked load, source-slot zeroing, and runtime cleanup identity.
   Runtime-indexed typed-local transfers from distinct fixed-array roots retain independent ownership identities and
   compose on one recurrent edge; each root is cleaned independently before the shared backedge.
-  Same-root transfers of the same owned member require immutable integer index bindings with distinct compile-time
-  values. Direct decimal literals retain integer-width support; side-effect-free folding through known immutable names
-  currently requires UInt64. Resolved module constants and imported constant aliases participate when their lowered
-  representation is unsigned `i64`. Equal, shadowed, unresolved, or differently represented values retain
-  conservative alias rejection. Runtime-index ownership metadata carries a resolved UInt64 value when the complete
-  index expression folds, allowing direct arithmetic expressions to use the same proof without intermediate locals.
+  Same-root transfers of the same owned member require unsigned 64-bit index expressions with distinct compile-time
+  values. Runtime-index ownership metadata carries the folded value, integer width, and signedness. Resolved module
+  constants, imported constant aliases, immutable locals, and direct expressions participate when they resolve to
+  unsigned `i64`. Narrower unsigned constants may participate through an explicit widening cast; signed widening,
+  narrowing, equal, shadowed, or unresolved values retain conservative alias rejection. Direct arithmetic expressions
+  use the same proof without intermediate locals.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "orison/lowering/type_lowering.hpp"
 #include "orison/syntax/module_parser.hpp"
 
 #include <cstdint>
@@ -12,11 +13,25 @@ namespace orison::lowering {
 struct FunctionLoweringState;
 struct LoweringContext;
 
+struct FoldedIntegerConstant {
+    std::uint64_t value = 0;
+    unsigned bit_width = 0;
+    IntegerSignedness signedness = IntegerSignedness::not_integer;
+
+    auto operator==(FoldedIntegerConstant const&) const -> bool = default;
+};
+
 auto runtime_index_expression_key(syntax::ExpressionSyntax const& expression) -> std::string;
 
 auto decimal_integer_literal_text(
     syntax::ExpressionSyntax const& expression
 ) -> std::optional<std::string_view>;
+
+auto folded_integer_index_constant(
+    syntax::ExpressionSyntax const& expression,
+    FunctionLoweringState const& state,
+    LoweringContext const& context
+) -> std::optional<FoldedIntegerConstant>;
 
 auto folded_uint64_index_constant(
     syntax::ExpressionSyntax const& expression,

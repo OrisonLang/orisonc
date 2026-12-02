@@ -4208,3 +4208,7 @@ representation.
   expression. Same-root alias checks compare these values instead of looking up rendered expression text, so direct
   arithmetic over local, module, and imported constants participates without an intermediate binding. Equal or
   unresolvable expressions remain rejected. No syntax or ABI changed.
+- 2026-12-01 Runtime-index constant metadata now preserves value, integer width, and signedness. Explicit unsigned
+  widening from UInt32 to UInt64 participates in same-root disjointness through direct expressions and immutable
+  locals. Signed widening and narrowing remain conservatively unproven, and alias checks still require distinct final
+  unsigned 64-bit values. No syntax or ABI changed.

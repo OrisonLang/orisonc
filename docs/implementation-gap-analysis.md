@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Represent folded index constants with integer width and signedness so narrower unsigned constants and explicit
-  widening casts can participate without weakening the disjointness proof.
+- Verify typed runtime-index folding through imported UInt32 constant aliases and widened arithmetic expressions, then
+  keep any signed, narrowing, or unresolved conversion conservatively outside the disjointness proof.
