@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Contextualize bare integer literals against a proven narrow unsigned sibling during constant folding, matching
-  existing expression lowering without admitting mixed-width or signed index facts.
+- Audit the remaining unblocked lowering gaps outside runtime-index constant proofs and select the smallest documented
+  source feature that lacks production compile-link-run coverage.

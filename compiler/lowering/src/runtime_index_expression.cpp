@@ -63,6 +63,25 @@ auto folded_binding_constant(
     };
 }
 
+auto folded_integer_literal_as(
+    syntax::ExpressionSyntax const& expression,
+    FoldedIntegerConstant const& contextual_type
+) -> std::optional<FoldedIntegerConstant> {
+    if (expression.kind != syntax::ExpressionKind::integer_literal ||
+        contextual_type.signedness != IntegerSignedness::unsigned_integer) {
+        return std::nullopt;
+    }
+    auto value = parsed_uint64_constant(expression.text);
+    if (!value.has_value() || *value > integer_mask(contextual_type.bit_width)) {
+        return std::nullopt;
+    }
+    return FoldedIntegerConstant {
+        .value = *value,
+        .bit_width = contextual_type.bit_width,
+        .signedness = contextual_type.signedness,
+    };
+}
+
 auto folded_unsigned_binary(
     std::string_view operation,
     FoldedIntegerConstant const& left,
@@ -201,8 +220,24 @@ auto folded_integer_index_constant(
         return std::nullopt;
     }
 
-    auto left = folded_integer_index_constant(*expression.left, state, context);
-    auto right = folded_integer_index_constant(*expression.right, state, context);
+    auto left = std::optional<FoldedIntegerConstant> {};
+    auto right = std::optional<FoldedIntegerConstant> {};
+    if (expression.left->kind == ExpressionKind::integer_literal &&
+        expression.right->kind != ExpressionKind::integer_literal) {
+        right = folded_integer_index_constant(*expression.right, state, context);
+        if (right.has_value()) {
+            left = folded_integer_literal_as(*expression.left, *right);
+        }
+    } else if (expression.right->kind == ExpressionKind::integer_literal &&
+               expression.left->kind != ExpressionKind::integer_literal) {
+        left = folded_integer_index_constant(*expression.left, state, context);
+        if (left.has_value()) {
+            right = folded_integer_literal_as(*expression.right, *left);
+        }
+    } else {
+        left = folded_integer_index_constant(*expression.left, state, context);
+        right = folded_integer_index_constant(*expression.right, state, context);
+    }
     if (!left.has_value() || !right.has_value()) {
         return std::nullopt;
     }

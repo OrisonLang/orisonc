@@ -1,0 +1,28 @@
+package examples.runtimeindexedtypedlocalsamerootcontextualliteralsmain
+
+const FIRST_BASE: UInt32 = 0
+const SECOND_BASE: UInt32 = 0
+
+choice Buffer
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public value: Buffer
+
+function cycle(value: UInt32, holders: Array<Holder, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            let first_base: UInt32 = FIRST_BASE + 0
+            let second_base: UInt32 = 1 + SECOND_BASE
+            let first: Buffer = holders[first_base as UInt64].value
+            let second: Buffer = holders[second_base as UInt64].value
+            recur(value - 1 as UInt32, [Holder(first), Holder(second)])
+
+function main() -> UInt32
+    var first_left: DynamicArray<UInt32> = DynamicArray()
+    var second_right: DynamicArray<UInt32> = DynamicArray()
+    first_left.push(7 as UInt32)
+    second_right.push(17 as UInt32)
+    cycle(3 as UInt32, [Holder(Ready(first_left)), Holder(Ready(second_right))])

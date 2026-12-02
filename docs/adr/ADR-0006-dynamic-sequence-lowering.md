@@ -4219,3 +4219,7 @@ representation.
 - 2026-12-02 Immutable unsigned integer bindings now preserve foldable non-literal facts at their exact lowered width.
   UInt32 arithmetic can therefore bind to an intermediate local and widen explicitly to UInt64 at a later index site.
   Width mismatch, signed arithmetic, narrowing, and unresolved values remain unrecorded. No syntax or ABI changed.
+- 2026-12-02 Runtime-index constant folding now contextualizes a bare decimal integer literal from a proven unsigned
+  sibling operand. The literal must fit the sibling width. Literals on either side of UInt32 arithmetic now retain a
+  narrow immutable fact for later UInt64 widening, while overflow, signed siblings, and two typed operands of different
+  widths remain unproven. No syntax or ABI changed.

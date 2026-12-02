@@ -4524,3 +4524,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   coverage binds two UInt32 arithmetic results, widens one directly and one through a final UInt64 local, then moves
   disjoint same-root owned fields. Signed, narrowing, width-mismatched, and unresolved facts remain excluded. No syntax
   or ABI changed.
+- 2026-12-02: Bare decimal literals in folded index arithmetic now inherit a proven unsigned sibling width when the
+  value fits. Unit coverage checks both operand orders plus overflow, signed, and mixed-width rejection. Compile-link-
+  run coverage widens contextual UInt32 local results and moves disjoint same-root owned fields. No syntax or ABI
+  changed.

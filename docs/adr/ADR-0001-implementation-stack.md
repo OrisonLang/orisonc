@@ -468,7 +468,9 @@ analysis, and lowering components.
   unsigned `i64`. Narrower unsigned constants may participate through an explicit widening cast; signed widening,
   narrowing, equal, shadowed, or unresolved values retain conservative alias rejection. Direct arithmetic expressions
   use the same proof without intermediate locals. Foldable unsigned arithmetic also retains exact-width facts when
-  bound to immutable narrow locals, allowing a later explicit widening cast to use the proof.
+  bound to immutable narrow locals, allowing a later explicit widening cast to use the proof. A bare decimal operand
+  may take the width of a proven unsigned sibling when its value fits that width; signed and mixed-width expressions
+  remain excluded.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.

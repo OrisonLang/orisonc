@@ -195,6 +195,40 @@ int main() {
     assert(narrow->value == 7);
     assert(narrow->bit_width == 32);
     assert(narrow->signedness == orison::lowering::IntegerSignedness::unsigned_integer);
+    auto contextual_right = folded_integer_index_constant(
+        binary(name("NARROW"), "+", integer_literal("1")),
+        state,
+        context
+    );
+    assert(contextual_right.has_value());
+    assert(contextual_right->value == 8);
+    assert(contextual_right->bit_width == 32);
+    auto contextual_left = folded_integer_index_constant(
+        binary(integer_literal("1"), "+", name("NARROW")),
+        state,
+        context
+    );
+    assert(contextual_left.has_value());
+    assert(contextual_left->value == 8);
+    assert(contextual_left->bit_width == 32);
+    assert(
+        !folded_integer_index_constant(
+            binary(name("NARROW"), "+", integer_literal("4294967296")),
+            state,
+            context
+        ).has_value()
+    );
+    assert(
+        !folded_integer_index_constant(
+            binary(name("SIGNED"), "+", integer_literal("1")),
+            state,
+            context
+        ).has_value()
+    );
+    assert(
+        !folded_integer_index_constant(binary(name("BASE"), "+", name("NARROW")), state, context)
+            .has_value()
+    );
     auto widened = folded_integer_index_constant(cast(name("NARROW"), "UInt64"), state, context);
     assert(widened.has_value());
     assert(widened->value == 7);

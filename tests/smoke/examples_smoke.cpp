@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 178> {
+    constexpr auto backend_examples = std::array<std::string_view, 179> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -198,6 +198,7 @@ auto main() -> int {
         "recur_owned_choice_record_fixed_array_field_transfer_main.or",
         "runtime_indexed_typed_local_distinct_roots_main.or",
         "runtime_indexed_typed_local_same_root_disjoint_main.or",
+        "runtime_indexed_typed_local_same_root_contextual_literals_main.or",
         "runtime_indexed_typed_local_same_root_direct_folded_main.or",
         "runtime_indexed_typed_local_same_root_folded_main.or",
         "runtime_indexed_typed_local_same_root_module_constants_main.or",
@@ -1321,6 +1322,19 @@ auto main() -> int {
     );
     assert(
         same_root_narrow_local_arithmetic_ir.ir_text.find("zext i32 %second_base to i64") !=
+        std::string::npos
+    );
+
+    auto same_root_contextual_literals_ir = pipeline.emit_llvm(
+        examples / "runtime_indexed_typed_local_same_root_contextual_literals_main.or"
+    );
+    assert(!same_root_contextual_literals_ir.has_errors());
+    assert(
+        same_root_contextual_literals_ir.ir_text.find("zext i32 %first_base to i64") !=
+        std::string::npos
+    );
+    assert(
+        same_root_contextual_literals_ir.ir_text.find("zext i32 %second_base to i64") !=
         std::string::npos
     );
 
