@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit a helper-returned DynamicArray containing heterogeneous owned choice elements, verifying result ownership
-  transfer into a recurrent record and final cleanup in the caller.
+- Re-audit the full grammar and language tour against lowering coverage, then select the highest-impact bounded gap
+  outside the now-covered DynamicArray choice-cleanup matrix.

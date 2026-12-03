@@ -4568,3 +4568,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   change. Coverage verifies both constructor tags, descriptor growth between appends, one indexed Item cleanup walk,
   tag-specific payload finalization, 52-byte element stride, recurrent forwarding, aggregate PHIs, and loop backedges.
   No syntax or ABI changed.
+- 2026-12-03: Helper-returned DynamicArray values preserve mixed owned choice elements without a compiler change.
+  Coverage verifies Values and Group construction, descriptor return without premature cleanup, caller binding and
+  Holder transfer, recurrent forwarding, one indexed Item cleanup walk, and final descriptor deallocation. No syntax
+  or ABI changed.

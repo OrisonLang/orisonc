@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 189> {
+    constexpr auto backend_examples = std::array<std::string_view, 190> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -216,6 +216,7 @@ auto main() -> int {
         "recur_owned_parameter_replacement_main.or",
         "recur_owned_choice_payload_choice_element_main.or",
         "recur_owned_record_payload_choice_element_main.or",
+        "recur_returned_mixed_choice_elements_main.or",
         "recur_trivial_choice_element_record_fixed_array_parameter_main.or",
         "recur_trivial_choice_element_record_parameter_main.or",
         "recur_trivial_choice_parameter_main.or",
@@ -1215,6 +1216,103 @@ auto main() -> int {
     assert(mixed_second_growth != std::string::npos);
     assert(mixed_values_constructor < mixed_second_growth);
     assert(mixed_second_growth < mixed_group_constructor);
+
+    auto returned_mixed_choice_elements_ir = pipeline.emit_llvm(
+        examples / "recur_returned_mixed_choice_elements_main.or"
+    );
+    assert(!returned_mixed_choice_elements_ir.has_errors());
+    auto returned_bundle_cleanup = returned_mixed_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Bundle"
+    );
+    auto returned_item_cleanup = returned_mixed_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto returned_holder_cleanup = returned_mixed_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto returned_make_items = returned_mixed_choice_elements_ir.ir_text.find(
+        "define { ptr, i64, i64 } @make_items()"
+    );
+    auto returned_cycle = returned_mixed_choice_elements_ir.ir_text.find(
+        "define i32 @cycle",
+        returned_make_items
+    );
+    auto returned_main = returned_mixed_choice_elements_ir.ir_text.find(
+        "define i32 @main",
+        returned_cycle
+    );
+    assert(returned_bundle_cleanup != std::string::npos);
+    assert(returned_item_cleanup != std::string::npos);
+    assert(returned_holder_cleanup != std::string::npos);
+    assert(returned_make_items != std::string::npos);
+    assert(returned_cycle != std::string::npos);
+    assert(returned_main != std::string::npos);
+    assert(returned_bundle_cleanup < returned_item_cleanup);
+    assert(returned_item_cleanup < returned_holder_cleanup);
+    assert(returned_holder_cleanup < returned_make_items);
+    assert(returned_make_items < returned_cycle);
+    auto returned_make_items_ir = returned_mixed_choice_elements_ir.ir_text.substr(
+        returned_make_items,
+        returned_cycle - returned_make_items
+    );
+    auto returned_values_constructor = returned_make_items_ir.find(
+        "insertvalue { i32, [48 x i8] } undef, i32 0, 0"
+    );
+    auto returned_group_constructor = returned_make_items_ir.find(
+        "insertvalue { i32, [48 x i8] } undef, i32 1, 0"
+    );
+    auto returned_items_result = returned_make_items_ir.find(
+        "ret { ptr, i64, i64 }"
+    );
+    assert(returned_values_constructor != std::string::npos);
+    assert(returned_group_constructor != std::string::npos);
+    assert(returned_items_result != std::string::npos);
+    assert(returned_values_constructor < returned_group_constructor);
+    assert(returned_group_constructor < returned_items_result);
+    assert(
+        returned_make_items_ir.find("call void @__orison_dynamic_array_deallocate")
+            == std::string::npos
+    );
+    auto returned_holder_cleanup_ir = returned_mixed_choice_elements_ir.ir_text.substr(
+        returned_holder_cleanup,
+        returned_make_items - returned_holder_cleanup
+    );
+    auto returned_walk_index = returned_holder_cleanup_ir.find(
+        "%Holder.drop.items.drop.index = phi i64"
+    );
+    auto returned_item_cleanup_call = returned_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto returned_items_deallocation = returned_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data, i64 52"
+    );
+    assert(returned_walk_index != std::string::npos);
+    assert(returned_item_cleanup_call != std::string::npos);
+    assert(returned_items_deallocation != std::string::npos);
+    assert(returned_walk_index < returned_item_cleanup_call);
+    assert(returned_item_cleanup_call < returned_items_deallocation);
+    auto returned_cycle_ir = returned_mixed_choice_elements_ir.ir_text.substr(
+        returned_cycle,
+        returned_main - returned_cycle
+    );
+    assert(
+        returned_cycle_ir.find("%holder.recur.current = phi %record.Holder")
+            != std::string::npos
+    );
+    assert(
+        returned_cycle_ir.find("call void @__orison_owned_cleanup.Holder")
+            != std::string::npos
+    );
+    assert(returned_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(returned_cycle_ir.find("br label %recur.header") != std::string::npos);
+    auto returned_main_ir = returned_mixed_choice_elements_ir.ir_text.substr(returned_main);
+    auto returned_helper_call = returned_main_ir.find(
+        "call { ptr, i64, i64 } @make_items()"
+    );
+    auto returned_cycle_call = returned_main_ir.find("call i32 @cycle");
+    assert(returned_helper_call != std::string::npos);
+    assert(returned_cycle_call != std::string::npos);
+    assert(returned_helper_call < returned_cycle_call);
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_two_owned_record_fields_main.or"

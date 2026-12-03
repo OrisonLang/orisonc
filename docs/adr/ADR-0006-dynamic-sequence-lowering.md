@@ -4267,3 +4267,7 @@ representation.
   coverage appends Values, grows the descriptor, appends Group, forwards the Holder through recurrence, and finalizes
   both elements in one indexed walk. Each iteration dispatches through the stored Item tag before outer descriptor
   deallocation. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.
+- 2026-12-03 Helper-returned DynamicArray values already preserve heterogeneous owned choice elements across result
+  transfer. The helper returns its descriptor without cleanup; main binds and moves it into Holder; terminal recurrence
+  walks Values and Group elements before descriptor deallocation. Compile-link-run and IR coverage required no
+  compiler, syntax, or ABI change.

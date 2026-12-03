@@ -34,6 +34,8 @@ through recurrent holder replacement and finalization.
 a direct DynamicArray variant and a larger two-array record variant.
 `recur_mixed_active_choice_elements_main.or` demonstrates one DynamicArray holding both heterogeneous active variants,
 including descriptor growth and per-element cleanup dispatch after recurrent forwarding.
+`recur_returned_mixed_choice_elements_main.or` demonstrates helper-result ownership transfer for a mixed choice array
+into a recurrent Holder, with final cleanup deferred to the caller.
 `recur_owned_choice_element_record_fixed_array_parameter_main.or` composes that nested cleanup through fixed-array
 element replacement, transfer, forwarding, and index-order finalization.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
