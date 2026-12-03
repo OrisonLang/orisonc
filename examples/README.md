@@ -32,6 +32,8 @@ direct DynamicArray fields during record recurrence.
 field-count limit.
 `recur_nested_owned_record_fields_main.or` demonstrates nested field transfer and recursive record cleanup during
 record recurrence.
+`recur_nested_owned_choice_element_record_fields_main.or` composes nested record transfer with tag-sensitive cleanup
+for DynamicArray choice elements that own DynamicArray payloads.
 `recur_trivial_fixed_array_parameter_main.or` demonstrates replacement and forwarding of a trivial fixed-array parameter.
 `recur_owned_fixed_array_parameter_main.or` demonstrates partial element transfer and recursive cleanup for an owned
 fixed-array recurrence parameter.

@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 183> {
+    constexpr auto backend_examples = std::array<std::string_view, 184> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -191,6 +191,7 @@ auto main() -> int {
         "recur_local_and_parameter_cleanup_main.or",
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
+        "recur_nested_owned_choice_element_record_fields_main.or",
         "recur_nested_owned_choice_parameter_main.or",
         "recur_owned_choice_element_record_fixed_array_parameter_main.or",
         "recur_owned_choice_element_record_parameter_main.or",
@@ -1010,6 +1011,109 @@ auto main() -> int {
             nested_cleanup_call + 1
         ) == std::string::npos
     );
+
+    auto nested_owned_choice_element_recur_ir = pipeline.emit_llvm(
+        examples / "recur_nested_owned_choice_element_record_fields_main.or"
+    );
+    assert(!nested_owned_choice_element_recur_ir.has_errors());
+    auto nested_choice_item_cleanup = nested_owned_choice_element_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto nested_choice_inner_cleanup = nested_owned_choice_element_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Inner"
+    );
+    auto nested_choice_outer_cleanup = nested_owned_choice_element_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Outer"
+    );
+    auto nested_owned_choice_element_cycle = nested_owned_choice_element_recur_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto nested_owned_choice_element_main = nested_owned_choice_element_recur_ir.ir_text.find(
+        "define i32 @main",
+        nested_owned_choice_element_cycle
+    );
+    assert(nested_choice_item_cleanup != std::string::npos);
+    assert(nested_choice_inner_cleanup != std::string::npos);
+    assert(nested_choice_outer_cleanup != std::string::npos);
+    assert(nested_owned_choice_element_cycle != std::string::npos);
+    assert(nested_owned_choice_element_main != std::string::npos);
+    assert(nested_choice_item_cleanup < nested_choice_inner_cleanup);
+    assert(nested_choice_inner_cleanup < nested_choice_outer_cleanup);
+    assert(nested_choice_outer_cleanup < nested_owned_choice_element_cycle);
+    auto nested_choice_item_cleanup_ir = nested_owned_choice_element_recur_ir.ir_text.substr(
+        nested_choice_item_cleanup,
+        nested_choice_inner_cleanup - nested_choice_item_cleanup
+    );
+    auto nested_choice_item_active_tag = nested_choice_item_cleanup_ir.find(
+        "%Item.drop.Ready.is_active = icmp eq i32"
+    );
+    auto nested_choice_item_payload_deallocation = nested_choice_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Ready.values.cleanup.data"
+    );
+    assert(nested_choice_item_active_tag != std::string::npos);
+    assert(nested_choice_item_payload_deallocation != std::string::npos);
+    assert(nested_choice_item_active_tag < nested_choice_item_payload_deallocation);
+    auto nested_choice_inner_cleanup_ir = nested_owned_choice_element_recur_ir.ir_text.substr(
+        nested_choice_inner_cleanup,
+        nested_choice_outer_cleanup - nested_choice_inner_cleanup
+    );
+    auto nested_choice_item_cleanup_call = nested_choice_inner_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto nested_choice_items_deallocation = nested_choice_inner_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Inner.drop.items.cleanup.data"
+    );
+    assert(nested_choice_item_cleanup_call != std::string::npos);
+    assert(nested_choice_items_deallocation != std::string::npos);
+    assert(nested_choice_item_cleanup_call < nested_choice_items_deallocation);
+    auto nested_choice_outer_cleanup_ir = nested_owned_choice_element_recur_ir.ir_text.substr(
+        nested_choice_outer_cleanup,
+        nested_owned_choice_element_cycle - nested_choice_outer_cleanup
+    );
+    auto nested_choice_inner_cleanup_call = nested_choice_outer_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Inner"
+    );
+    auto nested_choice_tail_deallocation = nested_choice_outer_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Outer.drop.tail.cleanup.data"
+    );
+    assert(nested_choice_inner_cleanup_call != std::string::npos);
+    assert(nested_choice_tail_deallocation != std::string::npos);
+    assert(nested_choice_inner_cleanup_call < nested_choice_tail_deallocation);
+    auto nested_owned_choice_element_cycle_ir = nested_owned_choice_element_recur_ir.ir_text.substr(
+        nested_owned_choice_element_cycle,
+        nested_owned_choice_element_main - nested_owned_choice_element_cycle
+    );
+    assert(
+        nested_owned_choice_element_cycle_ir.find(
+            "%holder.recur.current = phi %record.Outer"
+        ) != std::string::npos
+    );
+    auto nested_choice_moved_tail_zero = nested_owned_choice_element_cycle_ir.find(
+        "store { ptr, i64, i64 } zeroinitializer, ptr %holder.recur.cleanup.tail.moved.addr"
+    );
+    auto nested_choice_tail_edge_cleanup = nested_owned_choice_element_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Outer",
+        nested_choice_moved_tail_zero
+    );
+    auto nested_choice_moved_inner_zero = nested_owned_choice_element_cycle_ir.find(
+        "store %record.Inner zeroinitializer, ptr %holder.recur.cleanup.inner.moved.addr"
+    );
+    auto nested_choice_inner_edge_cleanup = nested_owned_choice_element_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Outer",
+        nested_choice_moved_inner_zero
+    );
+    auto nested_choice_backedge = nested_owned_choice_element_cycle_ir.find("\nrecur.backedge:");
+    assert(nested_choice_moved_tail_zero != std::string::npos);
+    assert(nested_choice_tail_edge_cleanup != std::string::npos);
+    assert(nested_choice_moved_inner_zero != std::string::npos);
+    assert(nested_choice_inner_edge_cleanup != std::string::npos);
+    assert(nested_choice_backedge != std::string::npos);
+    assert(nested_choice_moved_tail_zero < nested_choice_tail_edge_cleanup);
+    assert(nested_choice_tail_edge_cleanup < nested_choice_moved_inner_zero);
+    assert(nested_choice_moved_inner_zero < nested_choice_inner_edge_cleanup);
+    assert(nested_choice_inner_edge_cleanup < nested_choice_backedge);
+    assert(nested_owned_choice_element_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(nested_owned_choice_element_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto owned_fixed_array_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_fixed_array_parameter_main.or"

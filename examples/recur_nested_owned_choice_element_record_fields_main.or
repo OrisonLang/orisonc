@@ -1,0 +1,36 @@
+package examples.recurnestedownedchoiceelementrecordfieldsmain
+
+choice Item
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Inner
+    public items: DynamicArray<Item>
+
+record Outer
+    public inner: Inner
+    public tail: DynamicArray<UInt32>
+
+function cycle(value: UInt32, replace_inner: Bool, holder: Outer) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace_inner
+                var values: DynamicArray<UInt32> = DynamicArray()
+                values.push(value)
+                var items: DynamicArray<Item> = DynamicArray()
+                items.push(Ready(values))
+                recur(value - 1 as UInt32, false, Outer(Inner(items), holder.tail))
+            else
+                var tail: DynamicArray<UInt32> = DynamicArray()
+                tail.push(value)
+                recur(value - 1 as UInt32, true, Outer(holder.inner, tail))
+
+function main() -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(8 as UInt32)
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(Ready(values))
+    var tail: DynamicArray<UInt32> = DynamicArray()
+    tail.push(1 as UInt32)
+    cycle(4 as UInt32, true, Outer(Inner(items), tail))

@@ -4242,3 +4242,8 @@ representation.
   DynamicArray payloads. Existing lowering cleans live records in index order, clears transferred element storage before
   record cleanup, invokes Item cleanup for initialized outer elements, deallocates active Ready payloads, and then
   deallocates each outer descriptor. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.
+- 2026-12-03 Nested recurrent records already compose DynamicArray choice elements with owned DynamicArray payloads.
+  Cleanup definitions follow Item, Inner, then Outer dependency order. Replacement edges clear either the transferred
+  direct descriptor or the transferred whole nested record before Outer cleanup; active Item payloads, the containing
+  items descriptor, and the remaining tail descriptor finalize recursively. No compiler, syntax, or ABI change was
+  required.

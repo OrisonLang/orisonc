@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit nested record fields containing DynamicArray choice elements with owned payloads under recurrence, verifying
-  recursive field cleanup and ownership-path clearing without adding a specialized lowering path.
+- Audit DynamicArray choice elements whose active payload is a cleanup-bearing record, verifying cleanup-definition
+  dependency order and recursive payload finalization under record recurrence.
