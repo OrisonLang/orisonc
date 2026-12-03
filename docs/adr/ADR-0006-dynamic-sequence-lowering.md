@@ -4223,3 +4223,8 @@ representation.
   sibling operand. The literal must fit the sibling width. Literals on either side of UInt32 arithmetic now retain a
   narrow immutable fact for later UInt64 widening, while overflow, signed siblings, and two typed operands of different
   widths remain unproven. No syntax or ABI changed.
+- 2026-12-02 Recurrent records now admit DynamicArray fields whose element is a recursively trivial choice. Push and
+  replacement cleanup gates retain ownership transfer while requiring no element cleanup authorization. Record
+  replacement and finalization deallocate the descriptor without an element walk. Scalar-payload choice replacement,
+  forwarding, and final cleanup have compile-link-run and IR coverage. Cleanup-bearing choice elements remain blocked.
+  No syntax or ABI changed.

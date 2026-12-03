@@ -1,0 +1,27 @@
+package examples.recurtrivialchoiceelementrecordparametermain
+
+choice Item
+    Value(value: UInt32)
+    Empty
+
+record Holder
+    public values: DynamicArray<Item>
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 =>
+            switch holder.values[0]
+                Value(result) => result - 2 as UInt32
+                Empty => 1 as UInt32
+        default =>
+            if replace
+                var next: DynamicArray<Item> = DynamicArray()
+                next.push(Value(value))
+                recur(value - 1 as UInt32, false, Holder(next))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var values: DynamicArray<Item> = DynamicArray()
+    values.push(Value(8 as UInt32))
+    cycle(4 as UInt32, true, Holder(values))

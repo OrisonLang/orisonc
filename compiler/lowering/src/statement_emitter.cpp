@@ -2611,7 +2611,11 @@ auto lower_dynamic_array_push_statement(
     }
     auto const element_requires_ownership_transfer =
         is_owned_transfer_source_type(*element_source_type, context.lowering);
+    auto const element_is_trivially_finalizable_choice =
+        context.lowering.choices.contains(*element_source_type) &&
+        is_trivially_finalizable_source_type(*element_source_type, context.lowering);
     if (element_requires_ownership_transfer &&
+        !element_is_trivially_finalizable_choice &&
         !has_authorized_dynamic_array_element_owned_cleanup_type(*element_source_type, context)) {
         diagnostics.error(
             statement.line,

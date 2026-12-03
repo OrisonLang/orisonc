@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 179> {
+    constexpr auto backend_examples = std::array<std::string_view, 180> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -208,6 +208,7 @@ auto main() -> int {
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
+        "recur_trivial_choice_element_record_parameter_main.or",
         "recur_trivial_choice_parameter_main.or",
         "recur_trivial_fixed_array_parameter_main.or",
         "recur_trivial_record_parameter_main.or",
@@ -685,6 +686,25 @@ auto main() -> int {
             "call void @__orison_owned_cleanup.Holder",
             owned_element_replacement_cleanup + 1
         ) == std::string::npos
+    );
+
+    auto trivial_choice_element_recur_ir = pipeline.emit_llvm(
+        examples / "recur_trivial_choice_element_record_parameter_main.or"
+    );
+    assert(!trivial_choice_element_recur_ir.has_errors());
+    assert(
+        trivial_choice_element_recur_ir.ir_text.find(
+            "%holder.recur.current = phi %record.Holder"
+        ) != std::string::npos
+    );
+    assert(
+        trivial_choice_element_recur_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.values.cleanup.data"
+        ) != std::string::npos
+    );
+    assert(
+        trivial_choice_element_recur_ir.ir_text.find("@__orison_owned_cleanup.Item") ==
+        std::string::npos
     );
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(

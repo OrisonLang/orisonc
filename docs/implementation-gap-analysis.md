@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit the remaining unblocked lowering gaps outside runtime-index constant proofs and select the smallest documented
-  source feature that lacks production compile-link-run coverage.
+- Compose the new trivial-choice DynamicArray element support through a recurrent fixed array of records, verifying
+  index-order descriptor cleanup without introducing an element cleanup walk.

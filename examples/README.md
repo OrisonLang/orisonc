@@ -18,6 +18,8 @@
 parameter with one direct scalar-element DynamicArray field.
 `recur_owned_element_record_parameter_main.or` demonstrates the same record replacement model with automatic cleanup
 for every initialized owned record element before descriptor deallocation.
+`recur_trivial_choice_element_record_parameter_main.or` demonstrates recurrent record replacement and forwarding for a
+DynamicArray whose scalar-payload choice elements require no element cleanup walk.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
 direct DynamicArray fields during record recurrence.
 `recur_three_owned_record_fields_main.or` demonstrates that the same transfer and cleanup model scales without a

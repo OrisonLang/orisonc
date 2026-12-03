@@ -513,7 +513,9 @@ auto is_supported_owned_recur_record_parameter(
             auto element_source_type = dynamic_array_element_source_type_name(field.source_type_name);
             if (element_source_type.has_value()) {
                 return is_scalar_or_nonowning_source_type(*element_source_type) ||
-                    context.records.contains(*element_source_type);
+                    context.records.contains(*element_source_type) ||
+                    (context.choices.contains(*element_source_type) &&
+                     is_trivially_finalizable_source_type(*element_source_type, context));
             }
             if (context.choices.contains(field.source_type_name)) {
                 return is_supported_owned_recur_choice_parameter(

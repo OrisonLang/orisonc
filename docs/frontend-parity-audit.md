@@ -4528,3 +4528,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   value fits. Unit coverage checks both operand orders plus overflow, signed, and mixed-width rejection. Compile-link-
   run coverage widens contextual UInt32 local results and moves disjoint same-root owned fields. No syntax or ABI
   changed.
+- 2026-12-02: Recurrent record parameters now accept DynamicArray fields with recursively trivial choice elements.
+  Existing ownership transfer remains active, while push and descriptor finalization need no element cleanup symbol.
+  Compile-link-run and IR coverage execute replacement and forwarding, assert descriptor deallocation, and reject an
+  Item cleanup call. Cleanup-bearing choice elements remain outside this admission rule. No syntax or ABI changed.

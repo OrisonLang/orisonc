@@ -27,7 +27,7 @@ auto main() -> int {
 
     auto executable = std::filesystem::current_path().parent_path() / "tools" / "orisonc" / "orisonc";
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
-    constexpr auto run_examples = std::array<std::string_view, 55> {
+    constexpr auto run_examples = std::array<std::string_view, 56> {
         "local_aggregate_let.or",
         "local_inferred_record_let.or",
         "local_inferred_nested_record_let.or",
@@ -74,6 +74,7 @@ auto main() -> int {
         "recur_owned_record_parameter_main.or",
         "recur_three_owned_record_fields_main.or",
         "recur_two_owned_record_fields_main.or",
+        "recur_trivial_choice_element_record_parameter_main.or",
         "recur_trivial_choice_parameter_main.or",
         "recur_trivial_fixed_array_parameter_main.or",
         "recur_trivial_record_parameter_main.or",
