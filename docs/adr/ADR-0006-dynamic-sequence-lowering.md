@@ -4233,3 +4233,8 @@ representation.
   precedes element-one cleanup on terminating and replacement paths, transferred element storage is cleared, each
   Holder cleanup deallocates its descriptor, and no Item cleanup symbol is emitted. No compiler, syntax, or ABI change
   was required.
+- 2026-12-03 Compiler-intrinsic cleanup implementations now include declared choices. Standalone choice cleanup
+  definitions reuse recursive tag-sensitive pointer cleanup, and dependency ordering emits owned payload cleanup before
+  the choice and containing record definitions. Recurrent records now admit DynamicArray elements whose choices pass
+  the existing recursive owned-choice proof. Linked and IR coverage exercise replacement, forwarding, per-element Item
+  cleanup, active Ready payload deallocation, and outer descriptor deallocation. No syntax or ABI changed.

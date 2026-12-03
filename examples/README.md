@@ -22,6 +22,8 @@ for every initialized owned record element before descriptor deallocation.
 DynamicArray whose scalar-payload choice elements require no element cleanup walk.
 `recur_trivial_choice_element_record_fixed_array_parameter_main.or` composes the same descriptor-only cleanup through
 fixed-array element replacement and forwarding.
+`recur_owned_choice_element_record_parameter_main.or` demonstrates tag-sensitive per-element cleanup for a recurrent
+record containing DynamicArray choice elements with owned DynamicArray payloads.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
 direct DynamicArray fields during record recurrence.
 `recur_three_owned_record_fields_main.or` demonstrates that the same transfer and cleanup model scales without a

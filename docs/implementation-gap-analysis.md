@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit cleanup-bearing choice elements in DynamicArray recurrence and determine whether the existing recursive choice
-  cleanup emitter can safely provide the required per-element cleanup authorization without new source semantics.
+- Compose cleanup-bearing DynamicArray choice elements through a recurrent fixed array of records, verifying element
+  transfer, index-order record cleanup, nested choice payload cleanup, and both descriptor deallocations.

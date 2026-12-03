@@ -761,6 +761,34 @@ auto emit_record_owned_cleanup_body(
     return output.str();
 }
 
+auto emit_choice_owned_cleanup_body(
+    std::string_view source_type_name,
+    LoweringContext const& context,
+    std::vector<semantics::OwnedCleanupImplementation> const& implementations
+) -> std::string {
+    auto layout = context.choices.find(std::string {source_type_name});
+    if (layout == context.choices.end()) {
+        return "  ret void\n";
+    }
+    auto cleanup = emit_owned_cleanup_value_at_pointer(
+        source_type_name,
+        layout->second.llvm_type_name,
+        "%value",
+        "%" + cleanup_local_name_part(source_type_name) + ".drop",
+        context,
+        implementations,
+        0
+    );
+    if (!cleanup.has_value()) {
+        return "  ret void\n";
+    }
+    auto output = std::ostringstream {};
+    output << *cleanup;
+    output << "  store " << layout->second.llvm_type_name << " zeroinitializer, ptr %value\n";
+    output << "  ret void\n";
+    return output.str();
+}
+
 auto owned_cleanup_type_requires_dynamic_array_deallocation(
     std::string_view source_type_name,
     LoweringContext const& context,
@@ -880,6 +908,16 @@ auto emit_owned_cleanup_definitions(
             active_source_types
         );
     }
+    std::erase_if(
+        implementations,
+        [&](semantics::OwnedCleanupImplementation const& implementation) {
+            return context.choices.contains(implementation.source_type_name) &&
+                !owned_cleanup_type_requires_dynamic_array_deallocation(
+                    implementation.source_type_name,
+                    context
+                );
+        }
+    );
     auto emitted_symbols = collect_owned_cleanup_definition_symbols(module, context, authorizations, options);
     for (auto const& declaration : owned_cleanup_declarations) {
         if (!declaration.emit_declaration) {
@@ -903,11 +941,19 @@ auto emit_owned_cleanup_definitions(
         }
         output << "define void @" << implementation->abi_symbol_name << "(ptr %value) {\n";
         output << "entry:\n";
-        output << emit_record_owned_cleanup_body(
-            implementation->source_type_name,
-            context,
-            implementations
-        );
+        if (context.choices.contains(implementation->source_type_name)) {
+            output << emit_choice_owned_cleanup_body(
+                implementation->source_type_name,
+                context,
+                implementations
+            );
+        } else {
+            output << emit_record_owned_cleanup_body(
+                implementation->source_type_name,
+                context,
+                implementations
+            );
+        }
         output << "}\n\n";
     }
     return output.str();
@@ -927,6 +973,22 @@ auto record_declaration_line(
         return 0;
     }
     return record->line;
+}
+
+auto choice_declaration_line(
+    std::string_view source_type_name,
+    syntax::ModuleSyntax const& module
+) -> std::size_t {
+    auto choice = std::ranges::find_if(
+        module.choices,
+        [&](syntax::ChoiceSyntax const& candidate) {
+            return candidate.name == source_type_name;
+        }
+    );
+    if (choice == module.choices.end()) {
+        return 0;
+    }
+    return choice->line;
 }
 
 auto statement_contains_recur(syntax::StatementSyntax const& statement) -> bool {
@@ -997,11 +1059,15 @@ void add_compiler_intrinsic_cleanup_dependency(
     if (record == context.records.end() && choice == context.choices.end()) {
         return;
     }
+    if (choice != context.choices.end() &&
+        !owned_cleanup_type_requires_dynamic_array_deallocation(source_type, context)) {
+        return;
+    }
     if (std::ranges::find(active_source_types, source_type) != active_source_types.end()) {
         return;
     }
 
-    if (record != context.records.end()) {
+    if (record != context.records.end() || choice != context.choices.end()) {
         auto const symbol_name = semantics::owned_cleanup_abi_symbol_name(module.package_name, source_type);
         auto implementation = std::ranges::find_if(
             implementations,
@@ -1014,7 +1080,9 @@ void add_compiler_intrinsic_cleanup_dependency(
             implementations.push_back(semantics::compiler_intrinsic_owned_cleanup_implementation(
                 module.package_name,
                 source_type,
-                record_declaration_line(source_type, module)
+                record != context.records.end()
+                    ? record_declaration_line(source_type, module)
+                    : choice_declaration_line(source_type, module)
             ));
         }
     }
@@ -1112,6 +1180,11 @@ void add_owned_cleanup_definition_symbol_with_dependencies(
             }
         }
         active_source_types.pop_back();
+        auto implementation = owned_cleanup_implementation_for_type(source_type_name, implementations);
+        if (implementation.has_value() &&
+            std::ranges::find(symbols, implementation->abi_symbol_name) == symbols.end()) {
+            symbols.push_back(implementation->abi_symbol_name);
+        }
         return;
     }
     auto implementation = owned_cleanup_implementation_for_type(source_type_name, implementations);
@@ -1223,6 +1296,16 @@ auto collect_owned_cleanup_definition_symbols(
             active_source_types
         );
     }
+    std::erase_if(
+        implementations,
+        [&](semantics::OwnedCleanupImplementation const& implementation) {
+            return context.choices.contains(implementation.source_type_name) &&
+                !owned_cleanup_type_requires_dynamic_array_deallocation(
+                    implementation.source_type_name,
+                    context
+                );
+        }
+    );
     auto symbols = std::vector<std::string> {};
     active_source_types.clear();
     auto direct_source_types = collect_direct_owned_cleanup_definition_types(
@@ -5724,6 +5807,16 @@ auto emit_module(
         result.ir_text = output.str();
         return result;
     }
+    std::erase_if(
+        result.owned_cleanup_declarations,
+        [&](OwnedCleanupDeclaration const& declaration) {
+            return context.choices.contains(declaration.source_type_name) &&
+                !owned_cleanup_type_requires_dynamic_array_deallocation(
+                    declaration.source_type_name,
+                    context
+                );
+        }
+    );
     auto owned_cleanup_symbols =
         collect_owned_cleanup_definition_symbols(module, context, result.semantic_owned_cleanup_lowering_authorizations, options);
     auto const owned_cleanup_requires_dynamic_array_deallocation = std::ranges::any_of(

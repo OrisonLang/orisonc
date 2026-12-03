@@ -251,6 +251,10 @@ int main() {
         .name = "Box",
         .generic_parameters = {"T"},
     });
+    module.choices.push_back(orison::syntax::ChoiceSyntax {
+        .line = 6,
+        .name = "Buffered",
+    });
     auto drop_implementation = orison::syntax::ImplementationSyntax {};
     drop_implementation.interface_type.name = "Drop";
     drop_implementation.receiver_type.name = "Payload";
@@ -363,16 +367,25 @@ int main() {
                     .owner_name = "unknown",
                     .site_line = 15,
                 },
+                orison::semantics::OwnedCleanupSite {
+                    .source_type_name = "Buffered",
+                    .abi_symbol_name = orison::semantics::owned_cleanup_abi_symbol_name("Buffered"),
+                    .owner_name = "buffered",
+                    .site_line = 16,
+                },
             },
             module
         );
-    assert(compiler_owned_implementations.size() == 2);
+    assert(compiler_owned_implementations.size() == 3);
     assert(compiler_owned_implementations[0].source_type_name == "Payload");
     assert(compiler_owned_implementations[0].declaration_line == 4);
     assert(compiler_owned_implementations[0].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
     assert(compiler_owned_implementations[1].source_type_name == "Box<Payload>");
     assert(compiler_owned_implementations[1].declaration_line == 5);
     assert(compiler_owned_implementations[1].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
+    assert(compiler_owned_implementations[2].source_type_name == "Buffered");
+    assert(compiler_owned_implementations[2].declaration_line == 6);
+    assert(compiler_owned_implementations[2].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
 
     auto resource_site = orison::semantics::OwnedCleanupSite {
         .source_type_name = "Resource",

@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 181> {
+    constexpr auto backend_examples = std::array<std::string_view, 182> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -192,6 +192,7 @@ auto main() -> int {
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
         "recur_nested_owned_choice_parameter_main.or",
+        "recur_owned_choice_element_record_parameter_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_choice_parameter_main.or",
         "recur_owned_choice_record_field_transfer_main.or",
@@ -706,6 +707,52 @@ auto main() -> int {
     assert(
         trivial_choice_element_recur_ir.ir_text.find("@__orison_owned_cleanup.Item") ==
         std::string::npos
+    );
+
+    auto owned_choice_element_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_element_record_parameter_main.or"
+    );
+    assert(!owned_choice_element_recur_ir.has_errors());
+    auto item_cleanup_definition = owned_choice_element_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto choice_element_holder_cleanup = owned_choice_element_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_choice_element_cycle = owned_choice_element_recur_ir.ir_text.find("define i32 @cycle");
+    assert(item_cleanup_definition != std::string::npos);
+    assert(choice_element_holder_cleanup != std::string::npos);
+    assert(owned_choice_element_cycle != std::string::npos);
+    assert(item_cleanup_definition < choice_element_holder_cleanup);
+    auto item_cleanup_ir = owned_choice_element_recur_ir.ir_text.substr(
+        item_cleanup_definition,
+        choice_element_holder_cleanup - item_cleanup_definition
+    );
+    auto item_active_tag = item_cleanup_ir.find("%Item.drop.Ready.is_active = icmp eq i32");
+    auto item_payload_deallocation = item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Ready.values.cleanup.data"
+    );
+    assert(item_active_tag != std::string::npos);
+    assert(item_payload_deallocation != std::string::npos);
+    assert(item_active_tag < item_payload_deallocation);
+    auto choice_element_holder_cleanup_ir = owned_choice_element_recur_ir.ir_text.substr(
+        choice_element_holder_cleanup,
+        owned_choice_element_cycle - choice_element_holder_cleanup
+    );
+    auto item_cleanup_call = choice_element_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto items_deallocation = choice_element_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data"
+    );
+    assert(item_cleanup_call != std::string::npos);
+    assert(items_deallocation != std::string::npos);
+    assert(item_cleanup_call < items_deallocation);
+    assert(
+        owned_choice_element_recur_ir.ir_text.find(
+            "%holder.recur.current = phi %record.Holder",
+            owned_choice_element_cycle
+        ) != std::string::npos
     );
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(

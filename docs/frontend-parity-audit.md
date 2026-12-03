@@ -4536,3 +4536,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   recursively trivial choices. Existing lowering replaces element zero, transfers and clears element one, and cleans
   descriptors in index order on replacement and termination. IR emits no Item cleanup symbol. No compiler, syntax, or
   ABI change was required.
+- 2026-12-03: Recurrent record parameters now accept DynamicArray fields whose choice elements contain supported owned
+  payloads. Compiler-intrinsic choice cleanup definitions reuse the existing tag-sensitive recursive emitter. Unit
+  coverage resolves declared choices as intrinsic cleanup implementations; compile-link-run and IR coverage verify the
+  Item element walk, active Ready payload cleanup, and outer descriptor deallocation. No syntax or ABI changed.

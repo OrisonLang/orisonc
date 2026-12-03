@@ -242,7 +242,14 @@ auto collect_compiler_intrinsic_owned_cleanup_implementations(
                 return candidate.name == base_name;
             }
         );
-        if (record == module.records.end()) {
+        auto choice = std::find_if(
+            module.choices.begin(),
+            module.choices.end(),
+            [&](syntax::ChoiceSyntax const& candidate) {
+                return candidate.name == base_name;
+            }
+        );
+        if (record == module.records.end() && choice == module.choices.end()) {
             continue;
         }
         auto const symbol_name = owned_cleanup_abi_symbol_name(module.package_name, site.source_type_name);
@@ -260,7 +267,7 @@ auto collect_compiler_intrinsic_owned_cleanup_implementations(
         implementations.push_back(compiler_intrinsic_owned_cleanup_implementation(
             module.package_name,
             site.source_type_name,
-            record->line
+            record != module.records.end() ? record->line : choice->line
         ));
     }
     return implementations;
