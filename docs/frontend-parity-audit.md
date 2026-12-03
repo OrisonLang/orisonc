@@ -4548,3 +4548,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   change. Coverage verifies Item-to-Inner-to-Outer cleanup ordering, active payload and containing descriptor cleanup,
   direct-tail transfer clearing, whole-inner transfer clearing, aggregate PHIs, and loop backedges. No syntax or ABI
   changed.
+- 2026-12-03: DynamicArray choice elements compose cleanup-bearing record payloads without a compiler change. Coverage
+  verifies Buffer-to-Item-to-Holder cleanup ordering, active-tag-gated Buffer finalization, inner values deallocation,
+  outer items deallocation, recurrent replacement cleanup, aggregate PHIs, and loop backedges. No syntax or ABI
+  changed.

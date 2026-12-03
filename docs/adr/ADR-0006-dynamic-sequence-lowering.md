@@ -4247,3 +4247,7 @@ representation.
   direct descriptor or the transferred whole nested record before Outer cleanup; active Item payloads, the containing
   items descriptor, and the remaining tail descriptor finalize recursively. No compiler, syntax, or ABI change was
   required.
+- 2026-12-03 DynamicArray choice elements already support cleanup-bearing record payloads under record recurrence.
+  Cleanup definitions follow Buffer, Item, then Holder dependency order. The active Item tag gates Buffer cleanup,
+  Buffer deallocates its values descriptor, and Holder walks initialized Item elements before deallocating the items
+  descriptor. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.

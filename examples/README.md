@@ -24,6 +24,8 @@ DynamicArray whose scalar-payload choice elements require no element cleanup wal
 fixed-array element replacement and forwarding.
 `recur_owned_choice_element_record_parameter_main.or` demonstrates tag-sensitive per-element cleanup for a recurrent
 record containing DynamicArray choice elements with owned DynamicArray payloads.
+`recur_owned_record_payload_choice_element_main.or` demonstrates DynamicArray choice elements whose active payload is
+a cleanup-bearing record, with recursive Buffer, Item, and Holder finalization.
 `recur_owned_choice_element_record_fixed_array_parameter_main.or` composes that nested cleanup through fixed-array
 element replacement, transfer, forwarding, and index-order finalization.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two

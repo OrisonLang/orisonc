@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit DynamicArray choice elements whose active payload is a cleanup-bearing record, verifying cleanup-definition
-  dependency order and recursive payload finalization under record recurrence.
+- Audit DynamicArray choice elements whose active payload is another cleanup-bearing choice, verifying recursive tag
+  guards, cleanup-definition dependency order, and finalization under record recurrence.
