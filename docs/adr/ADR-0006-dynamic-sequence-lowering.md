@@ -4228,3 +4228,8 @@ representation.
   replacement and finalization deallocate the descriptor without an element walk. Scalar-payload choice replacement,
   forwarding, and final cleanup have compile-link-run and IR coverage. Cleanup-bearing choice elements remain blocked.
   No syntax or ABI changed.
+- 2026-12-02 Recurrent fixed arrays of records already compose the trivial-choice DynamicArray element rule. Linked
+  coverage alternates element-zero replacement with whole-array forwarding. IR coverage verifies element-zero cleanup
+  precedes element-one cleanup on terminating and replacement paths, transferred element storage is cleared, each
+  Holder cleanup deallocates its descriptor, and no Item cleanup symbol is emitted. No compiler, syntax, or ABI change
+  was required.

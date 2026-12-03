@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 180> {
+    constexpr auto backend_examples = std::array<std::string_view, 181> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -208,6 +208,7 @@ auto main() -> int {
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
+        "recur_trivial_choice_element_record_fixed_array_parameter_main.or",
         "recur_trivial_choice_element_record_parameter_main.or",
         "recur_trivial_choice_parameter_main.or",
         "recur_trivial_fixed_array_parameter_main.or",
@@ -1042,6 +1043,65 @@ auto main() -> int {
             owned_fixed_array_cleanup_call + 1
         ) == std::string::npos
     );
+
+    auto trivial_choice_element_fixed_array_recur_ir = pipeline.emit_llvm(
+        examples / "recur_trivial_choice_element_record_fixed_array_parameter_main.or"
+    );
+    assert(!trivial_choice_element_fixed_array_recur_ir.has_errors());
+    auto trivial_choice_fixed_array_cycle = trivial_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto trivial_choice_fixed_array_main = trivial_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define i32 @main",
+        trivial_choice_fixed_array_cycle
+    );
+    assert(trivial_choice_fixed_array_cycle != std::string::npos);
+    assert(trivial_choice_fixed_array_main != std::string::npos);
+    assert(
+        trivial_choice_element_fixed_array_recur_ir.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.values.cleanup.data"
+        ) != std::string::npos
+    );
+    assert(
+        trivial_choice_element_fixed_array_recur_ir.ir_text.find("@__orison_owned_cleanup.Item") ==
+        std::string::npos
+    );
+    auto trivial_choice_fixed_array_cycle_ir = trivial_choice_element_fixed_array_recur_ir.ir_text.substr(
+        trivial_choice_fixed_array_cycle,
+        trivial_choice_fixed_array_main - trivial_choice_fixed_array_cycle
+    );
+    assert(
+        trivial_choice_fixed_array_cycle_ir.find(
+            "%holders.recur.current = phi [2 x %record.Holder]"
+        ) != std::string::npos
+    );
+    auto final_element_zero_cleanup = trivial_choice_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        trivial_choice_fixed_array_cycle_ir.find("%holders.owned_cleanup.element0.addr")
+    );
+    auto final_element_one_cleanup = trivial_choice_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        trivial_choice_fixed_array_cycle_ir.find("%holders.owned_cleanup.element1.addr")
+    );
+    auto trivial_choice_replacement_element_zero_cleanup = trivial_choice_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        trivial_choice_fixed_array_cycle_ir.find("%holders.recur.cleanup.element0.addr")
+    );
+    auto transferred_element_one_zero = trivial_choice_fixed_array_cycle_ir.find(
+        "store %record.Holder zeroinitializer, ptr %holders.recur.cleanup.element1.addr"
+    );
+    auto transferred_element_one_cleanup = trivial_choice_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        transferred_element_one_zero
+    );
+    assert(final_element_zero_cleanup != std::string::npos);
+    assert(final_element_one_cleanup != std::string::npos);
+    assert(trivial_choice_replacement_element_zero_cleanup != std::string::npos);
+    assert(transferred_element_one_zero != std::string::npos);
+    assert(transferred_element_one_cleanup != std::string::npos);
+    assert(final_element_zero_cleanup < final_element_one_cleanup);
+    assert(trivial_choice_replacement_element_zero_cleanup < transferred_element_one_zero);
+    assert(transferred_element_one_zero < transferred_element_one_cleanup);
 
     auto owned_choice_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_record_parameter_main.or"

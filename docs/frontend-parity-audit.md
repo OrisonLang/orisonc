@@ -4532,3 +4532,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   Existing ownership transfer remains active, while push and descriptor finalization need no element cleanup symbol.
   Compile-link-run and IR coverage execute replacement and forwarding, assert descriptor deallocation, and reject an
   Item cleanup call. Cleanup-bearing choice elements remain outside this admission rule. No syntax or ABI changed.
+- 2026-12-02: Recurrent fixed arrays of records now have compile-link-run coverage for DynamicArray fields containing
+  recursively trivial choices. Existing lowering replaces element zero, transfers and clears element one, and cleans
+  descriptors in index order on replacement and termination. IR emits no Item cleanup symbol. No compiler, syntax, or
+  ABI change was required.

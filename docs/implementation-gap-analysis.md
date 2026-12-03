@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Compose the new trivial-choice DynamicArray element support through a recurrent fixed array of records, verifying
-  index-order descriptor cleanup without introducing an element cleanup walk.
+- Audit cleanup-bearing choice elements in DynamicArray recurrence and determine whether the existing recursive choice
+  cleanup emitter can safely provide the required per-element cleanup authorization without new source semantics.
