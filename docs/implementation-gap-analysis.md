@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit DynamicArray choice elements with multiple cleanup-bearing variants, verifying every variant guard and payload
-  finalization path under record recurrence.
+- Audit DynamicArray choice elements with heterogeneous cleanup-bearing variants, verifying payload layout and cleanup
+  when variants carry different owned aggregate types.

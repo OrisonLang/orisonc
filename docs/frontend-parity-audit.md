@@ -4556,3 +4556,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   verifies Payload-to-Item-to-Holder cleanup ordering, nested Ready and Data tag guards, inner values deallocation,
   outer items deallocation, recurrent replacement cleanup, aggregate PHIs, and loop backedges. No syntax or ABI
   changed.
+- 2026-12-03: DynamicArray choice elements compose multiple cleanup-bearing variants without a compiler change.
+  Coverage verifies declaration-order Primary and Secondary tag guards, both payload deallocation paths, per-element
+  Item cleanup, outer descriptor deallocation, recurrent replacement cleanup, aggregate PHIs, and loop backedges. No
+  syntax or ABI changed.

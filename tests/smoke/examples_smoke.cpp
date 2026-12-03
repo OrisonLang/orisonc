@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 186> {
+    constexpr auto backend_examples = std::array<std::string_view, 187> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -207,6 +207,7 @@ auto main() -> int {
         "runtime_indexed_typed_local_same_root_module_constants_main.or",
         "runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or",
         "runtime_indexed_typed_local_same_root_widened_constants_main.or",
+        "recur_multiple_owned_choice_variants_element_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
@@ -925,6 +926,84 @@ auto main() -> int {
     );
     assert(choice_payload_cycle_ir.find("call i32 @cycle") == std::string::npos);
     assert(choice_payload_cycle_ir.find("br label %recur.header") != std::string::npos);
+
+    auto multiple_owned_choice_variants_ir = pipeline.emit_llvm(
+        examples / "recur_multiple_owned_choice_variants_element_main.or"
+    );
+    assert(!multiple_owned_choice_variants_ir.has_errors());
+    auto multiple_variant_item_cleanup = multiple_owned_choice_variants_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto multiple_variant_holder_cleanup = multiple_owned_choice_variants_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto multiple_variant_cycle = multiple_owned_choice_variants_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto multiple_variant_main = multiple_owned_choice_variants_ir.ir_text.find(
+        "define i32 @main",
+        multiple_variant_cycle
+    );
+    assert(multiple_variant_item_cleanup != std::string::npos);
+    assert(multiple_variant_holder_cleanup != std::string::npos);
+    assert(multiple_variant_cycle != std::string::npos);
+    assert(multiple_variant_main != std::string::npos);
+    assert(multiple_variant_item_cleanup < multiple_variant_holder_cleanup);
+    assert(multiple_variant_holder_cleanup < multiple_variant_cycle);
+    auto multiple_variant_item_cleanup_ir = multiple_owned_choice_variants_ir.ir_text.substr(
+        multiple_variant_item_cleanup,
+        multiple_variant_holder_cleanup - multiple_variant_item_cleanup
+    );
+    auto primary_variant_tag = multiple_variant_item_cleanup_ir.find(
+        "%Item.drop.Primary.is_active = icmp eq i32 %Item.drop.tag, 0"
+    );
+    auto primary_variant_deallocation = multiple_variant_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Primary.values.cleanup.data"
+    );
+    auto secondary_variant_tag = multiple_variant_item_cleanup_ir.find(
+        "%Item.drop.Secondary.is_active = icmp eq i32 %Item.drop.tag, 1"
+    );
+    auto secondary_variant_deallocation = multiple_variant_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Secondary.values.cleanup.data"
+    );
+    assert(primary_variant_tag != std::string::npos);
+    assert(primary_variant_deallocation != std::string::npos);
+    assert(secondary_variant_tag != std::string::npos);
+    assert(secondary_variant_deallocation != std::string::npos);
+    assert(primary_variant_tag < primary_variant_deallocation);
+    assert(primary_variant_deallocation < secondary_variant_tag);
+    assert(secondary_variant_tag < secondary_variant_deallocation);
+    auto multiple_variant_holder_cleanup_ir = multiple_owned_choice_variants_ir.ir_text.substr(
+        multiple_variant_holder_cleanup,
+        multiple_variant_cycle - multiple_variant_holder_cleanup
+    );
+    auto multiple_variant_item_cleanup_call = multiple_variant_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto multiple_variant_items_deallocation = multiple_variant_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data"
+    );
+    assert(multiple_variant_item_cleanup_call != std::string::npos);
+    assert(multiple_variant_items_deallocation != std::string::npos);
+    assert(multiple_variant_item_cleanup_call < multiple_variant_items_deallocation);
+    auto multiple_variant_cycle_ir = multiple_owned_choice_variants_ir.ir_text.substr(
+        multiple_variant_cycle,
+        multiple_variant_main - multiple_variant_cycle
+    );
+    auto multiple_variant_replacement_cleanup = multiple_variant_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    auto multiple_variant_backedge = multiple_variant_cycle_ir.find("\nrecur.backedge:");
+    assert(multiple_variant_replacement_cleanup != std::string::npos);
+    assert(multiple_variant_backedge != std::string::npos);
+    assert(multiple_variant_replacement_cleanup < multiple_variant_backedge);
+    assert(
+        multiple_variant_cycle_ir.find(
+            "%holder.recur.current = phi %record.Holder"
+        ) != std::string::npos
+    );
+    assert(multiple_variant_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(multiple_variant_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_two_owned_record_fields_main.or"

@@ -1,0 +1,29 @@
+package examples.recurmultipleownedchoicevariantselementmain
+
+choice Item
+    Primary(values: DynamicArray<UInt32>)
+    Secondary(values: DynamicArray<UInt32>)
+    Empty
+
+record Holder
+    public items: DynamicArray<Item>
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                var values: DynamicArray<UInt32> = DynamicArray()
+                values.push(value)
+                var items: DynamicArray<Item> = DynamicArray()
+                items.push(Secondary(values))
+                recur(value - 1 as UInt32, false, Holder(items))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(8 as UInt32)
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(Primary(values))
+    cycle(2 as UInt32, true, Holder(items))
