@@ -4259,3 +4259,7 @@ representation.
   Item cleanup checks Primary and Secondary tags in declaration order and deallocates only the active DynamicArray
   payload. Runtime coverage replaces a Primary holder with a Secondary holder, then finalizes the Secondary holder.
   Compile-link-run and IR coverage required no compiler, syntax, or ABI change.
+- 2026-12-03 DynamicArray choice elements already support heterogeneous cleanup-bearing variants under record
+  recurrence. The shared Item payload uses the larger 48-byte Bundle layout. Values cleanup deallocates one descriptor;
+  Group cleanup invokes Bundle cleanup for two descriptors. Runtime coverage replaces Values with Group before final
+  Holder cleanup. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.

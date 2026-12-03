@@ -1,0 +1,35 @@
+package examples.recurheterogeneousownedchoicevariantselementmain
+
+record Bundle
+    public first: DynamicArray<UInt32>
+    public second: DynamicArray<UInt32>
+
+choice Item
+    Values(values: DynamicArray<UInt32>)
+    Group(bundle: Bundle)
+    Empty
+
+record Holder
+    public items: DynamicArray<Item>
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                var first: DynamicArray<UInt32> = DynamicArray()
+                first.push(value)
+                var second: DynamicArray<UInt32> = DynamicArray()
+                second.push(value + 1 as UInt32)
+                var items: DynamicArray<Item> = DynamicArray()
+                items.push(Group(Bundle(first, second)))
+                recur(value - 1 as UInt32, false, Holder(items))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(8 as UInt32)
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(Values(values))
+    cycle(2 as UInt32, true, Holder(items))

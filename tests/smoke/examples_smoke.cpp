@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 187> {
+    constexpr auto backend_examples = std::array<std::string_view, 188> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -207,6 +207,7 @@ auto main() -> int {
         "runtime_indexed_typed_local_same_root_module_constants_main.or",
         "runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or",
         "runtime_indexed_typed_local_same_root_widened_constants_main.or",
+        "recur_heterogeneous_owned_choice_variants_element_main.or",
         "recur_multiple_owned_choice_variants_element_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
@@ -1004,6 +1005,112 @@ auto main() -> int {
     );
     assert(multiple_variant_cycle_ir.find("call i32 @cycle") == std::string::npos);
     assert(multiple_variant_cycle_ir.find("br label %recur.header") != std::string::npos);
+
+    auto heterogeneous_owned_choice_variants_ir = pipeline.emit_llvm(
+        examples / "recur_heterogeneous_owned_choice_variants_element_main.or"
+    );
+    assert(!heterogeneous_owned_choice_variants_ir.has_errors());
+    auto heterogeneous_bundle_cleanup = heterogeneous_owned_choice_variants_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Bundle"
+    );
+    auto heterogeneous_item_cleanup = heterogeneous_owned_choice_variants_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto heterogeneous_holder_cleanup = heterogeneous_owned_choice_variants_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto heterogeneous_cycle = heterogeneous_owned_choice_variants_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto heterogeneous_main = heterogeneous_owned_choice_variants_ir.ir_text.find(
+        "define i32 @main",
+        heterogeneous_cycle
+    );
+    assert(heterogeneous_bundle_cleanup != std::string::npos);
+    assert(heterogeneous_item_cleanup != std::string::npos);
+    assert(heterogeneous_holder_cleanup != std::string::npos);
+    assert(heterogeneous_cycle != std::string::npos);
+    assert(heterogeneous_main != std::string::npos);
+    assert(heterogeneous_bundle_cleanup < heterogeneous_item_cleanup);
+    assert(heterogeneous_item_cleanup < heterogeneous_holder_cleanup);
+    assert(heterogeneous_holder_cleanup < heterogeneous_cycle);
+    assert(
+        heterogeneous_owned_choice_variants_ir.ir_text.find(
+            "%record.Bundle = type { { ptr, i64, i64 }, { ptr, i64, i64 } }"
+        ) != std::string::npos
+    );
+    auto heterogeneous_bundle_cleanup_ir = heterogeneous_owned_choice_variants_ir.ir_text.substr(
+        heterogeneous_bundle_cleanup,
+        heterogeneous_item_cleanup - heterogeneous_bundle_cleanup
+    );
+    auto heterogeneous_first_deallocation = heterogeneous_bundle_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Bundle.drop.first.cleanup.data"
+    );
+    auto heterogeneous_second_deallocation = heterogeneous_bundle_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Bundle.drop.second.cleanup.data"
+    );
+    assert(heterogeneous_first_deallocation != std::string::npos);
+    assert(heterogeneous_second_deallocation != std::string::npos);
+    assert(heterogeneous_first_deallocation < heterogeneous_second_deallocation);
+    auto heterogeneous_item_cleanup_ir = heterogeneous_owned_choice_variants_ir.ir_text.substr(
+        heterogeneous_item_cleanup,
+        heterogeneous_holder_cleanup - heterogeneous_item_cleanup
+    );
+    auto heterogeneous_values_tag = heterogeneous_item_cleanup_ir.find(
+        "%Item.drop.Values.is_active = icmp eq i32 %Item.drop.tag, 0"
+    );
+    auto heterogeneous_values_deallocation = heterogeneous_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Values.values.cleanup.data"
+    );
+    auto heterogeneous_group_tag = heterogeneous_item_cleanup_ir.find(
+        "%Item.drop.Group.is_active = icmp eq i32 %Item.drop.tag, 1"
+    );
+    auto heterogeneous_bundle_cleanup_call = heterogeneous_item_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Bundle"
+    );
+    assert(heterogeneous_values_tag != std::string::npos);
+    assert(heterogeneous_values_deallocation != std::string::npos);
+    assert(heterogeneous_group_tag != std::string::npos);
+    assert(heterogeneous_bundle_cleanup_call != std::string::npos);
+    assert(heterogeneous_values_tag < heterogeneous_values_deallocation);
+    assert(heterogeneous_values_deallocation < heterogeneous_group_tag);
+    assert(heterogeneous_group_tag < heterogeneous_bundle_cleanup_call);
+    assert(
+        heterogeneous_item_cleanup_ir.find(
+            "%Item.drop.value = load { i32, [48 x i8] }, ptr %value"
+        ) != std::string::npos
+    );
+    auto heterogeneous_holder_cleanup_ir = heterogeneous_owned_choice_variants_ir.ir_text.substr(
+        heterogeneous_holder_cleanup,
+        heterogeneous_cycle - heterogeneous_holder_cleanup
+    );
+    auto heterogeneous_item_cleanup_call = heterogeneous_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto heterogeneous_items_deallocation = heterogeneous_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data, i64 52"
+    );
+    assert(heterogeneous_item_cleanup_call != std::string::npos);
+    assert(heterogeneous_items_deallocation != std::string::npos);
+    assert(heterogeneous_item_cleanup_call < heterogeneous_items_deallocation);
+    auto heterogeneous_cycle_ir = heterogeneous_owned_choice_variants_ir.ir_text.substr(
+        heterogeneous_cycle,
+        heterogeneous_main - heterogeneous_cycle
+    );
+    auto heterogeneous_replacement_cleanup = heterogeneous_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    auto heterogeneous_backedge = heterogeneous_cycle_ir.find("\nrecur.backedge:");
+    assert(heterogeneous_replacement_cleanup != std::string::npos);
+    assert(heterogeneous_backedge != std::string::npos);
+    assert(heterogeneous_replacement_cleanup < heterogeneous_backedge);
+    assert(
+        heterogeneous_cycle_ir.find(
+            "%holder.recur.current = phi %record.Holder"
+        ) != std::string::npos
+    );
+    assert(heterogeneous_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(heterogeneous_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_two_owned_record_fields_main.or"

@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit DynamicArray choice elements with heterogeneous cleanup-bearing variants, verifying payload layout and cleanup
-  when variants carry different owned aggregate types.
+- Audit a single DynamicArray containing heterogeneous choice elements in different active variants, verifying that one
+  element walk dispatches and finalizes each stored payload independently.
