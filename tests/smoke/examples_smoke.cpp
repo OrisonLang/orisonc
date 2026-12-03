@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 182> {
+    constexpr auto backend_examples = std::array<std::string_view, 183> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -192,6 +192,7 @@ auto main() -> int {
         "recur_multiple_dynamic_array_cleanup_main.or",
         "recur_multiple_owned_parameters_main.or",
         "recur_nested_owned_choice_parameter_main.or",
+        "recur_owned_choice_element_record_fixed_array_parameter_main.or",
         "recur_owned_choice_element_record_parameter_main.or",
         "recur_owned_dynamic_array_cleanup_main.or",
         "recur_owned_choice_parameter_main.or",
@@ -1149,6 +1150,94 @@ auto main() -> int {
     assert(final_element_zero_cleanup < final_element_one_cleanup);
     assert(trivial_choice_replacement_element_zero_cleanup < transferred_element_one_zero);
     assert(transferred_element_one_zero < transferred_element_one_cleanup);
+
+    auto owned_choice_element_fixed_array_recur_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_element_record_fixed_array_parameter_main.or"
+    );
+    assert(!owned_choice_element_fixed_array_recur_ir.has_errors());
+    auto fixed_array_item_cleanup = owned_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto fixed_array_choice_holder_cleanup = owned_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto owned_choice_element_fixed_array_cycle = owned_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto owned_choice_element_fixed_array_main = owned_choice_element_fixed_array_recur_ir.ir_text.find(
+        "define i32 @main",
+        owned_choice_element_fixed_array_cycle
+    );
+    assert(fixed_array_item_cleanup != std::string::npos);
+    assert(fixed_array_choice_holder_cleanup != std::string::npos);
+    assert(owned_choice_element_fixed_array_cycle != std::string::npos);
+    assert(owned_choice_element_fixed_array_main != std::string::npos);
+    assert(fixed_array_item_cleanup < fixed_array_choice_holder_cleanup);
+    assert(fixed_array_choice_holder_cleanup < owned_choice_element_fixed_array_cycle);
+    auto fixed_array_item_cleanup_ir = owned_choice_element_fixed_array_recur_ir.ir_text.substr(
+        fixed_array_item_cleanup,
+        fixed_array_choice_holder_cleanup - fixed_array_item_cleanup
+    );
+    auto fixed_array_item_active_tag = fixed_array_item_cleanup_ir.find(
+        "%Item.drop.Ready.is_active = icmp eq i32"
+    );
+    auto fixed_array_item_payload_deallocation = fixed_array_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Ready.values.cleanup.data"
+    );
+    assert(fixed_array_item_active_tag != std::string::npos);
+    assert(fixed_array_item_payload_deallocation != std::string::npos);
+    assert(fixed_array_item_active_tag < fixed_array_item_payload_deallocation);
+    auto fixed_array_choice_holder_cleanup_ir = owned_choice_element_fixed_array_recur_ir.ir_text.substr(
+        fixed_array_choice_holder_cleanup,
+        owned_choice_element_fixed_array_cycle - fixed_array_choice_holder_cleanup
+    );
+    auto fixed_array_item_cleanup_call = fixed_array_choice_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto fixed_array_items_deallocation = fixed_array_choice_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data"
+    );
+    assert(fixed_array_item_cleanup_call != std::string::npos);
+    assert(fixed_array_items_deallocation != std::string::npos);
+    assert(fixed_array_item_cleanup_call < fixed_array_items_deallocation);
+    auto owned_choice_element_fixed_array_cycle_ir = owned_choice_element_fixed_array_recur_ir.ir_text.substr(
+        owned_choice_element_fixed_array_cycle,
+        owned_choice_element_fixed_array_main - owned_choice_element_fixed_array_cycle
+    );
+    assert(
+        owned_choice_element_fixed_array_cycle_ir.find(
+            "%holders.recur.current = phi [2 x %record.Holder]"
+        ) != std::string::npos
+    );
+    auto owned_choice_final_element_zero_cleanup = owned_choice_element_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_choice_element_fixed_array_cycle_ir.find("%holders.owned_cleanup.element0.addr")
+    );
+    auto owned_choice_final_element_one_cleanup = owned_choice_element_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_choice_element_fixed_array_cycle_ir.find("%holders.owned_cleanup.element1.addr")
+    );
+    auto owned_choice_replacement_element_zero_cleanup = owned_choice_element_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_choice_element_fixed_array_cycle_ir.find("%holders.recur.cleanup.element0.addr")
+    );
+    auto owned_choice_transferred_element_one_zero = owned_choice_element_fixed_array_cycle_ir.find(
+        "store %record.Holder zeroinitializer, ptr %holders.recur.cleanup.element1.addr"
+    );
+    auto owned_choice_transferred_element_one_cleanup = owned_choice_element_fixed_array_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder",
+        owned_choice_transferred_element_one_zero
+    );
+    assert(owned_choice_final_element_zero_cleanup != std::string::npos);
+    assert(owned_choice_final_element_one_cleanup != std::string::npos);
+    assert(owned_choice_replacement_element_zero_cleanup != std::string::npos);
+    assert(owned_choice_transferred_element_one_zero != std::string::npos);
+    assert(owned_choice_transferred_element_one_cleanup != std::string::npos);
+    assert(owned_choice_final_element_zero_cleanup < owned_choice_final_element_one_cleanup);
+    assert(owned_choice_replacement_element_zero_cleanup < owned_choice_transferred_element_one_zero);
+    assert(owned_choice_transferred_element_one_zero < owned_choice_transferred_element_one_cleanup);
+    assert(owned_choice_element_fixed_array_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(owned_choice_element_fixed_array_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto owned_choice_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_owned_choice_record_parameter_main.or"

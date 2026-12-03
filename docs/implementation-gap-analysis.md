@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Compose cleanup-bearing DynamicArray choice elements through a recurrent fixed array of records, verifying element
-  transfer, index-order record cleanup, nested choice payload cleanup, and both descriptor deallocations.
+- Audit nested record fields containing DynamicArray choice elements with owned payloads under recurrence, verifying
+  recursive field cleanup and ownership-path clearing without adding a specialized lowering path.

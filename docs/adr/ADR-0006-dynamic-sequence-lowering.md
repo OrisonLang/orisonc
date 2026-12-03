@@ -4238,3 +4238,7 @@ representation.
   the choice and containing record definitions. Recurrent records now admit DynamicArray elements whose choices pass
   the existing recursive owned-choice proof. Linked and IR coverage exercise replacement, forwarding, per-element Item
   cleanup, active Ready payload deallocation, and outer descriptor deallocation. No syntax or ABI changed.
+- 2026-12-03 Fixed-array recurrence already composes records containing DynamicArray fields whose choice elements own
+  DynamicArray payloads. Existing lowering cleans live records in index order, clears transferred element storage before
+  record cleanup, invokes Item cleanup for initialized outer elements, deallocates active Ready payloads, and then
+  deallocates each outer descriptor. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.

@@ -4540,3 +4540,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   payloads. Compiler-intrinsic choice cleanup definitions reuse the existing tag-sensitive recursive emitter. Unit
   coverage resolves declared choices as intrinsic cleanup implementations; compile-link-run and IR coverage verify the
   Item element walk, active Ready payload cleanup, and outer descriptor deallocation. No syntax or ABI changed.
+- 2026-12-03: Fixed arrays of recurrent records compose the same cleanup-bearing DynamicArray choice elements without a
+  compiler change. Coverage verifies aggregate PHIs, index-order record cleanup, transferred-element clearing, nested
+  active-payload deallocation, outer descriptor deallocation, and loop backedges rather than recursive calls. No syntax
+  or ABI changed.
