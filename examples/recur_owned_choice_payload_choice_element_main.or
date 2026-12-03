@@ -1,0 +1,32 @@
+package examples.recurownedchoicepayloadchoiceelementmain
+
+choice Payload
+    Data(values: DynamicArray<UInt32>)
+    None
+
+choice Item
+    Ready(payload: Payload)
+    Empty
+
+record Holder
+    public items: DynamicArray<Item>
+
+function cycle(value: UInt32, replace: Bool, holder: Holder) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                var values: DynamicArray<UInt32> = DynamicArray()
+                values.push(value)
+                var items: DynamicArray<Item> = DynamicArray()
+                items.push(Ready(Data(values)))
+                recur(value - 1 as UInt32, false, Holder(items))
+            else
+                recur(value - 1 as UInt32, true, holder)
+
+function main() -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(8 as UInt32)
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(Ready(Data(values)))
+    cycle(4 as UInt32, true, Holder(items))

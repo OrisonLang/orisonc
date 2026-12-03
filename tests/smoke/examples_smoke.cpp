@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 185> {
+    constexpr auto backend_examples = std::array<std::string_view, 186> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -211,6 +211,7 @@ auto main() -> int {
         "recur_owned_choice_record_parameter_main.or",
         "recur_owned_parameter_nested_edges_main.or",
         "recur_owned_parameter_replacement_main.or",
+        "recur_owned_choice_payload_choice_element_main.or",
         "recur_owned_record_payload_choice_element_main.or",
         "recur_trivial_choice_element_record_fixed_array_parameter_main.or",
         "recur_trivial_choice_element_record_parameter_main.or",
@@ -837,6 +838,93 @@ auto main() -> int {
     );
     assert(choice_record_cycle_ir.find("call i32 @cycle") == std::string::npos);
     assert(choice_record_cycle_ir.find("br label %recur.header") != std::string::npos);
+
+    auto owned_choice_payload_choice_element_ir = pipeline.emit_llvm(
+        examples / "recur_owned_choice_payload_choice_element_main.or"
+    );
+    assert(!owned_choice_payload_choice_element_ir.has_errors());
+    auto choice_payload_payload_cleanup = owned_choice_payload_choice_element_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Payload"
+    );
+    auto choice_payload_item_cleanup = owned_choice_payload_choice_element_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto choice_payload_holder_cleanup = owned_choice_payload_choice_element_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto choice_payload_cycle = owned_choice_payload_choice_element_ir.ir_text.find(
+        "define i32 @cycle"
+    );
+    auto choice_payload_main = owned_choice_payload_choice_element_ir.ir_text.find(
+        "define i32 @main",
+        choice_payload_cycle
+    );
+    assert(choice_payload_payload_cleanup != std::string::npos);
+    assert(choice_payload_item_cleanup != std::string::npos);
+    assert(choice_payload_holder_cleanup != std::string::npos);
+    assert(choice_payload_cycle != std::string::npos);
+    assert(choice_payload_main != std::string::npos);
+    assert(choice_payload_payload_cleanup < choice_payload_item_cleanup);
+    assert(choice_payload_item_cleanup < choice_payload_holder_cleanup);
+    assert(choice_payload_holder_cleanup < choice_payload_cycle);
+    auto choice_payload_payload_cleanup_ir = owned_choice_payload_choice_element_ir.ir_text.substr(
+        choice_payload_payload_cleanup,
+        choice_payload_item_cleanup - choice_payload_payload_cleanup
+    );
+    assert(
+        choice_payload_payload_cleanup_ir.find(
+            "call void @__orison_dynamic_array_deallocate(ptr %Payload.drop.Data.values.cleanup.data"
+        ) != std::string::npos
+    );
+    auto choice_payload_item_cleanup_ir = owned_choice_payload_choice_element_ir.ir_text.substr(
+        choice_payload_item_cleanup,
+        choice_payload_holder_cleanup - choice_payload_item_cleanup
+    );
+    auto choice_payload_outer_tag = choice_payload_item_cleanup_ir.find(
+        "%Item.drop.Ready.is_active = icmp eq i32"
+    );
+    auto choice_payload_inner_tag = choice_payload_item_cleanup_ir.find(
+        "%Item.drop.Ready.payload.Data.is_active = icmp eq i32"
+    );
+    auto choice_payload_inner_deallocation = choice_payload_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Ready.payload.Data.values.cleanup.data"
+    );
+    assert(choice_payload_outer_tag != std::string::npos);
+    assert(choice_payload_inner_tag != std::string::npos);
+    assert(choice_payload_inner_deallocation != std::string::npos);
+    assert(choice_payload_outer_tag < choice_payload_inner_tag);
+    assert(choice_payload_inner_tag < choice_payload_inner_deallocation);
+    auto choice_payload_holder_cleanup_ir = owned_choice_payload_choice_element_ir.ir_text.substr(
+        choice_payload_holder_cleanup,
+        choice_payload_cycle - choice_payload_holder_cleanup
+    );
+    auto choice_payload_item_cleanup_call = choice_payload_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto choice_payload_items_deallocation = choice_payload_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data"
+    );
+    assert(choice_payload_item_cleanup_call != std::string::npos);
+    assert(choice_payload_items_deallocation != std::string::npos);
+    assert(choice_payload_item_cleanup_call < choice_payload_items_deallocation);
+    auto choice_payload_cycle_ir = owned_choice_payload_choice_element_ir.ir_text.substr(
+        choice_payload_cycle,
+        choice_payload_main - choice_payload_cycle
+    );
+    auto choice_payload_replacement_cleanup = choice_payload_cycle_ir.find(
+        "call void @__orison_owned_cleanup.Holder"
+    );
+    auto choice_payload_backedge = choice_payload_cycle_ir.find("\nrecur.backedge:");
+    assert(choice_payload_replacement_cleanup != std::string::npos);
+    assert(choice_payload_backedge != std::string::npos);
+    assert(choice_payload_replacement_cleanup < choice_payload_backedge);
+    assert(
+        choice_payload_cycle_ir.find(
+            "%holder.recur.current = phi %record.Holder"
+        ) != std::string::npos
+    );
+    assert(choice_payload_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(choice_payload_cycle_ir.find("br label %recur.header") != std::string::npos);
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_two_owned_record_fields_main.or"

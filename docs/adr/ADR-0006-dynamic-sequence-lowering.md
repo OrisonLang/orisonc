@@ -4251,3 +4251,7 @@ representation.
   Cleanup definitions follow Buffer, Item, then Holder dependency order. The active Item tag gates Buffer cleanup,
   Buffer deallocates its values descriptor, and Holder walks initialized Item elements before deallocating the items
   descriptor. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.
+- 2026-12-03 DynamicArray choice elements already support cleanup-bearing choice payloads under record recurrence.
+  Cleanup definitions follow Payload, Item, then Holder dependency order. Item cleanup checks the outer Ready tag and
+  inner Data tag before deallocating the nested values descriptor. Holder then walks initialized Item elements before
+  deallocating its items descriptor. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.

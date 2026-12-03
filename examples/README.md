@@ -26,6 +26,8 @@ fixed-array element replacement and forwarding.
 record containing DynamicArray choice elements with owned DynamicArray payloads.
 `recur_owned_record_payload_choice_element_main.or` demonstrates DynamicArray choice elements whose active payload is
 a cleanup-bearing record, with recursive Buffer, Item, and Holder finalization.
+`recur_owned_choice_payload_choice_element_main.or` demonstrates nested tag-sensitive cleanup when a DynamicArray
+choice element carries another cleanup-bearing choice.
 `recur_owned_choice_element_record_fixed_array_parameter_main.or` composes that nested cleanup through fixed-array
 element replacement, transfer, forwarding, and index-order finalization.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
