@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit a single DynamicArray containing heterogeneous choice elements in different active variants, verifying that one
-  element walk dispatches and finalizes each stored payload independently.
+- Audit a helper-returned DynamicArray containing heterogeneous owned choice elements, verifying result ownership
+  transfer into a recurrent record and final cleanup in the caller.

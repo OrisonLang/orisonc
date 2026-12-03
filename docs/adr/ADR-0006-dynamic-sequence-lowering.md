@@ -4263,3 +4263,7 @@ representation.
   recurrence. The shared Item payload uses the larger 48-byte Bundle layout. Values cleanup deallocates one descriptor;
   Group cleanup invokes Bundle cleanup for two descriptors. Runtime coverage replaces Values with Group before final
   Holder cleanup. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.
+- 2026-12-03 One DynamicArray already supports heterogeneous elements in different active owned variants. Runtime
+  coverage appends Values, grows the descriptor, appends Group, forwards the Holder through recurrence, and finalizes
+  both elements in one indexed walk. Each iteration dispatches through the stored Item tag before outer descriptor
+  deallocation. Compile-link-run and IR coverage required no compiler, syntax, or ABI change.

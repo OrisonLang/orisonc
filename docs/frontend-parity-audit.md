@@ -4564,3 +4564,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   Coverage verifies 48-byte shared payload storage, direct Values descriptor cleanup, two-field Bundle cleanup for
   Group, 52-byte Item stride, per-element dispatch, recurrent replacement cleanup, aggregate PHIs, and loop backedges.
   No syntax or ABI changed.
+- 2026-12-03: One DynamicArray composes Values and Group elements in different active owned variants without a compiler
+  change. Coverage verifies both constructor tags, descriptor growth between appends, one indexed Item cleanup walk,
+  tag-specific payload finalization, 52-byte element stride, recurrent forwarding, aggregate PHIs, and loop backedges.
+  No syntax or ABI changed.

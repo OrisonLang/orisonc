@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 188> {
+    constexpr auto backend_examples = std::array<std::string_view, 189> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -208,6 +208,7 @@ auto main() -> int {
         "runtime_indexed_typed_local_same_root_narrow_local_arithmetic_main.or",
         "runtime_indexed_typed_local_same_root_widened_constants_main.or",
         "recur_heterogeneous_owned_choice_variants_element_main.or",
+        "recur_mixed_active_choice_elements_main.or",
         "recur_multiple_owned_choice_variants_element_main.or",
         "recur_owned_choice_record_fixed_array_parameter_main.or",
         "recur_owned_choice_record_parameter_main.or",
@@ -1111,6 +1112,109 @@ auto main() -> int {
     );
     assert(heterogeneous_cycle_ir.find("call i32 @cycle") == std::string::npos);
     assert(heterogeneous_cycle_ir.find("br label %recur.header") != std::string::npos);
+
+    auto mixed_active_choice_elements_ir = pipeline.emit_llvm(
+        examples / "recur_mixed_active_choice_elements_main.or"
+    );
+    assert(!mixed_active_choice_elements_ir.has_errors());
+    auto mixed_bundle_cleanup = mixed_active_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Bundle"
+    );
+    auto mixed_item_cleanup = mixed_active_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Item"
+    );
+    auto mixed_holder_cleanup = mixed_active_choice_elements_ir.ir_text.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto mixed_cycle = mixed_active_choice_elements_ir.ir_text.find("define i32 @cycle");
+    auto mixed_main = mixed_active_choice_elements_ir.ir_text.find("define i32 @main", mixed_cycle);
+    assert(mixed_bundle_cleanup != std::string::npos);
+    assert(mixed_item_cleanup != std::string::npos);
+    assert(mixed_holder_cleanup != std::string::npos);
+    assert(mixed_cycle != std::string::npos);
+    assert(mixed_main != std::string::npos);
+    assert(mixed_bundle_cleanup < mixed_item_cleanup);
+    assert(mixed_item_cleanup < mixed_holder_cleanup);
+    assert(mixed_holder_cleanup < mixed_cycle);
+    auto mixed_item_cleanup_ir = mixed_active_choice_elements_ir.ir_text.substr(
+        mixed_item_cleanup,
+        mixed_holder_cleanup - mixed_item_cleanup
+    );
+    auto mixed_values_tag = mixed_item_cleanup_ir.find(
+        "%Item.drop.Values.is_active = icmp eq i32 %Item.drop.tag, 0"
+    );
+    auto mixed_values_deallocation = mixed_item_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Item.drop.Values.values.cleanup.data"
+    );
+    auto mixed_group_tag = mixed_item_cleanup_ir.find(
+        "%Item.drop.Group.is_active = icmp eq i32 %Item.drop.tag, 1"
+    );
+    auto mixed_bundle_cleanup_call = mixed_item_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Bundle"
+    );
+    assert(mixed_values_tag != std::string::npos);
+    assert(mixed_values_deallocation != std::string::npos);
+    assert(mixed_group_tag != std::string::npos);
+    assert(mixed_bundle_cleanup_call != std::string::npos);
+    assert(mixed_values_tag < mixed_values_deallocation);
+    assert(mixed_values_deallocation < mixed_group_tag);
+    assert(mixed_group_tag < mixed_bundle_cleanup_call);
+    auto mixed_holder_cleanup_ir = mixed_active_choice_elements_ir.ir_text.substr(
+        mixed_holder_cleanup,
+        mixed_cycle - mixed_holder_cleanup
+    );
+    auto mixed_walk_index = mixed_holder_cleanup_ir.find(
+        "%Holder.drop.items.drop.index = phi i64"
+    );
+    auto mixed_walk_condition = mixed_holder_cleanup_ir.find(
+        "%Holder.drop.items.drop.more = icmp ult i64"
+    );
+    auto mixed_element_address = mixed_holder_cleanup_ir.find(
+        "%Holder.drop.items.drop.element.addr = getelementptr { i32, [48 x i8] }"
+    );
+    auto mixed_item_cleanup_call = mixed_holder_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Item"
+    );
+    auto mixed_items_deallocation = mixed_holder_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %Holder.drop.items.cleanup.data, i64 52"
+    );
+    assert(mixed_walk_index != std::string::npos);
+    assert(mixed_walk_condition != std::string::npos);
+    assert(mixed_element_address != std::string::npos);
+    assert(mixed_item_cleanup_call != std::string::npos);
+    assert(mixed_items_deallocation != std::string::npos);
+    assert(mixed_walk_index < mixed_walk_condition);
+    assert(mixed_walk_condition < mixed_element_address);
+    assert(mixed_element_address < mixed_item_cleanup_call);
+    assert(mixed_item_cleanup_call < mixed_items_deallocation);
+    auto mixed_cycle_ir = mixed_active_choice_elements_ir.ir_text.substr(
+        mixed_cycle,
+        mixed_main - mixed_cycle
+    );
+    assert(
+        mixed_cycle_ir.find("%holder.recur.current = phi %record.Holder") != std::string::npos
+    );
+    assert(
+        mixed_cycle_ir.find("call void @__orison_owned_cleanup.Holder") != std::string::npos
+    );
+    assert(mixed_cycle_ir.find("call i32 @cycle") == std::string::npos);
+    assert(mixed_cycle_ir.find("br label %recur.header") != std::string::npos);
+    auto mixed_main_ir = mixed_active_choice_elements_ir.ir_text.substr(mixed_main);
+    auto mixed_values_constructor = mixed_main_ir.find(
+        "insertvalue { i32, [48 x i8] } undef, i32 0, 0"
+    );
+    auto mixed_group_constructor = mixed_main_ir.find(
+        "insertvalue { i32, [48 x i8] } undef, i32 1, 0"
+    );
+    auto mixed_second_growth = mixed_main_ir.find(
+        "call void @__orison_dynamic_array_grow",
+        mixed_values_constructor
+    );
+    assert(mixed_values_constructor != std::string::npos);
+    assert(mixed_group_constructor != std::string::npos);
+    assert(mixed_second_growth != std::string::npos);
+    assert(mixed_values_constructor < mixed_second_growth);
+    assert(mixed_second_growth < mixed_group_constructor);
 
     auto two_field_record_recur_ir = pipeline.emit_llvm(
         examples / "recur_two_owned_record_fields_main.or"

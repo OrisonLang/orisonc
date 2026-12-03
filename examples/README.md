@@ -32,6 +32,8 @@ choice element carries another cleanup-bearing choice.
 through recurrent holder replacement and finalization.
 `recur_heterogeneous_owned_choice_variants_element_main.or` demonstrates shared choice payload storage and cleanup for
 a direct DynamicArray variant and a larger two-array record variant.
+`recur_mixed_active_choice_elements_main.or` demonstrates one DynamicArray holding both heterogeneous active variants,
+including descriptor growth and per-element cleanup dispatch after recurrent forwarding.
 `recur_owned_choice_element_record_fixed_array_parameter_main.or` composes that nested cleanup through fixed-array
 element replacement, transfer, forwarding, and index-order finalization.
 `recur_two_owned_record_fields_main.or` demonstrates independent field transfer and deterministic cleanup for two
