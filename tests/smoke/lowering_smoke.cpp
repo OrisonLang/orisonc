@@ -4174,16 +4174,17 @@ void test_emit_mutable_int32_compound_assignment_return() {
     assert(result.ir_text == expected);
 }
 
-void test_reject_bool_compound_assignment() {
+void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
-    auto result = lower_source(
+    auto result = lower_source_with_semantics(
         path,
         "package demo.lowering\n"
         "\n"
         "function main() -> Bool\n"
         "    var value = true\n"
         "    value += false\n"
-        "    value\n"
+        "    value\n",
+        orison::semantics::SemanticAnalysisResult {}
     );
 
     assert(result.has_errors());
@@ -4194,9 +4195,9 @@ void test_reject_bool_compound_assignment() {
     );
 }
 
-void test_reject_bool_aggregate_compound_assignment() {
+void test_defensively_reject_bool_aggregate_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_aggregate_compound_assignment.or";
-    auto result = lower_source(
+    auto result = lower_source_with_semantics(
         path,
         "package demo.lowering\n"
         "\n"
@@ -4206,7 +4207,8 @@ void test_reject_bool_aggregate_compound_assignment() {
         "function main() -> Unit\n"
         "    var flags = Flags(true)\n"
         "    flags.enabled += false\n"
-        "    return\n"
+        "    return\n",
+        orison::semantics::SemanticAnalysisResult {}
     );
 
     assert(result.has_errors());
@@ -16431,8 +16433,8 @@ auto main() -> int {
     test_emit_negative_int32_ternary_return();
     test_reject_negative_uint32_ternary_return();
     test_emit_mutable_int32_compound_assignment_return();
-    test_reject_bool_compound_assignment();
-    test_reject_bool_aggregate_compound_assignment();
+    test_defensively_reject_bool_compound_assignment();
+    test_defensively_reject_bool_aggregate_compound_assignment();
     test_emit_mutable_uint32_while_return();
     test_emit_while_call_statement();
     test_emit_while_unit_call_statement();

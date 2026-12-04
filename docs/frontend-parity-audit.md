@@ -4591,3 +4591,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   integer or Float operands. Bare numeric literals remain contextual, source aliases remain visible in diagnostics,
   and unresolved generic operands still defer. Unsupported Text and aggregate comparisons now stop before lowering.
   No syntax or ABI changed.
+- 2026-12-03: Compound `+=`, `-=`, `*=`, `/=`, and `%=` assignment now requires compatible integer target and value
+  operands during semantic analysis. Contextual integer literals and aliases remain accepted, invalid categories and
+  widths stop before lowering, unresolved generic operands defer, and successful compound assignment retains the
+  target binding's type and origin. No syntax or ABI changed.

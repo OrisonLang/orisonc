@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit compound-assignment operand compatibility and add semantic diagnostics that reuse the validated arithmetic,
-  bitwise, and shift rules without changing assignment syntax or conversion behavior.
+- Audit assignment-target mutability and addressability across `let`, `var`, parameters, fields, and indexed roots;
+  then add bounded semantic diagnostics for source writes that are not permitted by the existing language model.

@@ -15818,6 +15818,104 @@ void test_aliased_comparison_operand_failure() {
     );
 }
 
+void test_valid_compound_assignment_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_compound_assignment_operands.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Word = UInt32",
+            "function adjust(seed: Word) -> Word",
+            "    var current: Word = seed",
+            "    current += 1",
+            "    current -= seed",
+            "    current *= 2",
+            "    current /= 2",
+            "    current %= 2",
+            "    current",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_generic_compound_assignment_operand_types_defer_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_generic_compound_assignment_operands.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function adjust<T>(seed: T, amount: T) -> T",
+            "    var current: T = seed",
+            "    current += amount",
+            "    current",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_boolean_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function combine(seed: Bool, value: Bool) -> Bool",
+            "    var current: Bool = seed",
+            "    current += value",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "compound assignment operator '+=' requires integer operands, received 'Bool' and 'Bool'"
+    );
+}
+
+void test_incompatible_integer_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function combine(seed: UInt32, value: UInt64) -> UInt32",
+            "    var current: UInt32 = seed",
+            "    current %= value",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "compound assignment operator '%=' requires compatible integer operands, received 'UInt32' and 'UInt64'"
+    );
+}
+
+void test_aliased_boolean_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_aliased_boolean_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Flag = Bool",
+            "function combine(seed: Flag, value: Flag) -> Flag",
+            "    var current: Flag = seed",
+            "    current *= value",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        5,
+        "compound assignment operator '*=' requires integer operands, received 'Flag' and 'Flag'"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15852,6 +15950,11 @@ int main() {
     test_incompatible_float_ordering_failure();
     test_text_ordering_failure();
     test_aliased_comparison_operand_failure();
+    test_valid_compound_assignment_operand_types_success();
+    test_generic_compound_assignment_operand_types_defer_success();
+    test_boolean_compound_assignment_failure();
+    test_incompatible_integer_compound_assignment_failure();
+    test_aliased_boolean_compound_assignment_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

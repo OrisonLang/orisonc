@@ -118,6 +118,10 @@ Equality accepts compatible Boolean, integer, or Float operands. Ordered compari
 Float operands and continue to reject Boolean ordering. Bare numeric literals adopt a compatible concrete operand
 type; unresolved generic operands continue to defer. Text, Unit, aggregate, pointer, and address comparison remain
 unavailable without an approved comparison protocol or lowering path.
+Compound `+=`, `-=`, `*=`, `/=`, and `%=` assignment requires compatible integer target and value operands under the
+same contextual-literal and equal-width rules as binary integer operators. Diagnostics retain source alias names,
+unresolved generic operands defer, and successful compound assignment preserves the target binding's type and value
+origin. Plain `=` assignment retains its existing compatibility and binding-update behavior.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

@@ -7268,7 +7268,56 @@ private:
             analyze_expression(statement.expression, in_async_function);
             auto expression_value_origin = infer_expression_value_origin(statement.expression);
             auto assignment_type_mismatch = false;
-            if (!is_async_boundary_value_origin(expression_value_origin)) {
+            if (statement.assignment_operator != "=") {
+                auto value_type_name = infer_expression_type_name(statement.expression);
+                auto resolved_target_type_name = resolve_type_alias_target_name(target_type_name);
+                auto resolved_value_type_name = resolve_type_alias_target_name(value_type_name);
+                if (!target_type_name.empty() && !value_type_name.empty() &&
+                    resolved_target_type_name.has_value() && resolved_value_type_name.has_value()) {
+                    auto parsed_target_type = parse_rendered_type_name(*resolved_target_type_name);
+                    auto parsed_value_type = parse_rendered_type_name(*resolved_value_type_name);
+                    auto const has_concrete_operand_types =
+                        parsed_target_type.has_value() && parsed_value_type.has_value() &&
+                        !current_generic_scope_.contains(parsed_target_type->name) &&
+                        !current_generic_scope_.contains(parsed_value_type->name) &&
+                        is_known_type_reference(
+                            *parsed_target_type,
+                            current_generic_scope_,
+                            receiver_context_active_
+                        ) &&
+                        is_known_type_reference(
+                            *parsed_value_type,
+                            current_generic_scope_,
+                            receiver_context_active_
+                        );
+                    if (has_concrete_operand_types &&
+                        (!is_integer_type_name(*resolved_target_type_name) ||
+                         !is_integer_type_name(*resolved_value_type_name))) {
+                        diagnostics_.error(
+                            statement.line,
+                            "compound assignment operator '" + statement.assignment_operator +
+                                "' requires integer operands, received '" + target_type_name +
+                                "' and '" + value_type_name + "'"
+                        );
+                        assignment_type_mismatch = true;
+                    } else if (has_concrete_operand_types &&
+                               merge_compatible_integer_type_names(
+                                   target_type_name,
+                                   value_type_name
+                               ).empty()) {
+                        diagnostics_.error(
+                            statement.line,
+                            "compound assignment operator '" + statement.assignment_operator +
+                                "' requires compatible integer operands, received '" +
+                                target_type_name + "' and '" + value_type_name + "'"
+                        );
+                        assignment_type_mismatch = true;
+                    }
+                }
+            }
+            if (statement.assignment_operator == "=" &&
+                !is_async_boundary_value_origin(expression_value_origin) &&
+                !assignment_type_mismatch) {
                 auto read_result_type_mismatch = validate_read_result_type(
                     statement.expression,
                     target_type_name,
@@ -7307,7 +7356,8 @@ private:
                 assignment_type_mismatch = assignment_type_mismatch || read_result_type_mismatch;
             }
 
-            if (statement.assignment_target.kind == syntax::ExpressionKind::name) {
+            if (statement.assignment_operator == "=" &&
+                statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 if (!assignment_type_mismatch) {
                     update_binding(
                         statement.assignment_target.text,
