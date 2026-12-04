@@ -114,6 +114,10 @@ literal and equal-width compatibility rules. Binary `and` and `or` require Boole
 validation retains its documented `Address + integer` and floating-point arithmetic paths. Operand diagnostics retain
 source alias names, while lowering keeps defensive checks for malformed internal trees. Unresolved generic operand
 types defer to specialization or the primary type diagnostic rather than masking that diagnostic with a scalar error.
+Equality accepts compatible Boolean, integer, or Float operands. Ordered comparisons accept compatible integer or
+Float operands and continue to reject Boolean ordering. Bare numeric literals adopt a compatible concrete operand
+type; unresolved generic operands continue to defer. Text, Unit, aggregate, pointer, and address comparison remain
+unavailable without an approved comparison protocol or lowering path.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

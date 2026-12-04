@@ -15686,6 +15686,138 @@ void test_aliased_binary_operand_failure() {
     );
 }
 
+void test_valid_comparison_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_comparison_operand_types.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function boolean_equal(left: Bool, right: Bool) -> Bool",
+            "    left == right",
+            "function integer_order(value: UInt32) -> Bool",
+            "    value < 42",
+            "function same_width_equal(left: Int32, right: UInt32) -> Bool",
+            "    left == right",
+            "function float_order(value: Float32) -> Bool",
+            "    value >= 1.0",
+            "function float_equal(left: Float64, right: Float64) -> Bool",
+            "    left == right",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_incompatible_integer_equality_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_integer_equality.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function equal(left: UInt32, right: UInt64) -> Bool",
+            "    left == right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "equality operator '==' requires compatible Bool, integer, or Float operands, received 'UInt32' and 'UInt64'"
+    );
+}
+
+void test_mixed_boolean_integer_equality_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_mixed_boolean_integer_equality.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function equal(left: Bool, right: UInt32) -> Bool",
+            "    left == right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "equality operator '==' requires compatible Bool, integer, or Float operands, received 'Bool' and 'UInt32'"
+    );
+}
+
+void test_text_equality_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_text_equality.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function equal(left: Text, right: Text) -> Bool",
+            "    left == right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "equality operator '==' requires compatible Bool, integer, or Float operands, received 'Text' and 'Text'"
+    );
+}
+
+void test_incompatible_float_ordering_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_float_ordering.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function less(left: Float32, right: Float64) -> Bool",
+            "    left < right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "ordered comparison operator '<' requires compatible integer or Float operands, received 'Float32' and 'Float64'"
+    );
+}
+
+void test_text_ordering_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_text_ordering.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function less(left: Text, right: Text) -> Bool",
+            "    left < right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "ordered comparison operator '<' requires compatible integer or Float operands, received 'Text' and 'Text'"
+    );
+}
+
+void test_aliased_comparison_operand_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_aliased_comparison_operand.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Narrow = UInt32",
+            "type Wide = UInt64",
+            "function equal(left: Narrow, right: Wide) -> Bool",
+            "    left == right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        5,
+        "equality operator '==' requires compatible Bool, integer, or Float operands, received 'Narrow' and 'Wide'"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15713,6 +15845,13 @@ int main() {
     test_incompatible_shift_operands_failure();
     test_integer_logical_operator_failure();
     test_aliased_binary_operand_failure();
+    test_valid_comparison_operand_types_success();
+    test_incompatible_integer_equality_failure();
+    test_mixed_boolean_integer_equality_failure();
+    test_text_equality_failure();
+    test_incompatible_float_ordering_failure();
+    test_text_ordering_failure();
+    test_aliased_comparison_operand_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

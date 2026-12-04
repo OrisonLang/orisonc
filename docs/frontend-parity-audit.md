@@ -4587,3 +4587,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   compatibility, constant `Address + integer`, and constant Float arithmetic remain accepted. Diagnostics preserve
   source alias names. Unresolved generic operands defer to specialization or their primary type diagnostic. No syntax
   or ABI changed.
+- 2026-12-03: Equality now requires compatible Boolean, integer, or Float operands; ordering requires compatible
+  integer or Float operands. Bare numeric literals remain contextual, source aliases remain visible in diagnostics,
+  and unresolved generic operands still defer. Unsupported Text and aggregate comparisons now stop before lowering.
+  No syntax or ABI changed.

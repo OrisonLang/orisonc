@@ -2995,8 +2995,37 @@ private:
             return;
         }
 
-        if ((expression.text == "<" || expression.text == "<=" || expression.text == ">" ||
-             expression.text == ">=") &&
+        auto const is_equality_operator = expression.text == "==" || expression.text == "!=";
+        auto const is_ordered_comparison_operator =
+            expression.text == "<" || expression.text == "<=" || expression.text == ">" ||
+            expression.text == ">=";
+        if (!is_equality_operator && !is_ordered_comparison_operator) {
+            return;
+        }
+
+        auto const has_compatible_integer_operands =
+            is_integer_type_name(*resolved_left_type_name) &&
+            is_integer_type_name(*resolved_right_type_name) &&
+            !merge_compatible_integer_type_names(left_type_name, right_type_name).empty();
+        auto const has_compatible_float_operands =
+            is_float_type_name(*resolved_left_type_name) &&
+            is_float_type_name(*resolved_right_type_name) &&
+            (*resolved_left_type_name == *resolved_right_type_name ||
+             expression.left->kind == syntax::ExpressionKind::float_literal ||
+             expression.right->kind == syntax::ExpressionKind::float_literal);
+        auto const has_boolean_operands =
+            *resolved_left_type_name == "Bool" && *resolved_right_type_name == "Bool";
+
+        if (is_equality_operator &&
+            (has_compatible_integer_operands || has_compatible_float_operands || has_boolean_operands)) {
+            return;
+        }
+        if (is_ordered_comparison_operator &&
+            (has_compatible_integer_operands || has_compatible_float_operands)) {
+            return;
+        }
+
+        if (is_ordered_comparison_operator &&
             (*resolved_left_type_name == "Bool" || *resolved_right_type_name == "Bool")) {
             diagnostics_.error(
                 expression.line,
@@ -3004,7 +3033,16 @@ private:
                     "' does not accept Bool operands, received '" + left_type_name + "' and '" +
                     right_type_name + "'"
             );
+            return;
         }
+
+        diagnostics_.error(
+            expression.line,
+            std::string {is_equality_operator ? "equality" : "ordered comparison"} + " operator '" +
+                expression.text + "' requires compatible " +
+                (is_equality_operator ? "Bool, integer, or Float" : "integer or Float") +
+                " operands, received '" + left_type_name + "' and '" + right_type_name + "'"
+        );
     }
 
     auto is_declared_unsafe_call(syntax::ExpressionSyntax const& expression) const -> bool {

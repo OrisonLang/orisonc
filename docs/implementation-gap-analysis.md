@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit binary comparison operand compatibility and add semantic diagnostics for mismatched equality and ordering
-  operands while preserving Boolean equality, integer compatibility, and ordered floating-point comparisons.
+- Audit compound-assignment operand compatibility and add semantic diagnostics that reuse the validated arithmetic,
+  bitwise, and shift rules without changing assignment syntax or conversion behavior.
