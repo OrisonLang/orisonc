@@ -1911,7 +1911,8 @@ private:
                 is_async_boundary_value_origin(infer_expression_value_origin(*expression.left))) {
                 return infer_expression_type_name(*expression.left);
             }
-            if (expression.text == "-"
+            if (expression.text == "+"
+                || expression.text == "-"
                 || expression.text == "bit_not") {
                 auto operand_type_name = infer_expression_type_name(*expression.left);
                 auto resolved_operand_type_name = resolve_type_alias_target_name(operand_type_name);

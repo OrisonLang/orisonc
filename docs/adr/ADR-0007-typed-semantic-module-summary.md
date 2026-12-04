@@ -102,6 +102,9 @@ remain owned by the declared concrete receiver; alias identity remains unchanged
 Scalar operator inference expands cycle-safe local and imported aliases before checking integer, signed, or boolean
 requirements. Value-producing integer operators retain the operand alias, including unannotated intermediate bindings;
 comparisons and logical operators produce `Bool`. LLVM lowering selects the resolved representation and signedness.
+Unary plus follows the grammar as a typed integer identity. Parsing accepts the existing `+` token in prefix position,
+semantic and lowering type queries preserve the operand type, constant evaluation preserves the operand value, and LLVM
+emission forwards the lowered operand without introducing an instruction.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

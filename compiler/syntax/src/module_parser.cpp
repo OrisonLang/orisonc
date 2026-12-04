@@ -863,7 +863,7 @@ private:
     }
 
     auto parse_prefix_expression(ParseResult& result) -> ExpressionSyntax {
-        if (is(TokenKind::minus) || is(TokenKind::keyword_not) || is(TokenKind::keyword_bit_not) ||
+        if (is(TokenKind::plus) || is(TokenKind::minus) || is(TokenKind::keyword_not) || is(TokenKind::keyword_bit_not) ||
             is(TokenKind::keyword_await)) {
             auto operator_text = current().lexeme;
             advance();

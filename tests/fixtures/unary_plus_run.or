@@ -1,0 +1,12 @@
+package fixtures.unaryplusrun
+
+function signed_positive(value: Int32) -> Int32
+    +value
+
+function unsigned_positive(value: UInt32) -> UInt32
+    +value
+
+function main() -> Int32
+    let signed = signed_positive(17)
+    let unsigned = unsigned_positive(25 as UInt32) as Int32
+    +(signed + unsigned - 42)

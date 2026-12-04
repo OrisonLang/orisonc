@@ -3853,6 +3853,7 @@ auto main(int argc, char** argv) -> int {
     }
 
     if (run_mode("core")) {
+    assert_cli_run_fixture_success(executable, fixtures / "unary_plus_run.or");
     assert_cli_parse_failure(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_argument_type.or",

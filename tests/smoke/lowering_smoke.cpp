@@ -7418,6 +7418,24 @@ void test_emit_uint32_add_return() {
     assert(result.ir_text == expected);
 }
 
+void test_emit_integer_unary_plus_returns() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_integer_unary_plus.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function signed(value: Int32) -> Int32\n"
+        "    +value\n"
+        "\n"
+        "function unsigned(value: UInt32) -> UInt32\n"
+        "    +value\n"
+    );
+
+    assert(!result.has_errors());
+    assert(result.ir_text.find("ret i32 %value") != std::string::npos);
+    assert(result.ir_text.find("add i32 0, %value") == std::string::npos);
+}
+
 void test_emit_uint32_arithmetic_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_uint32_arithmetic.or";
     auto result = lower_source(
@@ -16623,6 +16641,7 @@ auto main() -> int {
     test_emit_negative_int32_ternary_unit_call_statement_argument();
     test_reject_negative_uint32_ternary_unit_call_statement_argument();
     test_emit_uint32_add_return();
+    test_emit_integer_unary_plus_returns();
     test_emit_uint32_arithmetic_return();
     test_emit_int32_division_return();
     test_emit_uint32_comparison_returns();

@@ -15391,6 +15391,22 @@ void test_trivial_binding_owned_cleanup_obligations_ignored_success() {
     assert(analysis.semantic_module.owned_cleanup_obligations.empty());
 }
 
+void test_integer_unary_plus_type_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_integer_unary_plus.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function signed(value: Int32) -> Int32",
+            "    +value",
+            "function unsigned(value: UInt32) -> UInt32",
+            "    +value",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
 }  // namespace
 
 int main() {
@@ -15402,6 +15418,7 @@ int main() {
     auto smoke_temp_root_text = smoke_temp_root.string();
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
+    test_integer_unary_plus_type_success();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

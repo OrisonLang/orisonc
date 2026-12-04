@@ -2068,6 +2068,29 @@ void test_unary_expression_success() {
     assert(return_statement.expression.left->text == "inner");
 }
 
+void test_unary_plus_expression_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_module_parser_unary_plus_success.or";
+    {
+        std::ofstream output(path);
+        output << "package demo.conditions\n";
+        output << "function evaluate(inner: UInt32) -> UInt32\n";
+        output << "    return +inner\n";
+    }
+
+    auto source_file = orison::source::SourceFile::read(path);
+    assert(source_file.has_value());
+
+    orison::syntax::ModuleParser parser;
+    auto result = parser.parse(*source_file);
+
+    assert(!result.diagnostics.has_errors());
+    auto const& expression = result.module.functions.front().body_statements.front().expression;
+    assert(expression.kind == orison::syntax::ExpressionKind::unary);
+    assert(expression.text == "+");
+    assert(expression.left->kind == orison::syntax::ExpressionKind::name);
+    assert(expression.left->text == "inner");
+}
+
 void test_parse_failure() {
     auto path = std::filesystem::temp_directory_path() / "orison_module_parser_failure.or";
     {
@@ -2418,6 +2441,7 @@ int main() {
     test_equality_expression_success();
     test_modulo_expression_success();
     test_unary_expression_success();
+    test_unary_plus_expression_success();
     test_parse_failure();
     test_function_header_failure();
     test_missing_record_block_failure();

@@ -4572,3 +4572,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   Coverage verifies Values and Group construction, descriptor return without premature cleanup, caller binding and
   Holder transfer, recurrent forwarding, one indexed Item cleanup walk, and final descriptor deallocation. No syntax
   or ABI changed.
+- 2026-12-03: Unary plus now matches the existing grammar across parsing, integer type inference, source-type queries,
+  constant evaluation, LLVM lowering, examples, and compile-link-run coverage. Lowering forwards the signed or unsigned
+  operand without emitting an identity instruction. No syntax or ABI changed.

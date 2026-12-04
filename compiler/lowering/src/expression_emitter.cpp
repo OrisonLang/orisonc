@@ -1234,6 +1234,13 @@ auto inferred_expression_type(
                 .signedness = IntegerSignedness::not_integer,
             };
         }
+        if (expression.text == "+") {
+            auto operand = inferred_expression_type(*expression.left, context, state);
+            if (operand.has_value() && is_integer_llvm_type_impl(operand->type) &&
+                operand->signedness != IntegerSignedness::not_integer) {
+                return operand;
+            }
+        }
         if (expression.text == "bit_not") {
             auto operand = inferred_expression_type(*expression.left, context, state);
             if (operand.has_value() && is_integer_llvm_type_impl(operand->type) &&
@@ -4834,6 +4841,20 @@ auto lowered_expression(
             .value = std::move(temporary_name),
             .signedness = operand->signedness,
         };
+    }
+
+    if (expression.kind == syntax::ExpressionKind::unary && expression.text == "+" &&
+        expression.left != nullptr && is_integer_llvm_type_impl(expected_llvm_type) &&
+        expected_signedness != IntegerSignedness::not_integer) {
+        return lowered_expression(
+            *expression.left,
+            expected_llvm_type,
+            expected_signedness,
+            context,
+            session,
+            output,
+            expected_source_type_name
+        );
     }
 
     if (expression.kind == syntax::ExpressionKind::unary && expression.text == "-" &&

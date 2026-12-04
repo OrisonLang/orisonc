@@ -955,6 +955,10 @@ auto lower_scalar_constant_expression(
         if (!operand.has_value()) {
             return std::nullopt;
         }
+        if (expression.text == "+" &&
+            (expected_type.type.starts_with("i") || expected_type.type == "float" || expected_type.type == "double")) {
+            return operand;
+        }
         if (expression.text == "not" && expected_type.type == "i1") {
             auto value = parsed_integer_constant(operand->value, 1);
             if (!value.has_value()) {

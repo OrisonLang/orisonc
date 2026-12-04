@@ -375,7 +375,7 @@ auto reusable_runtime_index_type(
             return ReusableRuntimeIndexType {.contextual_literal = true};
         case ExpressionKind::unary:
             if (expression.left == nullptr ||
-                (expression.text != "-" && expression.text != "bit_not")) {
+                (expression.text != "+" && expression.text != "-" && expression.text != "bit_not")) {
                 return std::nullopt;
             }
             return reusable_runtime_index_type(*expression.left, context, state);
@@ -5564,7 +5564,7 @@ auto source_type_name_for_expression(
             }
             return std::nullopt;
         }
-        if (expression.text == "-" || expression.text == "bit_not") {
+        if (expression.text == "+" || expression.text == "-" || expression.text == "bit_not") {
             return source_type_name_for_expression(*expression.left, context, state);
         }
     }

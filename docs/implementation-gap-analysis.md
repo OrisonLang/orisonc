@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Re-audit the full grammar and language tour against lowering coverage, then select the highest-impact bounded gap
-  outside the now-covered DynamicArray choice-cleanup matrix.
+- Audit scalar operator type validation so invalid operand combinations fail during semantic analysis rather than
+  reaching lowering diagnostics, starting with ordered Boolean comparisons and unsigned unary negation.
