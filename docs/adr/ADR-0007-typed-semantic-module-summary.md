@@ -109,6 +109,11 @@ Semantic scalar validation rejects ordered comparisons containing Boolean operan
 operands for `+` and `bit_not`, signed integer operands for `-`, and Boolean operands for `not`. Diagnostics retain
 source alias names and run before LLVM lowering. Boolean equality, ordered floating-point comparisons, and valid unary
 integer or Boolean operations remain unchanged. Lowering retains defensive guards for malformed internal trees.
+Binary arithmetic, bitwise, and shift operators require compatible integer operands under the existing contextual
+literal and equal-width compatibility rules. Binary `and` and `or` require Boolean operands. Constant-expression
+validation retains its documented `Address + integer` and floating-point arithmetic paths. Operand diagnostics retain
+source alias names, while lowering keeps defensive checks for malformed internal trees. Unresolved generic operand
+types defer to specialization or the primary type diagnostic rather than masking that diagnostic with a scalar error.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

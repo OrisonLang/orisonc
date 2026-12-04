@@ -2923,9 +2923,7 @@ private:
             return;
         }
 
-        if (expression.kind != syntax::ExpressionKind::binary || !expression.left || !expression.right ||
-            (expression.text != "<" && expression.text != "<=" && expression.text != ">" &&
-             expression.text != ">=")) {
+        if (expression.kind != syntax::ExpressionKind::binary || !expression.left || !expression.right) {
             return;
         }
 
@@ -2934,17 +2932,79 @@ private:
         auto resolved_left_type_name = resolve_type_alias_target_name(left_type_name);
         auto resolved_right_type_name = resolve_type_alias_target_name(right_type_name);
         if (left_type_name.empty() || right_type_name.empty() || !resolved_left_type_name.has_value() ||
-            !resolved_right_type_name.has_value() ||
-            (*resolved_left_type_name != "Bool" && *resolved_right_type_name != "Bool")) {
+            !resolved_right_type_name.has_value()) {
             return;
         }
 
-        diagnostics_.error(
-            expression.line,
-            "ordered comparison operator '" + expression.text +
-                "' does not accept Bool operands, received '" + left_type_name + "' and '" +
-                right_type_name + "'"
-        );
+        auto parsed_left_type = parse_rendered_type_name(*resolved_left_type_name);
+        auto parsed_right_type = parse_rendered_type_name(*resolved_right_type_name);
+        if (!parsed_left_type.has_value() || !parsed_right_type.has_value() ||
+            current_generic_scope_.contains(parsed_left_type->name) ||
+            current_generic_scope_.contains(parsed_right_type->name) ||
+            !is_known_type_reference(*parsed_left_type, current_generic_scope_, receiver_context_active_) ||
+            !is_known_type_reference(*parsed_right_type, current_generic_scope_, receiver_context_active_)) {
+            return;
+        }
+
+        if (analyzing_constant_initializer_) {
+            if (expression.text == "+" && is_address_type_name(*resolved_left_type_name)) {
+                return;
+            }
+            if ((expression.text == "+" || expression.text == "-" || expression.text == "*" ||
+                 expression.text == "/") &&
+                is_float_type_name(*resolved_left_type_name) &&
+                is_float_type_name(*resolved_right_type_name)) {
+                return;
+            }
+        }
+
+        if (expression.text == "and" || expression.text == "or") {
+            if (*resolved_left_type_name != "Bool" || *resolved_right_type_name != "Bool") {
+                diagnostics_.error(
+                    expression.line,
+                    "binary operator '" + expression.text +
+                        "' requires Bool operands, received '" + left_type_name + "' and '" +
+                        right_type_name + "'"
+                );
+            }
+            return;
+        }
+
+        auto const is_integer_binary_operator =
+            expression.text == "+" || expression.text == "-" || expression.text == "*" ||
+            expression.text == "/" || expression.text == "%" || expression.text == "bit_and" ||
+            expression.text == "bit_or" || expression.text == "bit_xor" ||
+            expression.text == "shift_left" || expression.text == "shift_right";
+        if (is_integer_binary_operator) {
+            if (!is_integer_type_name(*resolved_left_type_name) ||
+                !is_integer_type_name(*resolved_right_type_name)) {
+                diagnostics_.error(
+                    expression.line,
+                    "binary operator '" + expression.text +
+                        "' requires integer operands, received '" + left_type_name + "' and '" +
+                        right_type_name + "'"
+                );
+            } else if (merge_compatible_integer_type_names(left_type_name, right_type_name).empty()) {
+                diagnostics_.error(
+                    expression.line,
+                    "binary operator '" + expression.text +
+                        "' requires compatible integer operands, received '" + left_type_name + "' and '" +
+                        right_type_name + "'"
+                );
+            }
+            return;
+        }
+
+        if ((expression.text == "<" || expression.text == "<=" || expression.text == ">" ||
+             expression.text == ">=") &&
+            (*resolved_left_type_name == "Bool" || *resolved_right_type_name == "Bool")) {
+            diagnostics_.error(
+                expression.line,
+                "ordered comparison operator '" + expression.text +
+                    "' does not accept Bool operands, received '" + left_type_name + "' and '" +
+                    right_type_name + "'"
+            );
+        }
     }
 
     auto is_declared_unsafe_call(syntax::ExpressionSyntax const& expression) const -> bool {
@@ -6443,6 +6503,8 @@ private:
     }
 
     void analyze_constants() {
+        auto const saved_analyzing_constant_initializer = analyzing_constant_initializer_;
+        analyzing_constant_initializer_ = true;
         for (auto const& constant : module_.constants) {
             auto declared_type_name = render_type_name(constant.type);
             auto saved_expected_pointer_type_name = expected_pointer_type_name_;
@@ -6533,6 +6595,7 @@ private:
             }
             expected_pointer_type_name_ = saved_expected_pointer_type_name;
         }
+        analyzing_constant_initializer_ = saved_analyzing_constant_initializer;
     }
 
     void analyze_function(
@@ -8117,6 +8180,7 @@ private:
     std::vector<std::string> transferable_impl_types_;
     std::vector<std::string> shareable_impl_types_;
     std::vector<Binding> module_constant_bindings_;
+    bool analyzing_constant_initializer_ = false;
     std::vector<std::vector<Binding>> scope_stack_;
     std::size_t loop_depth_ = 0;
     bool receiver_context_active_ = false;

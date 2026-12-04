@@ -15552,6 +15552,140 @@ void test_aliased_boolean_unary_plus_failure() {
     );
 }
 
+void test_valid_binary_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_binary_operand_types.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Word = UInt32",
+            "type RegisterAddress = Address",
+            "const DEVICE_BASE: RegisterAddress = 0x4000_1000",
+            "const DEVICE_DATA: RegisterAddress = DEVICE_BASE + 0x04",
+            "const SCALE: Float64 = 1.5 + 2.5",
+            "function arithmetic(value: Word) -> Word",
+            "    value + 1",
+            "function same_width(left: Int32, right: UInt32) -> Int32",
+            "    left bit_xor right",
+            "function shift(value: UInt32, amount: UInt32) -> UInt32",
+            "    value shift_left amount",
+            "function logical(left: Bool, right: Bool) -> Bool",
+            "    left and right",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_boolean_arithmetic_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_arithmetic.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function add(left: Bool, right: Bool) -> Bool",
+            "    left + right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator '+' requires integer operands, received 'Bool' and 'Bool'"
+    );
+}
+
+void test_incompatible_integer_arithmetic_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_integer_arithmetic.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function add(left: UInt32, right: UInt64) -> UInt32",
+            "    left + right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator '+' requires compatible integer operands, received 'UInt32' and 'UInt64'"
+    );
+}
+
+void test_boolean_bitwise_binary_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_bitwise_binary.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function mask(left: Bool, right: Bool) -> Bool",
+            "    left bit_and right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator 'bit_and' requires integer operands, received 'Bool' and 'Bool'"
+    );
+}
+
+void test_incompatible_shift_operands_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_shift_operands.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function shift(value: UInt32, amount: UInt64) -> UInt32",
+            "    value shift_left amount",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator 'shift_left' requires compatible integer operands, received 'UInt32' and 'UInt64'"
+    );
+}
+
+void test_integer_logical_operator_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_integer_logical_operator.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function both(left: UInt32, right: Bool) -> Bool",
+            "    left and right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator 'and' requires Bool operands, received 'UInt32' and 'Bool'"
+    );
+}
+
+void test_aliased_binary_operand_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_aliased_binary_operand.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Flag = Bool",
+            "function mask(left: Flag, right: Flag) -> Flag",
+            "    left bit_or right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "binary operator 'bit_or' requires integer operands, received 'Flag' and 'Flag'"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15572,6 +15706,13 @@ int main() {
     test_boolean_bitwise_not_failure();
     test_integer_boolean_not_failure();
     test_aliased_boolean_unary_plus_failure();
+    test_valid_binary_operand_types_success();
+    test_boolean_arithmetic_failure();
+    test_incompatible_integer_arithmetic_failure();
+    test_boolean_bitwise_binary_failure();
+    test_incompatible_shift_operands_failure();
+    test_integer_logical_operator_failure();
+    test_aliased_binary_operand_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

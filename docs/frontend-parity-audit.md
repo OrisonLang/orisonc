@@ -4582,3 +4582,8 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-03: All source unary operators now validate operand categories during semantic analysis. Unary `+` and
   `bit_not` require integers, unary `-` requires signed integers, and `not` requires `Bool`. Diagnostics preserve source
   alias names; malformed internal trees still meet defensive lowering guards. No syntax or ABI changed.
+- 2026-12-03: Binary arithmetic, bitwise, and shift operators now require compatible integer operands during semantic
+  analysis; `and` and `or` require `Bool` operands. Existing contextual integer literals, equal-width integer
+  compatibility, constant `Address + integer`, and constant Float arithmetic remain accepted. Diagnostics preserve
+  source alias names. Unresolved generic operands defer to specialization or their primary type diagnostic. No syntax
+  or ABI changed.
