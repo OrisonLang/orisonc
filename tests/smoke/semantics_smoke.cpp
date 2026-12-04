@@ -15407,6 +15407,42 @@ void test_integer_unary_plus_type_success() {
     assert_fixture_success(path);
 }
 
+void test_ordered_boolean_comparison_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_ordered_boolean_comparison.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function compare(left: Bool, right: Bool) -> Bool",
+            "    left < right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
+}
+
+void test_unsigned_unary_negation_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_unsigned_unary_negation.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function negate(value: UInt32) -> UInt32",
+            "    -value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15419,6 +15455,8 @@ int main() {
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
     test_integer_unary_plus_type_success();
+    test_ordered_boolean_comparison_failure();
+    test_unsigned_unary_negation_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

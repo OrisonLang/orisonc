@@ -248,7 +248,7 @@ int main() {
     auto emit_failure = run_emit_llvm(app, emit_failure_path);
     assert_failure_with_no_stdout_contains(
         emit_failure,
-        "lowering does not yet support this return expression: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     auto unary_emit_failure_path =
@@ -264,7 +264,7 @@ int main() {
     auto unary_emit_failure = run_emit_llvm(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_emit_failure,
-        "lowering does not yet support this return expression: unsupported operator: -"
+        "unary operator '-' requires a signed integer operand, received 'UInt32'"
     );
 
     auto cast_emit_failure_path =
@@ -299,8 +299,7 @@ int main() {
     auto final_if_emit_failure = run_emit_llvm(app, final_if_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_if_emit_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "if then arm lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     auto final_switch_emit_failure_path =
@@ -318,8 +317,7 @@ int main() {
     auto final_switch_emit_failure = run_emit_llvm(app, final_switch_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_switch_emit_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "switch case lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     std::filesystem::remove_all(smoke_temp_root);

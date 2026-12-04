@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit scalar operator type validation so invalid operand combinations fail during semantic analysis rather than
-  reaching lowering diagnostics, starting with ordered Boolean comparisons and unsigned unary negation.
+- Complete unary scalar operator validation for `+`, `-`, `bit_not`, and `not`, including invalid Boolean negation and
+  non-integer bitwise operands, while retaining lowerer guards for malformed internal trees.

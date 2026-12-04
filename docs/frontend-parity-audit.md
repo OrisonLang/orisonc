@@ -4575,3 +4575,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-03: Unary plus now matches the existing grammar across parsing, integer type inference, source-type queries,
   constant evaluation, LLVM lowering, examples, and compile-link-run coverage. Lowering forwards the signed or unsigned
   operand without emitting an identity instruction. No syntax or ABI changed.
+- 2026-12-03: Ordered comparisons with Boolean operands and unary negation of unsigned integers now fail during
+  semantic analysis with operand-specific diagnostics. Direct returns, final `if`, final `switch`, pipeline, driver,
+  and cleanup-report boundaries pin the earlier failure stage. Boolean equality, ordered floating-point comparisons,
+  and signed negation remain valid. No syntax or ABI changed.

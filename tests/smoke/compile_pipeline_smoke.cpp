@@ -22020,45 +22020,45 @@ auto main() -> int {
         "semantic lowering blocked 0 missing declarations 0"
     );
 
-    auto failed_lowering_path =
+    auto failed_ordered_comparison_semantics_path =
         std::filesystem::temp_directory_path() / "orison_pipeline_owned_cleanup_readiness_summary_failure.or";
     {
-        std::ofstream source(failed_lowering_path);
+        std::ofstream source(failed_ordered_comparison_semantics_path);
         source << "package demo.readinessfailure\n";
         source << "function same(left: Bool, right: Bool) -> Bool\n";
         source << "    left < right\n";
     }
-    auto failed_lowering = pipeline.emit_llvm(failed_lowering_path);
-    assert(failed_lowering.has_errors());
+    auto failed_ordered_comparison_semantics = pipeline.emit_llvm(failed_ordered_comparison_semantics_path);
+    assert(failed_ordered_comparison_semantics.has_errors());
     assert(
-        failed_lowering.error_text.find(
-            "lowering does not yet support this return expression: unsupported operator: <"
+        failed_ordered_comparison_semantics.error_text.find(
+            "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
         ) != std::string::npos
     );
-    assert(owned_cleanup_readiness_snapshot_report(failed_lowering).empty());
-    assert(owned_cleanup_readiness_summary_report(failed_lowering).empty());
-    assert(owned_cleanup_readiness_relation_report(failed_lowering).empty());
-    assert(owned_cleanup_readiness_blocker_report(failed_lowering).empty());
+    assert(owned_cleanup_readiness_snapshot_report(failed_ordered_comparison_semantics).empty());
+    assert(owned_cleanup_readiness_summary_report(failed_ordered_comparison_semantics).empty());
+    assert(owned_cleanup_readiness_relation_report(failed_ordered_comparison_semantics).empty());
+    assert(owned_cleanup_readiness_blocker_report(failed_ordered_comparison_semantics).empty());
 
-    auto failed_unary_lowering_path =
+    auto failed_unsigned_negation_semantics_path =
         std::filesystem::temp_directory_path() / "orison_pipeline_drop_readiness_unary_failure.or";
     {
-        std::ofstream source(failed_unary_lowering_path);
+        std::ofstream source(failed_unsigned_negation_semantics_path);
         source << "package demo.readinessfailure\n";
         source << "function negate(value: UInt32) -> UInt32\n";
         source << "    -value\n";
     }
-    auto failed_unary_lowering = pipeline.emit_llvm(failed_unary_lowering_path);
-    assert(failed_unary_lowering.has_errors());
+    auto failed_unsigned_negation_semantics = pipeline.emit_llvm(failed_unsigned_negation_semantics_path);
+    assert(failed_unsigned_negation_semantics.has_errors());
     assert(
-        failed_unary_lowering.error_text.find(
-            "lowering does not yet support this return expression: unsupported operator: -"
+        failed_unsigned_negation_semantics.error_text.find(
+            "unary operator '-' requires a signed integer operand, received 'UInt32'"
         ) != std::string::npos
     );
-    assert(owned_cleanup_readiness_snapshot_report(failed_unary_lowering).empty());
-    assert(owned_cleanup_readiness_summary_report(failed_unary_lowering).empty());
-    assert(owned_cleanup_readiness_relation_report(failed_unary_lowering).empty());
-    assert(owned_cleanup_readiness_blocker_report(failed_unary_lowering).empty());
+    assert(owned_cleanup_readiness_snapshot_report(failed_unsigned_negation_semantics).empty());
+    assert(owned_cleanup_readiness_summary_report(failed_unsigned_negation_semantics).empty());
+    assert(owned_cleanup_readiness_relation_report(failed_unsigned_negation_semantics).empty());
+    assert(owned_cleanup_readiness_blocker_report(failed_unsigned_negation_semantics).empty());
 
     auto failed_cast_lowering_path =
         std::filesystem::temp_directory_path() / "orison_pipeline_drop_readiness_cast_failure.or";
@@ -22080,10 +22080,10 @@ auto main() -> int {
     assert(owned_cleanup_readiness_relation_report(failed_cast_lowering).empty());
     assert(owned_cleanup_readiness_blocker_report(failed_cast_lowering).empty());
 
-    auto failed_final_if_lowering_path =
+    auto failed_final_if_semantics_path =
         std::filesystem::temp_directory_path() / "orison_pipeline_drop_readiness_final_if_failure.or";
     {
-        std::ofstream source(failed_final_if_lowering_path);
+        std::ofstream source(failed_final_if_semantics_path);
         source << "package demo.readinessfailure\n";
         source << "function same(flag: Bool, left: Bool, right: Bool) -> Bool\n";
         source << "    if flag\n";
@@ -22091,41 +22091,39 @@ auto main() -> int {
         source << "    else\n";
         source << "        false\n";
     }
-    auto failed_final_if_lowering = pipeline.emit_llvm(failed_final_if_lowering_path);
-    assert(failed_final_if_lowering.has_errors());
+    auto failed_final_if_semantics = pipeline.emit_llvm(failed_final_if_semantics_path);
+    assert(failed_final_if_semantics.has_errors());
     assert(
-        failed_final_if_lowering.error_text.find(
-            "lowering does not yet support this final control-flow statement: "
-            "if then arm lowering failed: unsupported operator: <"
+        failed_final_if_semantics.error_text.find(
+            "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
         ) != std::string::npos
     );
-    assert(owned_cleanup_readiness_snapshot_report(failed_final_if_lowering).empty());
-    assert(owned_cleanup_readiness_summary_report(failed_final_if_lowering).empty());
-    assert(owned_cleanup_readiness_relation_report(failed_final_if_lowering).empty());
-    assert(owned_cleanup_readiness_blocker_report(failed_final_if_lowering).empty());
+    assert(owned_cleanup_readiness_snapshot_report(failed_final_if_semantics).empty());
+    assert(owned_cleanup_readiness_summary_report(failed_final_if_semantics).empty());
+    assert(owned_cleanup_readiness_relation_report(failed_final_if_semantics).empty());
+    assert(owned_cleanup_readiness_blocker_report(failed_final_if_semantics).empty());
 
-    auto failed_final_switch_lowering_path =
+    auto failed_final_switch_semantics_path =
         std::filesystem::temp_directory_path() / "orison_pipeline_drop_readiness_final_switch_failure.or";
     {
-        std::ofstream source(failed_final_switch_lowering_path);
+        std::ofstream source(failed_final_switch_semantics_path);
         source << "package demo.readinessfailure\n";
         source << "function same(flag: Bool, left: Bool, right: Bool) -> Bool\n";
         source << "    switch flag\n";
         source << "        true => left < right\n";
         source << "        false => false\n";
     }
-    auto failed_final_switch_lowering = pipeline.emit_llvm(failed_final_switch_lowering_path);
-    assert(failed_final_switch_lowering.has_errors());
+    auto failed_final_switch_semantics = pipeline.emit_llvm(failed_final_switch_semantics_path);
+    assert(failed_final_switch_semantics.has_errors());
     assert(
-        failed_final_switch_lowering.error_text.find(
-            "lowering does not yet support this final control-flow statement: "
-            "switch case lowering failed: unsupported operator: <"
+        failed_final_switch_semantics.error_text.find(
+            "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
         ) != std::string::npos
     );
-    assert(owned_cleanup_readiness_snapshot_report(failed_final_switch_lowering).empty());
-    assert(owned_cleanup_readiness_summary_report(failed_final_switch_lowering).empty());
-    assert(owned_cleanup_readiness_relation_report(failed_final_switch_lowering).empty());
-    assert(owned_cleanup_readiness_blocker_report(failed_final_switch_lowering).empty());
+    assert(owned_cleanup_readiness_snapshot_report(failed_final_switch_semantics).empty());
+    assert(owned_cleanup_readiness_summary_report(failed_final_switch_semantics).empty());
+    assert(owned_cleanup_readiness_relation_report(failed_final_switch_semantics).empty());
+    assert(owned_cleanup_readiness_blocker_report(failed_final_switch_semantics).empty());
 
     auto object = pipeline.emit_object(source_path);
     assert(!object.has_errors());

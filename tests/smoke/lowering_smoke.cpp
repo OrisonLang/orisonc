@@ -12903,42 +12903,6 @@ void test_emit_unsafe_function_identity_return() {
     assert(result.ir_text == expected);
 }
 
-void test_reject_unsupported_return_expression() {
-    auto path = std::filesystem::temp_directory_path() / "orison_lowering_unsupported_expression.or";
-    auto result = lower_source(
-        path,
-        "package demo.lowering\n"
-        "\n"
-        "function same(left: Bool, right: Bool) -> Bool\n"
-        "    left < right\n"
-    );
-
-    assert(result.has_errors());
-    assert(result.diagnostics.entries().size() == 1);
-    assert(
-        result.diagnostics.entries().front().message ==
-        "lowering does not yet support this return expression: unsupported operator: <"
-    );
-}
-
-void test_reject_unsigned_unary_negation_return() {
-    auto path = std::filesystem::temp_directory_path() / "orison_lowering_unsigned_unary_negation.or";
-    auto result = lower_source(
-        path,
-        "package demo.lowering\n"
-        "\n"
-        "function negate(value: UInt32) -> UInt32\n"
-        "    -value\n"
-    );
-
-    assert(result.has_errors());
-    assert(result.diagnostics.entries().size() == 1);
-    assert(
-        result.diagnostics.entries().front().message ==
-        "lowering does not yet support this return expression: unsupported operator: -"
-    );
-}
-
 void test_reject_boolean_unary_negation_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_boolean_unary_negation.or";
     auto result = lower_source(
@@ -15344,49 +15308,6 @@ void test_reject_partial_semantic_authorized_record_capture_drop_abi_calls() {
     assert(result.ir_text.find("call void @__orison_owned_cleanup.OtherPayload(ptr") == std::string::npos);
 }
 
-void test_reject_unsupported_final_if_arm_expression() {
-    auto path = std::filesystem::temp_directory_path() / "orison_lowering_unsupported_final_if_arm.or";
-    auto result = lower_source(
-        path,
-        "package demo.lowering\n"
-        "\n"
-        "function same(flag: Bool, left: Bool, right: Bool) -> Bool\n"
-        "    if flag\n"
-        "        left < right\n"
-        "    else\n"
-        "        false\n"
-    );
-
-    assert(result.has_errors());
-    assert(result.diagnostics.entries().size() == 1);
-    assert(
-        result.diagnostics.entries().front().message ==
-        "lowering does not yet support this final control-flow statement: "
-        "if then arm lowering failed: unsupported operator: <"
-    );
-}
-
-void test_reject_unsupported_final_switch_case_expression() {
-    auto path = std::filesystem::temp_directory_path() / "orison_lowering_unsupported_final_switch_case.or";
-    auto result = lower_source(
-        path,
-        "package demo.lowering\n"
-        "\n"
-        "function same(flag: Bool, left: Bool, right: Bool) -> Bool\n"
-        "    switch flag\n"
-        "        true => left < right\n"
-        "        false => false\n"
-    );
-
-    assert(result.has_errors());
-    assert(result.diagnostics.entries().size() == 1);
-    assert(
-        result.diagnostics.entries().front().message ==
-        "lowering does not yet support this final control-flow statement: "
-        "switch case lowering failed: unsupported operator: <"
-    );
-}
-
 void test_emit_nested_defer_cleanup_defers() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_nested_defer_cleanup.or";
     auto result = lower_source(
@@ -16652,7 +16573,6 @@ auto main() -> int {
     test_emit_left_nested_and_or_short_circuit_boolean_return();
     test_emit_left_nested_or_and_short_circuit_boolean_return();
     test_reject_short_circuit_rhs_ownership_transfer();
-    test_reject_unsigned_unary_negation_return();
     test_reject_boolean_unary_negation_return();
     test_emit_ternary_expression_returns();
     test_emit_final_if_expression_returns();
@@ -16808,7 +16728,6 @@ auto main() -> int {
     test_reject_source_function_colliding_with_generic_specialization_symbol();
     test_emit_fixed_arity_c_foreign_call();
     test_emit_unsafe_function_identity_return();
-    test_reject_unsupported_return_expression();
     test_emit_scalar_thread_join_expression();
     test_emit_abandoned_scalar_thread_cleanup();
     test_emit_scalar_task_await_expression();
@@ -16864,8 +16783,6 @@ auto main() -> int {
     test_emit_semantic_authorized_nested_task_capture_cleanup_calls();
     test_reject_partial_record_capture_drop_abi_calls();
     test_reject_partial_semantic_authorized_record_capture_drop_abi_calls();
-    test_reject_unsupported_final_if_arm_expression();
-    test_reject_unsupported_final_switch_case_expression();
     test_emit_nested_defer_cleanup_defers();
     test_emit_nested_defer_cleanup_multiple_defers();
     test_emit_nested_defer_cleanup_on_loop_control();

@@ -433,50 +433,65 @@ int main() {
     auto owned_cleanup_readiness_summary_failure = run_owned_cleanup_readiness_summary(app, emit_failure_path);
     assert_failure_with_no_stdout_contains(
         owned_cleanup_readiness_summary_failure,
-        "lowering does not yet support this return expression: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto emitted_drops_failure = run_emitted_drops(app, emit_failure_path);
     assert_failure_with_no_stdout_contains(
         emitted_drops_failure,
-        "lowering does not yet support this return expression: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto dynamic_array_cleanup_sequence_verification_failure =
         run_dynamic_array_cleanup_sequence_verification(app, emit_failure_path);
-    assert_success_with_empty_stdout(dynamic_array_cleanup_sequence_verification_failure);
+    assert_failure_with_no_stdout_contains(
+        dynamic_array_cleanup_sequence_verification_failure,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
     auto dynamic_array_cleanup_emission_gate_failure =
         run_dynamic_array_cleanup_emission_gate(app, emit_failure_path);
-    assert_success_with_empty_stdout(dynamic_array_cleanup_emission_gate_failure);
+    assert_failure_with_no_stdout_contains(
+        dynamic_array_cleanup_emission_gate_failure,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
     auto dynamic_array_descriptor_cleanup_plan_failure =
         run_dynamic_array_descriptor_cleanup_plan(app, emit_failure_path);
-    assert_success_with_empty_stdout(dynamic_array_descriptor_cleanup_plan_failure);
+    assert_failure_with_no_stdout_contains(
+        dynamic_array_descriptor_cleanup_plan_failure,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
     auto dynamic_array_cleanup_obligations_failure =
         run_dynamic_array_cleanup_obligations(app, emit_failure_path);
-    assert_success_with_empty_stdout(dynamic_array_cleanup_obligations_failure);
+    assert_failure_with_no_stdout_contains(
+        dynamic_array_cleanup_obligations_failure,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
     auto dynamic_array_cleanup_sequence_plan_failure =
         run_dynamic_array_cleanup_sequence_plan(app, emit_failure_path);
-    assert_success_with_empty_stdout(dynamic_array_cleanup_sequence_plan_failure);
+    assert_failure_with_no_stdout_contains(
+        dynamic_array_cleanup_sequence_plan_failure,
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
+    );
     auto dynamic_array_cleanup_capability_failure =
         run_dynamic_array_cleanup_capability(app, emit_failure_path);
-    assert_success_with_stdout_contains(
+    assert_failure_with_no_stdout_contains(
         dynamic_array_cleanup_capability_failure,
-        {"dynamic array cleanup emission capability blocked"}
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto dynamic_array_cleanup_audit_failure =
         run_dynamic_array_cleanup_audit(app, emit_failure_path);
-    assert_success_with_stdout_contains(
+    assert_failure_with_no_stdout_contains(
         dynamic_array_cleanup_audit_failure,
-        {"dynamic array cleanup production readiness blocked"}
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto dynamic_array_cleanup_production_readiness_failure =
         run_dynamic_array_cleanup_production_readiness(app, emit_failure_path);
-    assert_success_with_stdout_contains(
+    assert_failure_with_no_stdout_contains(
         dynamic_array_cleanup_production_readiness_failure,
-        {"dynamic array cleanup production readiness blocked"}
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto owned_cleanup_readiness_relations_failure = run_drop_readiness_relations(app, emit_failure_path);
     assert_failure_with_no_stdout_contains(
         owned_cleanup_readiness_relations_failure,
-        "lowering does not yet support this return expression: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     auto unary_emit_failure_path =
@@ -493,18 +508,18 @@ int main() {
         run_owned_cleanup_readiness_summary(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_owned_cleanup_readiness_summary_failure,
-        "lowering does not yet support this return expression: unsupported operator: -"
+        "unary operator '-' requires a signed integer operand, received 'UInt32'"
     );
     auto unary_emitted_drops_failure = run_emitted_drops(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_emitted_drops_failure,
-        "lowering does not yet support this return expression: unsupported operator: -"
+        "unary operator '-' requires a signed integer operand, received 'UInt32'"
     );
     auto unary_owned_cleanup_readiness_relations_failure =
         run_drop_readiness_relations(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_owned_cleanup_readiness_relations_failure,
-        "lowering does not yet support this return expression: unsupported operator: -"
+        "unary operator '-' requires a signed integer operand, received 'UInt32'"
     );
 
     auto cast_emit_failure_path =
@@ -552,21 +567,18 @@ int main() {
         run_owned_cleanup_readiness_summary(app, final_if_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_if_owned_cleanup_readiness_summary_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "if then arm lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto final_if_emitted_drops_failure = run_emitted_drops(app, final_if_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_if_emitted_drops_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "if then arm lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto final_if_owned_cleanup_readiness_relations_failure =
         run_drop_readiness_relations(app, final_if_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_if_owned_cleanup_readiness_relations_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "if then arm lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     auto final_switch_emit_failure_path =
@@ -585,22 +597,19 @@ int main() {
         run_owned_cleanup_readiness_summary(app, final_switch_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_switch_owned_cleanup_readiness_summary_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "switch case lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto final_switch_emitted_drops_failure =
         run_emitted_drops(app, final_switch_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_switch_emitted_drops_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "switch case lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
     auto final_switch_owned_cleanup_readiness_relations_failure =
         run_drop_readiness_relations(app, final_switch_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         final_switch_owned_cleanup_readiness_relations_failure,
-        "lowering does not yet support this final control-flow statement: "
-        "switch case lowering failed: unsupported operator: <"
+        "ordered comparison operator '<' does not accept Bool operands, received 'Bool' and 'Bool'"
     );
 
     auto planned_drop_report_path =

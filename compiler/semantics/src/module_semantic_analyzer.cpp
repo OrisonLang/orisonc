@@ -330,6 +330,11 @@ private:
         return false;
     }
 
+    auto is_signed_integer_type_name(std::string const& type_name) const -> bool {
+        return type_name == "Int8" || type_name == "Int16" || type_name == "Int32" ||
+               type_name == "Int64" || type_name == "Int128" || type_name == "IntSize";
+    }
+
     auto is_float_type_name(std::string const& type_name) const -> bool {
         return type_name == "Float32" || type_name == "Float64";
     }
@@ -2882,6 +2887,46 @@ private:
         diagnostics_.error(
             expression.line,
             "type '" + diagnostic_type_name + "' has no member '" + expression.text + "'"
+        );
+    }
+
+    void validate_scalar_operator_operands(syntax::ExpressionSyntax const& expression) {
+        if (expression.kind == syntax::ExpressionKind::unary && expression.text == "-" && expression.left) {
+            auto operand_type_name = infer_expression_type_name(*expression.left);
+            auto resolved_operand_type_name = resolve_type_alias_target_name(operand_type_name);
+            if (!operand_type_name.empty() && resolved_operand_type_name.has_value() &&
+                is_integer_type_name(*resolved_operand_type_name) &&
+                !is_signed_integer_type_name(*resolved_operand_type_name)) {
+                diagnostics_.error(
+                    expression.line,
+                    "unary operator '-' requires a signed integer operand, received '" +
+                        operand_type_name + "'"
+                );
+            }
+            return;
+        }
+
+        if (expression.kind != syntax::ExpressionKind::binary || !expression.left || !expression.right ||
+            (expression.text != "<" && expression.text != "<=" && expression.text != ">" &&
+             expression.text != ">=")) {
+            return;
+        }
+
+        auto left_type_name = infer_expression_type_name(*expression.left);
+        auto right_type_name = infer_expression_type_name(*expression.right);
+        auto resolved_left_type_name = resolve_type_alias_target_name(left_type_name);
+        auto resolved_right_type_name = resolve_type_alias_target_name(right_type_name);
+        if (left_type_name.empty() || right_type_name.empty() || !resolved_left_type_name.has_value() ||
+            !resolved_right_type_name.has_value() ||
+            (*resolved_left_type_name != "Bool" && *resolved_right_type_name != "Bool")) {
+            return;
+        }
+
+        diagnostics_.error(
+            expression.line,
+            "ordered comparison operator '" + expression.text +
+                "' does not accept Bool operands, received '" + left_type_name + "' and '" +
+                right_type_name + "'"
         );
     }
 
@@ -7345,6 +7390,7 @@ private:
         validate_pointer_constructor_operands(expression);
         validate_index_access_operands(expression);
         validate_member_access_operand(expression);
+        validate_scalar_operator_operands(expression);
         validate_record_constructor_expression(expression);
         validate_call_argument_types(expression);
 
