@@ -4595,3 +4595,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   operands during semantic analysis. Contextual integer literals and aliases remain accepted, invalid categories and
   widths stop before lowering, unresolved generic operands defer, and successful compound assignment retains the
   target binding's type and origin. No syntax or ABI changed.
+- 2026-12-03: Direct-name assignment now requires an existing reassignable local binding during semantic analysis.
+  Mutable `var` locals remain valid; fixed `let` locals, parameters, and module constants receive one target diagnostic
+  before assignment compatibility or compound-operand checks. Member and index target access is unchanged. No syntax
+  or ABI changed.

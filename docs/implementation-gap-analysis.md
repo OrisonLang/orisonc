@@ -242,5 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit assignment-target mutability and addressability across `let`, `var`, parameters, fields, and indexed roots;
-  then add bounded semantic diagnostics for source writes that are not permitted by the existing language model.
+- Classify member and index assignment roots using existing access facts: mutable local storage, exclusive receivers,
+  exclusive views, dynamic-array owners, and pointer-backed unsafe paths. Reject only read-only or non-addressable
+  paths already excluded by the language and lowering models.

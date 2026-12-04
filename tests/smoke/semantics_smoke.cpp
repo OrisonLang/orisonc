@@ -15916,6 +15916,102 @@ void test_aliased_boolean_compound_assignment_failure() {
     );
 }
 
+void test_mutable_local_reassignment_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_mutable_local_reassignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function update(value: UInt32) -> UInt32",
+            "    var current: UInt32 = value",
+            "    current = value",
+            "    current += 1",
+            "    current",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_fixed_local_reassignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_fixed_local_reassignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function update(value: UInt32) -> UInt32",
+            "    let current: UInt32 = value",
+            "    current = 7",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "assignment target 'current' is not a reassignable local binding"
+    );
+}
+
+void test_fixed_local_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_fixed_local_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function update(value: UInt32) -> UInt32",
+            "    let current: UInt32 = value",
+            "    current += 1",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "assignment target 'current' is not a reassignable local binding"
+    );
+}
+
+void test_parameter_reassignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_parameter_reassignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function update(value: UInt32) -> UInt32",
+            "    value = 7",
+            "    value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "assignment target 'value' is not a reassignable local binding"
+    );
+}
+
+void test_module_constant_reassignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_module_constant_reassignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "const LIMIT: UInt32 = 1 as UInt32",
+            "function update() -> UInt32",
+            "    LIMIT = 7",
+            "    LIMIT",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "assignment target 'LIMIT' is not a reassignable local binding"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15955,6 +16051,11 @@ int main() {
     test_boolean_compound_assignment_failure();
     test_incompatible_integer_compound_assignment_failure();
     test_aliased_boolean_compound_assignment_failure();
+    test_mutable_local_reassignment_success();
+    test_fixed_local_reassignment_failure();
+    test_fixed_local_compound_assignment_failure();
+    test_parameter_reassignment_failure();
+    test_module_constant_reassignment_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

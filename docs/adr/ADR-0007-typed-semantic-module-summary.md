@@ -122,6 +122,10 @@ Compound `+=`, `-=`, `*=`, `/=`, and `%=` assignment requires compatible integer
 same contextual-literal and equal-width rules as binary integer operators. Diagnostics retain source alias names,
 unresolved generic operands defer, and successful compound assignment preserves the target binding's type and value
 origin. Plain `=` assignment retains its existing compatibility and binding-update behavior.
+Direct-name assignment requires a reassignable local binding. Mutable `var` locals remain writable; fixed `let`
+locals, parameters, and module constants now fail during semantic analysis before assignment compatibility or compound
+operand checks. The right side is still analyzed for independent errors. Member and index target access remains a
+separate path-classification concern.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through
