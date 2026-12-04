@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Complete unary scalar operator validation for `+`, `-`, `bit_not`, and `not`, including invalid Boolean negation and
-  non-integer bitwise operands, while retaining lowerer guards for malformed internal trees.
+- Audit binary scalar operand compatibility and add semantic diagnostics for invalid arithmetic, bitwise, shift, and
+  logical operands without changing the accepted grammar or mixed-width conversion rules.

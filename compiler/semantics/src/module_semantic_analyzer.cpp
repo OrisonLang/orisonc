@@ -2891,15 +2891,32 @@ private:
     }
 
     void validate_scalar_operator_operands(syntax::ExpressionSyntax const& expression) {
-        if (expression.kind == syntax::ExpressionKind::unary && expression.text == "-" && expression.left) {
+        if (expression.kind == syntax::ExpressionKind::unary && expression.left &&
+            (expression.text == "+" || expression.text == "-" || expression.text == "bit_not" ||
+             expression.text == "not")) {
             auto operand_type_name = infer_expression_type_name(*expression.left);
             auto resolved_operand_type_name = resolve_type_alias_target_name(operand_type_name);
-            if (!operand_type_name.empty() && resolved_operand_type_name.has_value() &&
-                is_integer_type_name(*resolved_operand_type_name) &&
-                !is_signed_integer_type_name(*resolved_operand_type_name)) {
+            if (operand_type_name.empty() || !resolved_operand_type_name.has_value()) {
+                return;
+            }
+
+            auto requirement = std::string {};
+            auto accepts_operand = false;
+            if (expression.text == "+" || expression.text == "bit_not") {
+                requirement = "an integer operand";
+                accepts_operand = is_integer_type_name(*resolved_operand_type_name);
+            } else if (expression.text == "-") {
+                requirement = "a signed integer operand";
+                accepts_operand = is_signed_integer_type_name(*resolved_operand_type_name);
+            } else {
+                requirement = "a Bool operand";
+                accepts_operand = *resolved_operand_type_name == "Bool";
+            }
+
+            if (!accepts_operand) {
                 diagnostics_.error(
                     expression.line,
-                    "unary operator '-' requires a signed integer operand, received '" +
+                    "unary operator '" + expression.text + "' requires " + requirement + ", received '" +
                         operand_type_name + "'"
                 );
             }

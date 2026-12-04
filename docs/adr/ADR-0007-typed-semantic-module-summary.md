@@ -105,9 +105,10 @@ comparisons and logical operators produce `Bool`. LLVM lowering selects the reso
 Unary plus follows the grammar as a typed integer identity. Parsing accepts the existing `+` token in prefix position,
 semantic and lowering type queries preserve the operand type, constant evaluation preserves the operand value, and LLVM
 emission forwards the lowered operand without introducing an instruction.
-Semantic scalar validation rejects ordered comparisons containing Boolean operands and rejects unary negation of
-unsigned integer values. Diagnostics retain source alias names and run before LLVM lowering. Boolean equality, ordered
-floating-point comparisons, and signed integer negation remain valid.
+Semantic scalar validation rejects ordered comparisons containing Boolean operands. Unary validation requires integer
+operands for `+` and `bit_not`, signed integer operands for `-`, and Boolean operands for `not`. Diagnostics retain
+source alias names and run before LLVM lowering. Boolean equality, ordered floating-point comparisons, and valid unary
+integer or Boolean operations remain unchanged. Lowering retains defensive guards for malformed internal trees.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

@@ -15407,6 +15407,24 @@ void test_integer_unary_plus_type_success() {
     assert_fixture_success(path);
 }
 
+void test_valid_unary_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_unary_operand_types.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function negate(value: Int32) -> Int32",
+            "    -value",
+            "function invert_bits(value: UInt32) -> UInt32",
+            "    bit_not value",
+            "function invert(value: Bool) -> Bool",
+            "    not value",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
 void test_ordered_boolean_comparison_failure() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_ordered_boolean_comparison.or";
     write_concurrency_fixture(
@@ -15443,6 +15461,97 @@ void test_unsigned_unary_negation_failure() {
     );
 }
 
+void test_boolean_unary_plus_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_unary_plus.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function identity(value: Bool) -> Bool",
+            "    +value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "unary operator '+' requires an integer operand, received 'Bool'"
+    );
+}
+
+void test_boolean_unary_negation_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_unary_negation.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function negate(value: Bool) -> Bool",
+            "    -value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "unary operator '-' requires a signed integer operand, received 'Bool'"
+    );
+}
+
+void test_boolean_bitwise_not_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_bitwise_not.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function invert(value: Bool) -> Bool",
+            "    bit_not value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "unary operator 'bit_not' requires an integer operand, received 'Bool'"
+    );
+}
+
+void test_integer_boolean_not_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_integer_boolean_not.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function invert(value: UInt32) -> UInt32",
+            "    not value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "unary operator 'not' requires a Bool operand, received 'UInt32'"
+    );
+}
+
+void test_aliased_boolean_unary_plus_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_aliased_boolean_unary_plus.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Flag = Bool",
+            "function identity(value: Flag) -> Flag",
+            "    +value",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "unary operator '+' requires an integer operand, received 'Flag'"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -15455,8 +15564,14 @@ int main() {
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
     test_integer_unary_plus_type_success();
+    test_valid_unary_operand_types_success();
     test_ordered_boolean_comparison_failure();
     test_unsigned_unary_negation_failure();
+    test_boolean_unary_plus_failure();
+    test_boolean_unary_negation_failure();
+    test_boolean_bitwise_not_failure();
+    test_integer_boolean_not_failure();
+    test_aliased_boolean_unary_plus_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

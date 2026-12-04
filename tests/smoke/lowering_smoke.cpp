@@ -12903,24 +12903,6 @@ void test_emit_unsafe_function_identity_return() {
     assert(result.ir_text == expected);
 }
 
-void test_reject_boolean_unary_negation_return() {
-    auto path = std::filesystem::temp_directory_path() / "orison_lowering_boolean_unary_negation.or";
-    auto result = lower_source(
-        path,
-        "package demo.lowering\n"
-        "\n"
-        "function negate(value: Bool) -> Bool\n"
-        "    -value\n"
-    );
-
-    assert(result.has_errors());
-    assert(result.diagnostics.entries().size() == 1);
-    assert(
-        result.diagnostics.entries().front().message ==
-        "lowering does not yet support this return expression: unsupported operator: -"
-    );
-}
-
 void test_emit_scalar_thread_join_expression() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_thread_expression.or";
     auto result = lower_source(
@@ -16573,7 +16555,6 @@ auto main() -> int {
     test_emit_left_nested_and_or_short_circuit_boolean_return();
     test_emit_left_nested_or_and_short_circuit_boolean_return();
     test_reject_short_circuit_rhs_ownership_transfer();
-    test_reject_boolean_unary_negation_return();
     test_emit_ternary_expression_returns();
     test_emit_final_if_expression_returns();
     test_emit_final_if_branch_local_bindings();

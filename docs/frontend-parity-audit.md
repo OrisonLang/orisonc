@@ -4579,3 +4579,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   semantic analysis with operand-specific diagnostics. Direct returns, final `if`, final `switch`, pipeline, driver,
   and cleanup-report boundaries pin the earlier failure stage. Boolean equality, ordered floating-point comparisons,
   and signed negation remain valid. No syntax or ABI changed.
+- 2026-12-03: All source unary operators now validate operand categories during semantic analysis. Unary `+` and
+  `bit_not` require integers, unary `-` requires signed integers, and `not` requires `Bool`. Diagnostics preserve source
+  alias names; malformed internal trees still meet defensive lowering guards. No syntax or ABI changed.
