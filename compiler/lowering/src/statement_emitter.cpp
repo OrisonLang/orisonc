@@ -1568,6 +1568,7 @@ auto lower_assignment_target(
 
     auto const& base_expression = *path.base_expression;
     auto binding = session.state.mutable_bindings.find(base_expression.text);
+    auto addressable_binding = session.state.addressable_bindings.find(base_expression.text);
     auto source_type = session.state.source_type_names.find(base_expression.text);
     if (source_type == session.state.source_type_names.end()) {
         diagnostics.error(
@@ -1603,11 +1604,16 @@ auto lower_assignment_target(
         current_pointer = std::move(lowered_base->value);
         current_source_type_name = std::move(*pointee_source_type);
     } else {
-        if (binding == session.state.mutable_bindings.end()) {
+        if (binding != session.state.mutable_bindings.end()) {
+            current_pointer = binding->second.storage;
+        } else if (base_expression.text == "this" &&
+                   session.state.exclusive_receiver_bindings.contains(base_expression.text) &&
+                   addressable_binding != session.state.addressable_bindings.end()) {
+            current_pointer = addressable_binding->second.storage;
+        } else {
             diagnostics.error(target.line, "lowering assignment target is not a mutable local");
             return std::nullopt;
         }
-        current_pointer = binding->second.storage;
     }
 
     return lower_aggregate_assignment_target_path(

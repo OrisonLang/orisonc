@@ -1,0 +1,18 @@
+package examples.methods
+
+record Counter
+    value: Int64
+
+extend Counter
+    function reset(this: exclusive This) -> Unit
+        this.value = 0
+
+    function current(this: shared This) -> Int64
+        this.value
+
+function main() -> UInt32
+    var counter = Counter(7)
+    counter.reset()
+    switch counter.current()
+        0 => 0 as UInt32
+        default => 1 as UInt32

@@ -4603,3 +4603,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   constants during semantic analysis. Exclusive receivers and views, mutable locals, owned roots, and pointer-backed
   unsafe paths retain their existing behavior. Fixed `let` bindings are not interpreted as deep immutability. No
   syntax or ABI changed.
+- 2026-12-04: Exclusive record receiver methods now use a pointer receiver ABI and bind `this` directly to caller-owned
+  aggregate storage. Field assignment through `this` mutates the caller-visible record; shared record receivers remain
+  by value and read-only. Backend and compile-link-run coverage pin the tour-defined mutation model. No syntax changed.

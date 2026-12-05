@@ -914,7 +914,7 @@ int main() {
     assert(context.methods[1].signature.symbol_name == "method.Box_UInt32_.reset");
     assert(context.methods[1].signature.return_type == "void");
     assert(context.methods[1].signature.parameter_types.size() == 1);
-    assert(context.methods[1].signature.parameter_types[0] == "%record.Box_UInt32_");
+    assert(context.methods[1].signature.parameter_types[0] == "ptr");
     assert(context.methods[2].receiver_type_name == "UInt32");
     assert(context.methods[2].method_name == "identity");
     assert(context.methods[2].signature.symbol_name == "method.UInt32.identity");

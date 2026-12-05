@@ -3061,13 +3061,25 @@ void emit_function_body(
         }
         if (is_exclusive_receiver_parameter(function, function.parameters[index]) &&
             signature.parameter_types[index] == "ptr") {
-            state.addressable_bindings[function.parameters[index].name] = AddressableBinding {
-                .type = LoweredType {
-                    .type = std::string {dynamic_array_descriptor_llvm_type()},
-                    .signedness = IntegerSignedness::not_integer,
-                },
-                .storage = llvm_local_value_name(function.parameters[index].name),
-            };
+            auto addressable_receiver_type = std::optional<std::string> {};
+            auto const& receiver_source_type =
+                state.source_type_names.at(function.parameters[index].name);
+            auto sequence = dynamic_sequence_source_type(receiver_source_type);
+            if (sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array) {
+                addressable_receiver_type = std::string {dynamic_array_descriptor_llvm_type()};
+            } else if (auto record = context.lowering.records.find(receiver_source_type);
+                       record != context.lowering.records.end()) {
+                addressable_receiver_type = record->second.llvm_type_name;
+            }
+            if (addressable_receiver_type.has_value()) {
+                state.addressable_bindings[function.parameters[index].name] = AddressableBinding {
+                    .type = LoweredType {
+                        .type = std::move(*addressable_receiver_type),
+                        .signedness = IntegerSignedness::not_integer,
+                    },
+                    .storage = llvm_local_value_name(function.parameters[index].name),
+                };
+            }
         } else {
             bind_addressable_aggregate_value(
                 function.parameters[index].name,

@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Lower field assignment through an `exclusive This` receiver using the existing addressable receiver storage, then add
-  compile-link-run coverage for the tour-defined mutation model while retaining semantic rejection for `shared This`.
+- Extend pointer-backed exclusive record method calls from named receivers to addressable member and index projections,
+  then add compile-link-run coverage proving nested caller-visible mutation without widening shared access.

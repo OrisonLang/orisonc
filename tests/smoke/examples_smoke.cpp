@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 190> {
+    constexpr auto backend_examples = std::array<std::string_view, 191> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -159,6 +159,7 @@ auto main() -> int {
         "local_switch_aggregate_field_assignment.or",
         "local_branch_nested_array_assignment.or",
         "local_switch_nested_array_assignment.or",
+        "exclusive_receiver_field_assignment_main.or",
         "local_helper_aggregate_access.or",
         "local_aggregate_parameter_access.or",
         "local_call_argument_aggregate_scalar.or",

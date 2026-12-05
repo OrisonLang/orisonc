@@ -294,8 +294,13 @@ auto lower_call_arguments_impl(
             receiver_expression->kind == syntax::ExpressionKind::name) {
             auto sequence = dynamic_sequence_source_type(*expected_receiver_source_type);
             auto storage = aggregate_storage_for_name(receiver_expression->text, session.state);
-            if (sequence.has_value() &&
-                sequence->kind == DynamicSequenceKind::dynamic_array &&
+            auto const is_addressable_receiver =
+                (sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array) ||
+                context.lowering.records.contains(std::string {*expected_receiver_source_type});
+            auto receiver_source_type = session.state.source_type_names.find(receiver_expression->text);
+            if (is_addressable_receiver &&
+                receiver_source_type != session.state.source_type_names.end() &&
+                receiver_source_type->second == *expected_receiver_source_type &&
                 storage.has_value()) {
                 lowered_receiver = LoweredExpression {
                     .type = "ptr",

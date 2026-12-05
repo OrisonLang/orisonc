@@ -130,6 +130,9 @@ Member and index assignment resolves a named root through the current binding an
 `shared` access fail as read-only, including shared receivers and shared views; constant roots fail as non-writable
 storage. Exclusive receivers, exclusive views, mutable locals, owned roots, and pointer-backed unsafe paths remain
 eligible for their existing semantic and lowering checks. A fixed `let` binding is not treated as deep immutability.
+Lowering passes exclusive record receivers by pointer, binds `this` to that addressable caller storage, and permits the
+semantically approved member assignment path to store through it. Shared record receiver ABI and rejection are
+unchanged.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

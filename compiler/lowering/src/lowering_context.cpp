@@ -165,14 +165,15 @@ auto has_lowerable_dynamic_array_receiver(syntax::TypeSyntax const& receiver_typ
     return sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
 }
 
-void lower_exclusive_dynamic_array_receiver_pointer(
+void lower_exclusive_addressable_receiver_pointer(
     syntax::TypeSyntax const& receiver_type,
     syntax::FunctionSyntax const& method,
     LoweredFunctionSignature& signature
 ) {
     if (!has_exclusive_receiver_parameter(method) ||
-        !has_lowerable_dynamic_array_receiver(receiver_type) ||
-        signature.parameter_types.empty()) {
+        signature.parameter_types.empty() ||
+        (!has_lowerable_dynamic_array_receiver(receiver_type) &&
+         !signature.parameter_types.front().starts_with("%record."))) {
         return;
     }
     signature.parameter_types.front() = "ptr";
@@ -4283,7 +4284,7 @@ auto lower_method_signature(
         choices,
         type_aliases
     );
-    lower_exclusive_dynamic_array_receiver_pointer(receiver_type, method, signature);
+    lower_exclusive_addressable_receiver_pointer(receiver_type, method, signature);
     return signature;
 }
 

@@ -25,9 +25,10 @@ parameters, while replacing the first concrete receiver parameter with `ptr`. Sl
 receiver is `shared This` or `exclusive This`. Bare owned `This` receivers are outside this ABI slice.
 
 The thunk adapts erased storage to the concrete method receiver ABI. Shared scalar and record receivers load their
-value from erased storage. Pointer-native receivers forward the erased pointer directly. Production coverage proves
-this path for an exclusive `Pointer<UInt32>` implementation. Exclusive by-value receivers remain blocked until their
-concrete method ABI preserves mutation through a pointer.
+value from erased storage. Pointer-native receivers forward the erased pointer directly. Exclusive record and
+DynamicArray methods now use that pointer-native concrete ABI, preserving mutation in caller-owned storage. Production
+coverage also proves this path for an exclusive `Pointer<UInt32>` implementation. Exclusive scalar receivers remain
+by value and are not emit-ready interface slots.
 
 Lowering emits one private immutable array of thunk pointers for each table whose complete slot set is emit-ready.
 Lowering also provides internal emitters that construct the borrowed pair from addressable concrete storage and a
