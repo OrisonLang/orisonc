@@ -126,6 +126,10 @@ Direct-name assignment requires a reassignable local binding. Mutable `var` loca
 locals, parameters, and module constants now fail during semantic analysis before assignment compatibility or compound
 operand checks. The right side is still analyzed for independent errors. Member and index target access remains a
 separate path-classification concern.
+Member and index assignment resolves a named root through the current binding and declared parameter type. Roots with
+`shared` access fail as read-only, including shared receivers and shared views; constant roots fail as non-writable
+storage. Exclusive receivers, exclusive views, mutable locals, owned roots, and pointer-backed unsafe paths remain
+eligible for their existing semantic and lowering checks. A fixed `let` binding is not treated as deep immutability.
 Control-flow condition validation expands cycle-safe aliases and requires the resolved type to be `Bool` for `if`,
 `guard`, `while`, and trailing `repeat while` conditions. Scalar switch value-pattern compatibility and Boolean
 exhaustiveness use resolved aliases, while diagnostics retain source alias names. Switch literal casts lower through

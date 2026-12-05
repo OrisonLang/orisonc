@@ -242,6 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Classify member and index assignment roots using existing access facts: mutable local storage, exclusive receivers,
-  exclusive views, dynamic-array owners, and pointer-backed unsafe paths. Reject only read-only or non-addressable
-  paths already excluded by the language and lowering models.
+- Lower field assignment through an `exclusive This` receiver using the existing addressable receiver storage, then add
+  compile-link-run coverage for the tour-defined mutation model while retaining semantic rejection for `shared This`.

@@ -16012,6 +16012,117 @@ void test_module_constant_reassignment_failure() {
     );
 }
 
+void test_shared_receiver_field_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_shared_receiver_field_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "record Counter",
+            "    value: UInt32",
+            "extend Counter",
+            "    function reset(this: shared This) -> Unit",
+            "        this.value = 0",
+            "        return",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        6,
+        "assignment target root 'this' has read-only shared access"
+    );
+}
+
+void test_exclusive_receiver_field_assignment_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_exclusive_receiver_field_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "record Counter",
+            "    value: UInt32",
+            "extend Counter",
+            "    function reset(this: exclusive This) -> Unit",
+            "        this.value = 0",
+            "        return",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_shared_view_index_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_shared_view_index_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function write_first(values: shared View<UInt32>) -> Unit",
+            "    values[0] = 7",
+            "    return",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "assignment target root 'values' has read-only shared access"
+    );
+}
+
+void test_exclusive_view_index_assignment_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_exclusive_view_index_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "function write_first(values: exclusive View<UInt32>) -> Unit",
+            "    values[0] = 7",
+            "    return",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_pointer_backed_field_assignment_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_pointer_backed_field_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "record Counter",
+            "    value: UInt32",
+            "unsafe function reset(counter: Pointer<Counter>) -> Unit",
+            "    counter.value = 0",
+            "    return",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_module_constant_index_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_module_constant_index_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.assignment",
+        {
+            "const VALUES: Array<UInt32, 2> = [1 as UInt32, 2 as UInt32]",
+            "function update() -> Unit",
+            "    VALUES[0] = 7",
+            "    return",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "assignment target root 'VALUES' is not writable storage"
+    );
+}
+
 }  // namespace
 
 int main() {
@@ -16056,6 +16167,12 @@ int main() {
     test_fixed_local_compound_assignment_failure();
     test_parameter_reassignment_failure();
     test_module_constant_reassignment_failure();
+    test_shared_receiver_field_assignment_failure();
+    test_exclusive_receiver_field_assignment_success();
+    test_shared_view_index_assignment_failure();
+    test_exclusive_view_index_assignment_success();
+    test_pointer_backed_field_assignment_success();
+    test_module_constant_index_assignment_failure();
     test_await_inside_async_function_success();
     test_await_async_call_value_success();
     test_await_outside_async_function_failure();

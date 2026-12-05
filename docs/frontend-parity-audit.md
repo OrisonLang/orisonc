@@ -4599,3 +4599,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   Mutable `var` locals remain valid; fixed `let` locals, parameters, and module constants receive one target diagnostic
   before assignment compatibility or compound-operand checks. Member and index target access is unchanged. No syntax
   or ABI changed.
+- 2026-12-04: Member and index assignment now rejects named roots with `shared` access and projections rooted in module
+  constants during semantic analysis. Exclusive receivers and views, mutable locals, owned roots, and pointer-backed
+  unsafe paths retain their existing behavior. Fixed `let` bindings are not interpreted as deep immutability. No
+  syntax or ABI changed.

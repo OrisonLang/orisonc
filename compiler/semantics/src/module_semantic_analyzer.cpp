@@ -7260,7 +7260,7 @@ private:
         if (statement.kind == syntax::StatementKind::assignment_statement) {
             analyze_expression(statement.assignment_target, in_async_function, true);
 
-            auto assignment_target_is_reassignable = true;
+            auto assignment_target_is_writable = true;
             if (statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 auto const* binding = find_binding(statement.assignment_target.text);
                 if (binding != nullptr && !binding->mutable_binding) {
@@ -7269,7 +7269,45 @@ private:
                         "assignment target '" + statement.assignment_target.text +
                             "' is not a reassignable local binding"
                     );
-                    assignment_target_is_reassignable = false;
+                    assignment_target_is_writable = false;
+                }
+            } else {
+                auto const* root = &statement.assignment_target;
+                while ((root->kind == syntax::ExpressionKind::member_access ||
+                        root->kind == syntax::ExpressionKind::index_access) &&
+                       root->left) {
+                    root = root->left.get();
+                }
+
+                if (root->kind == syntax::ExpressionKind::name) {
+                    auto const* binding = find_binding(root->text);
+                    if (binding != nullptr) {
+                        auto access_type_name = binding->type_name;
+                        if (binding->parameter_binding && current_function_parameters_ != nullptr) {
+                            for (auto const& parameter : *current_function_parameters_) {
+                                if (parameter.name == binding->name) {
+                                    access_type_name = render_type_name(parameter.type);
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (access_type_name.rfind("shared.", 0) == 0) {
+                            diagnostics_.error(
+                                statement.line,
+                                "assignment target root '" + root->text +
+                                    "' has read-only shared access"
+                            );
+                            assignment_target_is_writable = false;
+                        } else if (binding->module_constant) {
+                            diagnostics_.error(
+                                statement.line,
+                                "assignment target root '" + root->text +
+                                    "' is not writable storage"
+                            );
+                            assignment_target_is_writable = false;
+                        }
+                    }
                 }
             }
 
@@ -7281,7 +7319,7 @@ private:
             analyze_expression(statement.expression, in_async_function);
             auto expression_value_origin = infer_expression_value_origin(statement.expression);
             auto assignment_type_mismatch = false;
-            if (assignment_target_is_reassignable && statement.assignment_operator != "=") {
+            if (assignment_target_is_writable && statement.assignment_operator != "=") {
                 auto value_type_name = infer_expression_type_name(statement.expression);
                 auto resolved_target_type_name = resolve_type_alias_target_name(target_type_name);
                 auto resolved_value_type_name = resolve_type_alias_target_name(value_type_name);
@@ -7328,7 +7366,7 @@ private:
                     }
                 }
             }
-            if (assignment_target_is_reassignable && statement.assignment_operator == "=" &&
+            if (assignment_target_is_writable && statement.assignment_operator == "=" &&
                 !is_async_boundary_value_origin(expression_value_origin) &&
                 !assignment_type_mismatch) {
                 auto read_result_type_mismatch = validate_read_result_type(
@@ -7369,7 +7407,7 @@ private:
                 assignment_type_mismatch = assignment_type_mismatch || read_result_type_mismatch;
             }
 
-            if (assignment_target_is_reassignable && statement.assignment_operator == "=" &&
+            if (assignment_target_is_writable && statement.assignment_operator == "=" &&
                 statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 if (!assignment_type_mismatch) {
                     update_binding(
