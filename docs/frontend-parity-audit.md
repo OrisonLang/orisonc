@@ -4613,3 +4613,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-05: Exclusive record method calls now pass a checked element pointer for addressable DynamicArray index
   projections. Lowering preserves ownership checks, traps an invalid index before dispatch, and exposes mutations
   through the owning descriptor. Compile-link-run and IR coverage use only existing source syntax. No syntax changed.
+- 2026-12-05: Record-owned DynamicArray fields compose with fixed-array projections inside each element for exclusive
+  receiver calls. Runtime coverage proves caller-visible mutation; separate fixtures prove outer descriptor and inner
+  fixed-array bounds failure. Existing automatic nested cleanup remains active. No compiler, syntax, or ABI changed.

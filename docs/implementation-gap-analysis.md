@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Exercise exclusive receiver mutation through a DynamicArray field nested in a record and through aggregate
-  projections inside its element, validating that the generalized address path preserves bounds and ownership checks.
+- Audit shared record receiver calls on addressable DynamicArray elements. The source model defines non-mutating
+  shared access, while current by-value receiver lowering must not copy ownership-bearing record state unsafely.

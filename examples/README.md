@@ -323,6 +323,9 @@ The numbered `tour_*.or` files split `ORISON_TOUR.md` into focused examples:
 | `exclusive_receiver_projection_assignment_main.or` | exclusive receiver mutation through member/fixed-array projections | backend |
 | `exclusive_receiver_dynamic_array_element_main.or` | exclusive receiver mutation through a checked DynamicArray element projection | backend |
 | `exclusive_receiver_dynamic_array_element_out_of_bounds_main.or` | DynamicArray exclusive receiver bounds failure | backend |
+| `exclusive_receiver_nested_dynamic_array_projection_main.or` | exclusive receiver mutation through nested DynamicArray and fixed-array projections | backend |
+| `exclusive_receiver_nested_dynamic_array_outer_out_of_bounds_main.or` | nested exclusive receiver DynamicArray bounds failure | backend |
+| `exclusive_receiver_nested_dynamic_array_inner_out_of_bounds_main.or` | nested exclusive receiver fixed-array bounds failure | backend |
 | `local_branch_inferred_aggregate_let.or` | branch-local inferred immutable aggregate `let` bindings | backend |
 | `local_nested_aggregate_let.or` | immutable nested aggregate `let` bindings | backend |
 | `local_array_for.or` | non-literal fixed-array iteration | backend |

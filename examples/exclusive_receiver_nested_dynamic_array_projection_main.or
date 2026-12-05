@@ -1,0 +1,25 @@
+package examples.methods
+
+record Counter
+    value: Int64
+
+record Bank
+    counters: Array<Counter, 2>
+
+record Registry
+    banks: DynamicArray<Bank>
+
+extend Counter
+    function reset(this: exclusive This) -> Unit
+        this.value = 0
+
+function main() -> UInt32
+    var banks: DynamicArray<Bank> = DynamicArray()
+    banks.push(Bank([Counter(7), Counter(9)]))
+    var registry = Registry(banks)
+    let bank_index = 0 as UInt64
+    let counter_index = 1 as UInt64
+    registry.banks[bank_index].counters[counter_index].reset()
+    switch registry.banks[bank_index].counters[counter_index].value
+        0 => 0 as UInt32
+        default => 1 as UInt32

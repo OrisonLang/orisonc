@@ -4274,3 +4274,6 @@ representation.
 - 2026-12-05 Exclusive record methods can receive an addressable DynamicArray element. Lowering reuses descriptor
   loading, length bounds checks, element GEP emission, and ownership state before passing the element pointer. Mutation
   is visible through the owning DynamicArray, and an invalid index traps before method dispatch. No syntax changed.
+- 2026-12-05 The same receiver path composes through a record-owned DynamicArray and fixed-array projections inside
+  each element. The descriptor check precedes the fixed-array check, the final element pointer reaches the exclusive
+  method, and nested owner cleanup remains automatic. Coverage required no compiler or ABI change.

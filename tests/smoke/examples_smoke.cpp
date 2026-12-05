@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 194> {
+    constexpr auto backend_examples = std::array<std::string_view, 197> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -163,6 +163,9 @@ auto main() -> int {
         "exclusive_receiver_projection_assignment_main.or",
         "exclusive_receiver_dynamic_array_element_main.or",
         "exclusive_receiver_dynamic_array_element_out_of_bounds_main.or",
+        "exclusive_receiver_nested_dynamic_array_projection_main.or",
+        "exclusive_receiver_nested_dynamic_array_outer_out_of_bounds_main.or",
+        "exclusive_receiver_nested_dynamic_array_inner_out_of_bounds_main.or",
         "local_helper_aggregate_access.or",
         "local_aggregate_parameter_access.or",
         "local_call_argument_aggregate_scalar.or",
@@ -285,6 +288,46 @@ auto main() -> int {
     assert(
         dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
             "call void @__orison_dynamic_array_bounds_failed()\n  unreachable"
+        ) != std::string::npos
+    );
+
+    auto nested_dynamic_array_receiver_ir = pipeline.emit_llvm(
+        examples / "exclusive_receiver_nested_dynamic_array_projection_main.or"
+    );
+    assert(!nested_dynamic_array_receiver_ir.has_errors());
+    assert(
+        nested_dynamic_array_receiver_ir.ir_text.find(
+            "exclusive_receiver.dynamic_array.in_bounds"
+        ) != std::string::npos
+    );
+    assert(
+        nested_dynamic_array_receiver_ir.ir_text.find(
+            "fixed_array.index.in_bounds"
+        ) != std::string::npos
+    );
+    assert(
+        nested_dynamic_array_receiver_ir.ir_text.find(
+            "call void @__orison_method.examples.methods.Counter.reset(ptr "
+        ) != std::string::npos
+    );
+
+    auto nested_dynamic_array_outer_bounds_ir = pipeline.emit_llvm(
+        examples / "exclusive_receiver_nested_dynamic_array_outer_out_of_bounds_main.or"
+    );
+    assert(!nested_dynamic_array_outer_bounds_ir.has_errors());
+    assert(
+        nested_dynamic_array_outer_bounds_ir.ir_text.find(
+            "exclusive_receiver.dynamic_array.out_of_bounds"
+        ) != std::string::npos
+    );
+
+    auto nested_dynamic_array_inner_bounds_ir = pipeline.emit_llvm(
+        examples / "exclusive_receiver_nested_dynamic_array_inner_out_of_bounds_main.or"
+    );
+    assert(!nested_dynamic_array_inner_bounds_ir.has_errors());
+    assert(
+        nested_dynamic_array_inner_bounds_ir.ir_text.find(
+            "fixed_array.index.out_of_bounds"
         ) != std::string::npos
     );
 
