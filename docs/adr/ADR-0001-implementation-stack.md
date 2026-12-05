@@ -215,7 +215,9 @@ analysis, and lowering components.
   that receiver has a supported LLVM representation. Shared record receivers remain by value. Exclusive record
   receivers use a pointer to caller-owned addressable storage, allowing field assignment to mutate the caller-visible
   record. Exclusive DynamicArray receivers use the same pointer-backed policy. Scalar receivers retain their existing
-  ABI. Record receiver methods can return fixed-size arrays that participate in `for` iterable recovery.
+  ABI. Named record receivers and record receivers reached through addressable member or fixed-array index projections
+  pass their existing storage address. Computed fixed-array indices retain the standard bounds-failure control flow.
+  Record receiver methods can return fixed-size arrays that participate in `for` iterable recovery.
 - Raw/MMIO intrinsics now have an initial LLVM backend path for the pointer-proven subset: `raw_read` and
   `volatile_read` emit loads, `raw_write` and `volatile_write` emit stores, `volatile_*` marks the access volatile,
   and `raw_offset` emits `getelementptr` when the source is a known `Pointer<T>`. `Address` operands are converted to

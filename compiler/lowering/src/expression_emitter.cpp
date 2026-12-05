@@ -2478,6 +2478,64 @@ auto lower_pointer_record_field_address(
     return lower_pointer_to_address(cursor->pointer, session, output);
 }
 
+auto lower_addressable_aggregate_projection_pointer_impl(
+    syntax::ExpressionSyntax const& expression,
+    std::string_view expected_source_type_name,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> std::optional<LoweredExpression> {
+    auto path = collect_named_aggregate_path(expression);
+    if (!path.has_value() || path->base_expression == nullptr) {
+        return std::nullopt;
+    }
+
+    auto const& base_expression = *path->base_expression;
+    auto storage = named_aggregate_storage_for_name(base_expression.text, session.state);
+    if (!storage.has_value() || !storage->source_type_name.has_value()) {
+        return std::nullopt;
+    }
+    auto cursor = initialize_aggregate_path_cursor(
+        std::move(storage->storage),
+        std::move(*storage->source_type_name),
+        context.lowering
+    );
+    if (!cursor.has_value()) {
+        record_expression_lowering_failure(
+            session.failures,
+            ExpressionLoweringFailureReason::unsupported_aggregate_path,
+            "exclusive receiver source layout"
+        );
+        return std::nullopt;
+    }
+
+    for (auto const& step : path->steps) {
+        if (!advance_address_of_aggregate_path_step(
+                *cursor,
+                step,
+                context,
+                session.failures,
+                session,
+                output
+            )) {
+            return std::nullopt;
+        }
+    }
+    if (cursor->source_type_name != expected_source_type_name) {
+        record_expression_lowering_failure(
+            session.failures,
+            ExpressionLoweringFailureReason::unsupported_aggregate_path,
+            "exclusive receiver projected type"
+        );
+        return std::nullopt;
+    }
+    return LoweredExpression {
+        .type = "ptr",
+        .value = std::move(cursor->pointer),
+        .signedness = IntegerSignedness::not_integer,
+    };
+}
+
 auto lower_address_of_intrinsic(
     syntax::ExpressionSyntax const& expression,
     std::string_view expected_llvm_type,
@@ -5809,6 +5867,23 @@ auto lowered_expression(
 }
 
 }  // namespace
+
+auto lower_addressable_aggregate_projection_pointer(
+    syntax::ExpressionSyntax const& expression,
+    std::string_view expected_source_type_name,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> std::optional<LoweredExpression> {
+    reset_expression_lowering_failure(session.failures);
+    return lower_addressable_aggregate_projection_pointer_impl(
+        expression,
+        expected_source_type_name,
+        context,
+        session,
+        output
+    );
+}
 
 auto lower_expression(
     syntax::ExpressionSyntax const& expression,

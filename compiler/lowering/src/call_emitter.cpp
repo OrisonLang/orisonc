@@ -290,23 +290,31 @@ auto lower_call_arguments_impl(
         auto lowered_receiver = std::optional<LoweredExpression> {};
         auto expected_receiver_source_type = expected_source_type_for_parameter(0);
         if (function.parameter_types.front() == "ptr" &&
-            expected_receiver_source_type.has_value() &&
-            receiver_expression->kind == syntax::ExpressionKind::name) {
+            expected_receiver_source_type.has_value()) {
             auto sequence = dynamic_sequence_source_type(*expected_receiver_source_type);
-            auto storage = aggregate_storage_for_name(receiver_expression->text, session.state);
             auto const is_addressable_receiver =
                 (sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array) ||
                 context.lowering.records.contains(std::string {*expected_receiver_source_type});
-            auto receiver_source_type = session.state.source_type_names.find(receiver_expression->text);
-            if (is_addressable_receiver &&
-                receiver_source_type != session.state.source_type_names.end() &&
-                receiver_source_type->second == *expected_receiver_source_type &&
-                storage.has_value()) {
-                lowered_receiver = LoweredExpression {
-                    .type = "ptr",
-                    .value = std::move(*storage),
-                    .signedness = IntegerSignedness::not_integer,
-                };
+            if (is_addressable_receiver && receiver_expression->kind == syntax::ExpressionKind::name) {
+                auto storage = aggregate_storage_for_name(receiver_expression->text, session.state);
+                auto receiver_source_type = session.state.source_type_names.find(receiver_expression->text);
+                if (receiver_source_type != session.state.source_type_names.end() &&
+                    receiver_source_type->second == *expected_receiver_source_type &&
+                    storage.has_value()) {
+                    lowered_receiver = LoweredExpression {
+                        .type = "ptr",
+                        .value = std::move(*storage),
+                        .signedness = IntegerSignedness::not_integer,
+                    };
+                }
+            } else if (is_addressable_receiver) {
+                lowered_receiver = lower_addressable_aggregate_projection_pointer(
+                    *receiver_expression,
+                    *expected_receiver_source_type,
+                    context,
+                    session,
+                    output
+                );
             }
         }
         if (!lowered_receiver.has_value()) {

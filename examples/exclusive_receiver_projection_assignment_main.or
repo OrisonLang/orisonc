@@ -1,0 +1,27 @@
+package examples.methods
+
+record Counter
+    value: Int64
+
+record Wrapper
+    counter: Counter
+
+record Shelf
+    counters: Array<Counter, 2>
+
+extend Counter
+    function reset(this: exclusive This) -> Unit
+        this.value = 0
+
+    function current(this: shared This) -> Int64
+        this.value
+
+function main() -> UInt32
+    var wrapper = Wrapper(Counter(7))
+    var shelf = Shelf([Counter(8), Counter(9)])
+    let index = 1 as UInt64
+    wrapper.counter.reset()
+    shelf.counters[index].reset()
+    switch wrapper.counter.current() + shelf.counters[index].current()
+        0 => 0 as UInt32
+        default => 1 as UInt32

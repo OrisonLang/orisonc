@@ -4606,3 +4606,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-04: Exclusive record receiver methods now use a pointer receiver ABI and bind `this` directly to caller-owned
   aggregate storage. Field assignment through `this` mutates the caller-visible record; shared record receivers remain
   by value and read-only. Backend and compile-link-run coverage pin the tour-defined mutation model. No syntax changed.
+- 2026-12-05: Exclusive record method calls now pass caller-owned storage reached through addressable member and
+  fixed-array index projections. Computed fixed-array indices emit the existing bounds check before dispatch, and
+  mutations remain visible through the enclosing record or array. Shared receiver behavior is unchanged. No syntax or
+  ABI changed.

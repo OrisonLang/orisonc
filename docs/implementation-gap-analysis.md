@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Extend pointer-backed exclusive record method calls from named receivers to addressable member and index projections,
-  then add compile-link-run coverage proving nested caller-visible mutation without widening shared access.
+- Lower pointer-backed exclusive record method calls on record elements reached through `DynamicArray` indexing, using
+  descriptor bounds and element-address projection while preserving caller-visible mutation and ownership checks.

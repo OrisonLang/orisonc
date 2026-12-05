@@ -320,6 +320,7 @@ The numbered `tour_*.or` files split `ORISON_TOUR.md` into focused examples:
 | `local_record_method_aggregate_access.or` | record-method-returned aggregate field/index access | backend |
 | `local_member_receiver_method_aggregate_access.or` | member/index receiver method-returned aggregate access | backend |
 | `exclusive_receiver_field_assignment_main.or` | caller-visible record field mutation through `exclusive This` | backend |
+| `exclusive_receiver_projection_assignment_main.or` | exclusive receiver mutation through member/fixed-array projections | backend |
 | `local_branch_inferred_aggregate_let.or` | branch-local inferred immutable aggregate `let` bindings | backend |
 | `local_nested_aggregate_let.or` | immutable nested aggregate `let` bindings | backend |
 | `local_array_for.or` | non-literal fixed-array iteration | backend |
