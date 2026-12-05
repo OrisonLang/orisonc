@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 192> {
+    constexpr auto backend_examples = std::array<std::string_view, 194> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -161,6 +161,8 @@ auto main() -> int {
         "local_switch_nested_array_assignment.or",
         "exclusive_receiver_field_assignment_main.or",
         "exclusive_receiver_projection_assignment_main.or",
+        "exclusive_receiver_dynamic_array_element_main.or",
+        "exclusive_receiver_dynamic_array_element_out_of_bounds_main.or",
         "local_helper_aggregate_access.or",
         "local_aggregate_parameter_access.or",
         "local_call_argument_aggregate_scalar.or",
@@ -254,6 +256,37 @@ auto main() -> int {
         assert(!backend.has_errors());
         assert(!backend.object_bytes.empty());
     }
+
+    auto dynamic_array_receiver_ir = pipeline.emit_llvm(
+        examples / "exclusive_receiver_dynamic_array_element_main.or"
+    );
+    assert(!dynamic_array_receiver_ir.has_errors());
+    assert(
+        dynamic_array_receiver_ir.ir_text.find(
+            "getelementptr %record.Counter, ptr %exclusive_receiver.dynamic_array"
+        ) != std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_ir.ir_text.find(
+            "call void @__orison_method.examples.methods.Counter.reset(ptr "
+            "%exclusive_receiver.dynamic_array"
+        ) != std::string::npos
+    );
+
+    auto dynamic_array_receiver_out_of_bounds_ir = pipeline.emit_llvm(
+        examples / "exclusive_receiver_dynamic_array_element_out_of_bounds_main.or"
+    );
+    assert(!dynamic_array_receiver_out_of_bounds_ir.has_errors());
+    assert(
+        dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
+            "exclusive_receiver.dynamic_array.out_of_bounds"
+        ) != std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
+            "call void @__orison_dynamic_array_bounds_failed()\n  unreachable"
+        ) != std::string::npos
+    );
 
     auto tail_call_ir = pipeline.emit_llvm(examples / "tour_07_recursion.or");
     assert(!tail_call_ir.has_errors());

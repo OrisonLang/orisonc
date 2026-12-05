@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Lower pointer-backed exclusive record method calls on record elements reached through `DynamicArray` indexing, using
-  descriptor bounds and element-address projection while preserving caller-visible mutation and ownership checks.
+- Exercise exclusive receiver mutation through a DynamicArray field nested in a record and through aggregate
+  projections inside its element, validating that the generalized address path preserves bounds and ownership checks.

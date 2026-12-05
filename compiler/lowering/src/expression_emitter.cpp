@@ -2509,7 +2509,98 @@ auto lower_addressable_aggregate_projection_pointer_impl(
         return std::nullopt;
     }
 
+    auto owner_name = base_expression.text;
     for (auto const& step : path->steps) {
+        if (step.kind == AggregatePathStepKind::index &&
+            dynamic_array_element_source_type_name(cursor->source_type_name).has_value()) {
+            if (step.index_expression == nullptr) {
+                return std::nullopt;
+            }
+            if (is_owned_binding_consumed(session.state.ownership_transfers, owner_name)) {
+                record_use_after_move_failure(session.failures, owner_name);
+                return std::nullopt;
+            }
+            auto plan = plan_dynamic_array_descriptor_cleanup(
+                owner_name,
+                cursor->source_type_name,
+                context.lowering
+            );
+            if (!plan.has_value()) {
+                return std::nullopt;
+            }
+            auto lowered_index = lowered_expression(
+                *step.index_expression,
+                "i64",
+                IntegerSignedness::unsigned_integer,
+                context,
+                session,
+                output
+            );
+            if (!lowered_index.has_value()) {
+                return std::nullopt;
+            }
+
+            auto prefix = "%exclusive_receiver.dynamic_array" +
+                std::to_string(session.state.next_temporary_index++);
+            output << emit_dynamic_array_descriptor_load(prefix + ".descriptor", cursor->pointer);
+            output << emit_dynamic_array_descriptor_field_projection(
+                prefix + ".length",
+                prefix + ".descriptor",
+                DynamicArrayDescriptorField::length
+            );
+            output << emit_dynamic_array_bounds_check(
+                prefix + ".in_bounds",
+                lowered_index->value,
+                prefix + ".length",
+                DynamicArrayBoundsCheckKind::index_within_length
+            );
+            auto block_index = next_llvm_block_index(session.state.next_block_index);
+            auto value_block = llvm_block_name(
+                "exclusive_receiver.dynamic_array.in_bounds",
+                block_index
+            );
+            auto failure_block = llvm_block_name(
+                "exclusive_receiver.dynamic_array.out_of_bounds",
+                block_index
+            );
+            emit_llvm_conditional_branch(
+                output,
+                prefix + ".in_bounds",
+                value_block,
+                failure_block
+            );
+            emit_llvm_block_label(output, failure_block);
+            output << "  call void @__orison_dynamic_array_bounds_failed()\n";
+            emit_llvm_unreachable(output);
+            emit_llvm_block_label(output, value_block);
+            session.state.current_block = value_block;
+            output << emit_dynamic_array_descriptor_field_projection(
+                prefix + ".data",
+                prefix + ".descriptor",
+                DynamicArrayDescriptorField::data
+            );
+            output << emit_dynamic_array_element_address(
+                *plan,
+                prefix + ".element.addr",
+                prefix + ".data",
+                lowered_index->value
+            );
+            cursor = initialize_aggregate_path_cursor(
+                prefix + ".element.addr",
+                plan->element_source_type_name,
+                context.lowering
+            );
+            if (!cursor.has_value()) {
+                record_expression_lowering_failure(
+                    session.failures,
+                    ExpressionLoweringFailureReason::unsupported_aggregate_path,
+                    "exclusive receiver DynamicArray element layout"
+                );
+                return std::nullopt;
+            }
+            owner_name += aggregate_index_owner_suffix(*step.index_expression);
+            continue;
+        }
         if (!advance_address_of_aggregate_path_step(
                 *cursor,
                 step,
@@ -2519,6 +2610,11 @@ auto lower_addressable_aggregate_projection_pointer_impl(
                 output
             )) {
             return std::nullopt;
+        }
+        if (step.kind == AggregatePathStepKind::member) {
+            owner_name += "." + step.field_name;
+        } else if (step.index_expression != nullptr) {
+            owner_name += aggregate_index_owner_suffix(*step.index_expression);
         }
     }
     if (cursor->source_type_name != expected_source_type_name) {

@@ -1,0 +1,14 @@
+package examples.methods
+
+record Counter
+    value: Int64
+
+extend Counter
+    function reset(this: exclusive This) -> Unit
+        this.value = 0
+
+function main() -> UInt32
+    var counters: DynamicArray<Counter> = DynamicArray()
+    counters.push(Counter(7))
+    counters[1].reset()
+    0 as UInt32

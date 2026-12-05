@@ -4271,3 +4271,6 @@ representation.
   transfer. The helper returns its descriptor without cleanup; main binds and moves it into Holder; terminal recurrence
   walks Values and Group elements before descriptor deallocation. Compile-link-run and IR coverage required no
   compiler, syntax, or ABI change.
+- 2026-12-05 Exclusive record methods can receive an addressable DynamicArray element. Lowering reuses descriptor
+  loading, length bounds checks, element GEP emission, and ownership state before passing the element pointer. Mutation
+  is visible through the owning DynamicArray, and an invalid index traps before method dispatch. No syntax changed.

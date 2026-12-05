@@ -217,6 +217,7 @@ analysis, and lowering components.
   record. Exclusive DynamicArray receivers use the same pointer-backed policy. Scalar receivers retain their existing
   ABI. Named record receivers and record receivers reached through addressable member or fixed-array index projections
   pass their existing storage address. Computed fixed-array indices retain the standard bounds-failure control flow.
+  DynamicArray element receivers load the descriptor, check the index, and pass the computed element address.
   Record receiver methods can return fixed-size arrays that participate in `for` iterable recovery.
 - Raw/MMIO intrinsics now have an initial LLVM backend path for the pointer-proven subset: `raw_read` and
   `volatile_read` emit loads, `raw_write` and `volatile_write` emit stores, `volatile_*` marks the access volatile,

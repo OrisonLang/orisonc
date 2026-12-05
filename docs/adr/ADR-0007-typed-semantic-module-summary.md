@@ -165,6 +165,9 @@ method symbols. Generated owned-cleanup symbols use
 executable.
 Distinct packages can also emit the same receiver and generic method specialization without a symbol collision.
 Module-free synthetic lowering fixtures retain package-neutral generic method symbols.
+Exclusive record receiver calls preserve the resolved receiver type while lowering addressable DynamicArray elements
+through the descriptor ABI. The checked element pointer is passed to the existing exclusive receiver method ABI; no
+source-level pointer or cleanup operation is exposed.
 
 ## Follow-up work
 
