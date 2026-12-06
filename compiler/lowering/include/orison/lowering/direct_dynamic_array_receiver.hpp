@@ -25,6 +25,13 @@ struct DirectDynamicArrayReceiverLowering {
     std::string diagnostic;
 };
 
+auto dynamic_array_receiver_requires_temporary_binding(
+    syntax::ExpressionSyntax const& receiver_expression,
+    std::string_view receiver_type_name,
+    LoweringContext const& context,
+    FunctionLoweringState const& state
+) -> bool;
+
 auto lower_direct_dynamic_array_receiver(
     syntax::ExpressionSyntax const& receiver_expression,
     LoweredFunctionSignature const& method_signature,

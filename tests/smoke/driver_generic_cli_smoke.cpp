@@ -5538,6 +5538,45 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "dynamic_array_receiver_length.or"
     );
+    auto dynamic_array_receiver_addressable_projection_path =
+        fixtures / "dynamic_array_receiver_addressable_projection_count_run.or";
+    assert_cli_run_fixture_success(
+        executable,
+        dynamic_array_receiver_addressable_projection_path
+    );
+    auto dynamic_array_receiver_addressable_projection_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        dynamic_array_receiver_addressable_projection_path.string()
+    );
+    assert(
+        dynamic_array_receiver_addressable_projection_ir.find(
+            "define i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %this)"
+        ) != std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_addressable_projection_ir.find(
+            "icmp ult i64 %index, 2"
+        ) != std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_addressable_projection_ir.find(
+            "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %tmp"
+        ) != std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_addressable_projection_ir.find(
+            "%dynamic_array_receiver_tmp"
+        ) == std::string::npos
+    );
+    assert(
+        dynamic_array_receiver_addressable_projection_ir.find(
+            "call void @__orison_owned_cleanup.Shelf(ptr %shelf.addr)"
+        ) != std::string::npos
+    );
+    assert_cli_run_existing_fixture_failure(
+        executable,
+        fixtures / "dynamic_array_receiver_addressable_projection_count_out_of_bounds.or"
+    );
     assert_cli_dynamic_array_owned_result_fixture_full_production_success(
         executable,
         fixtures / "dynamic_array_receiver_local_call_result_count.or",

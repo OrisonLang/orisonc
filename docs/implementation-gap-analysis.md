@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit pointer-backed shared DynamicArray receiver calls through addressable record-field and fixed-array projections.
-  Named receivers and synthesized direct temporaries now borrow descriptor storage, while aggregate projection coverage
-  should explicitly pin the same no-copy ABI and bounds behavior.
+- Audit pointer-backed shared DynamicArray receiver calls through checked DynamicArray element projections. Record-field
+  and fixed-array projections now pass existing descriptor storage without copying ownership; descriptor-indexed
+  aggregate paths should pin the same borrow, bounds, and single-cleanup guarantees.

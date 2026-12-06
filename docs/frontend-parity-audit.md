@@ -4623,3 +4623,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   exclusive receivers. Named receivers pass their existing descriptor address; direct and branch-selected temporaries
   pass synthesized cleanup storage. Method bodies remain read-only, and caller-side element cleanup and descriptor
   deallocation are unchanged. Ordinary DynamicArray parameters remain descriptor values. No syntax changed.
+- 2026-12-05: Shared DynamicArray receiver calls through addressable record-field and fixed-array projections now pass
+  the projected descriptor address directly. Computed fixed-array indices retain their bounds check, no temporary
+  receiver owner is synthesized, and the enclosing aggregate performs the only descriptor cleanup. Compile-link-run,
+  trap, and IR coverage pin the behavior. No syntax or public ABI changed.

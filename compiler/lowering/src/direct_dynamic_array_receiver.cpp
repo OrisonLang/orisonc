@@ -729,6 +729,22 @@ auto direct_receiver_failure(
 
 }  // namespace
 
+auto dynamic_array_receiver_requires_temporary_binding(
+    syntax::ExpressionSyntax const& receiver_expression,
+    std::string_view receiver_type_name,
+    LoweringContext const& context,
+    FunctionLoweringState const& state
+) -> bool {
+    if (receiver_expression.kind == syntax::ExpressionKind::name ||
+        !dynamic_array_element_source_type_name(receiver_type_name).has_value()) {
+        return false;
+    }
+
+    auto named_path = collect_named_aggregate_path(receiver_expression);
+    return !named_path.has_value() ||
+        aggregate_path_crosses_dynamic_array_element(*named_path, context, state);
+}
+
 auto lower_direct_dynamic_array_receiver(
     syntax::ExpressionSyntax const& receiver_expression,
     LoweredFunctionSignature const& method_signature,

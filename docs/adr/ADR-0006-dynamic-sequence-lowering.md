@@ -400,6 +400,9 @@ representation.
   and exclusive receiver methods pass descriptor storage by pointer, and the full receiver contract fixture covers
   owned append, owned first-element read, iteration, and initialized-element cleanup. Ordinary DynamicArray parameters
   continue to pass descriptor values.
+- Shared `DynamicArray<T>` receiver calls through addressable record fields and fixed-array projections pass the
+  projected descriptor storage pointer directly. Runtime fixed-array indices retain their bounds check, projected
+  receivers do not acquire temporary cleanup ownership, and enclosing aggregate cleanup remains the sole owner.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

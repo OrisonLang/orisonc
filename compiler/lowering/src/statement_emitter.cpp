@@ -2292,8 +2292,12 @@ auto lower_void_member_call_statement(
     }
 
     auto direct_receiver = std::optional<DirectDynamicArrayReceiver> {};
-    if (receiver_expression.kind != syntax::ExpressionKind::name &&
-        dynamic_array_element_source_type_name(receiver_type_name).has_value()) {
+    if (dynamic_array_receiver_requires_temporary_binding(
+            receiver_expression,
+            receiver_type_name,
+            context.lowering,
+            session.state
+        )) {
         auto direct_receiver_lowering = lower_direct_dynamic_array_receiver(
             receiver_expression,
             function,

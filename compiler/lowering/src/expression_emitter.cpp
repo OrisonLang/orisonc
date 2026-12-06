@@ -81,14 +81,6 @@ auto record_use_after_move_failure(
     );
 }
 
-auto dynamic_array_receiver_expression_requires_named_binding(
-    syntax::ExpressionSyntax const& receiver_expression,
-    std::string_view receiver_type_name
-) -> bool {
-    return receiver_expression.kind != syntax::ExpressionKind::name &&
-        dynamic_array_element_source_type_name(receiver_type_name).has_value();
-}
-
 auto direct_receiver_cleanup_transfers_to_result(
     LoweredFunctionSignature const& method_signature
 ) -> bool {
@@ -5717,9 +5709,11 @@ auto lowered_expression(
         }
 
         auto direct_receiver = std::optional<DirectDynamicArrayReceiver> {};
-        if (dynamic_array_receiver_expression_requires_named_binding(
+        if (dynamic_array_receiver_requires_temporary_binding(
                 *expression.left->left,
-                resolved.receiver.receiver_type_name
+                resolved.receiver.receiver_type_name,
+                context.lowering,
+                session.state
             )) {
             auto direct_receiver_lowering = lower_direct_dynamic_array_receiver(
                 *expression.left->left,

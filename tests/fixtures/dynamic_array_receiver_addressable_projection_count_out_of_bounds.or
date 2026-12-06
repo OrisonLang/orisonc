@@ -1,0 +1,21 @@
+package fixtures.dynamicarray.receiveraddressableprojectioncountoutofbounds
+
+record Bucket
+    values: DynamicArray<UInt32>
+
+record Shelf
+    buckets: Array<Bucket, 2>
+
+extend DynamicArray<T>
+    function count(this: shared This) -> IntSize
+        this.length()
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function main() -> UInt32
+    var shelf: Shelf = Shelf([Bucket(make_values(7 as UInt32)), Bucket(make_values(11 as UInt32))])
+    let index: UInt64 = 2 as UInt64
+    shelf.buckets[index].values.count() == 1 as IntSize ? 0 as UInt32 : 1 as UInt32
