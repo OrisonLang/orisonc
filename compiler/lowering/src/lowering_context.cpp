@@ -183,13 +183,11 @@ void lower_addressable_receiver_pointer(
         return;
     }
     auto const exclusive_receiver = has_exclusive_receiver_parameter(method);
-    auto const shared_record_receiver =
-        has_shared_receiver_parameter(method) &&
-        signature.parameter_types.front().starts_with("%record.");
-    if ((!exclusive_receiver && !shared_record_receiver) ||
-        (exclusive_receiver &&
-         !has_lowerable_dynamic_array_receiver(receiver_type) &&
-         !signature.parameter_types.front().starts_with("%record."))) {
+    auto const shared_receiver = has_shared_receiver_parameter(method);
+    auto const lowerable_dynamic_array_receiver = has_lowerable_dynamic_array_receiver(receiver_type);
+    auto const lowerable_record_receiver = signature.parameter_types.front().starts_with("%record.");
+    if ((!exclusive_receiver && !shared_receiver) ||
+        (!lowerable_dynamic_array_receiver && !lowerable_record_receiver)) {
         return;
     }
     signature.parameter_types.front() = "ptr";
@@ -1943,9 +1941,7 @@ void record_dynamic_array_descriptor_parameter_types(
         if (index >= signature.parameter_types.size()) {
             continue;
         }
-        if (function.parameters[index].name == "this" &&
-            function.has_exclusive_receiver_parameter &&
-            signature.parameter_types[index] == "ptr") {
+        if (function.parameters[index].name == "this" && signature.parameter_types[index] == "ptr") {
             continue;
         }
         auto source_type_name = render_source_type_name(function.parameters[index].type);

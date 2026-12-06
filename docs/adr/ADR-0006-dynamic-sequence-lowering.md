@@ -396,9 +396,10 @@ representation.
   element types. Generic receiver specialization preserves the exclusive receiver marker, member-call lowering passes
   the caller descriptor storage pointer, and `this.push(value)` mutates the caller-owned descriptor.
 - `DynamicArray<T>` receiver methods now specialize and lower for owned record element types when source Drop proof is
-  available. Generic-call source inference recognizes non-generic record constructors such as `Payload(...)`, exclusive
-  receiver methods pass descriptor storage by pointer, shared receiver methods pass descriptors by value, and the full
-  receiver contract fixture now covers owned append, owned first-element read, and initialized-element cleanup.
+  available. Generic-call source inference recognizes non-generic record constructors such as `Payload(...)`, shared
+  and exclusive receiver methods pass descriptor storage by pointer, and the full receiver contract fixture covers
+  owned append, owned first-element read, iteration, and initialized-element cleanup. Ordinary DynamicArray parameters
+  continue to pass descriptor values.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

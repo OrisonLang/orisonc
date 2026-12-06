@@ -4619,3 +4619,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-05: Concrete shared record receivers now use non-owning pointers instead of by-value record copies. Checked
   DynamicArray element calls can read ownership-bearing fields without duplicating descriptor ownership; temporary and
   null-safe pre-lowered records use call-duration spills. Semantic read-only enforcement is unchanged. No syntax changed.
+- 2026-12-05: Concrete shared DynamicArray receivers now borrow descriptor storage through the same pointer ABI as
+  exclusive receivers. Named receivers pass their existing descriptor address; direct and branch-selected temporaries
+  pass synthesized cleanup storage. Method bodies remain read-only, and caller-side element cleanup and descriptor
+  deallocation are unchanged. Ordinary DynamicArray parameters remain descriptor values. No syntax changed.
