@@ -732,6 +732,7 @@ auto direct_receiver_failure(
 auto dynamic_array_receiver_requires_temporary_binding(
     syntax::ExpressionSyntax const& receiver_expression,
     std::string_view receiver_type_name,
+    LoweredFunctionSignature const& method_signature,
     LoweringContext const& context,
     FunctionLoweringState const& state
 ) -> bool {
@@ -741,8 +742,19 @@ auto dynamic_array_receiver_requires_temporary_binding(
     }
 
     auto named_path = collect_named_aggregate_path(receiver_expression);
-    return !named_path.has_value() ||
-        aggregate_path_crosses_dynamic_array_element(*named_path, context, state);
+    if (!named_path.has_value()) {
+        return true;
+    }
+    if (method_signature.receiver_access == LoweredReceiverAccess::shared) {
+        auto owner_name = named_dynamic_array_element_receiver_owner_name(
+            receiver_expression,
+            context,
+            state
+        );
+        return owner_name.has_value() &&
+            is_owned_binding_consumed(state.ownership_transfers, *owner_name);
+    }
+    return aggregate_path_crosses_dynamic_array_element(*named_path, context, state);
 }
 
 auto lower_direct_dynamic_array_receiver(

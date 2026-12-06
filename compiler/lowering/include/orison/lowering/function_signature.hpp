@@ -10,6 +10,12 @@
 
 namespace orison::lowering {
 
+enum class LoweredReceiverAccess {
+    none,
+    shared,
+    exclusive,
+};
+
 struct LoweredFunctionSignature {
     std::string return_type;
     std::string source_return_type_name;
@@ -21,6 +27,7 @@ struct LoweredFunctionSignature {
     std::string symbol_name;
     CAbiAdapterKind adapter = CAbiAdapterKind::none;
     std::size_t fixed_abi_parameter_count = 0;
+    LoweredReceiverAccess receiver_access = LoweredReceiverAccess::none;
 };
 
 auto lower_function_signature(

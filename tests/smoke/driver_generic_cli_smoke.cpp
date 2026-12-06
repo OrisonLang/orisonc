@@ -6013,6 +6013,52 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_count_out_of_bounds.or"
     );
+    auto addressable_dynamic_element_projection_path =
+        fixtures / "dynamic_array_receiver_addressable_dynamic_element_projection_count_run.or";
+    assert_cli_run_fixture_success(executable, addressable_dynamic_element_projection_path);
+    auto addressable_dynamic_element_projection_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        addressable_dynamic_element_projection_path.string()
+    );
+    auto addressable_dynamic_element_count_call =
+        "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %tmp";
+    auto first_addressable_dynamic_element_count_call =
+        addressable_dynamic_element_projection_ir.find(addressable_dynamic_element_count_call);
+    assert(first_addressable_dynamic_element_count_call != std::string::npos);
+    assert(
+        addressable_dynamic_element_projection_ir.find(
+            addressable_dynamic_element_count_call,
+            first_addressable_dynamic_element_count_call + 1
+        ) != std::string::npos
+    );
+    auto first_addressable_dynamic_element_bounds_check =
+        addressable_dynamic_element_projection_ir.find(".in_bounds = icmp ult i64 %index");
+    assert(first_addressable_dynamic_element_bounds_check != std::string::npos);
+    assert(
+        addressable_dynamic_element_projection_ir.find(
+            ".in_bounds = icmp ult i64 %index",
+            first_addressable_dynamic_element_bounds_check + 1
+        ) != std::string::npos
+    );
+    assert(
+        addressable_dynamic_element_projection_ir.find("%dynamic_array_receiver_tmp") ==
+        std::string::npos
+    );
+    assert(
+        addressable_dynamic_element_projection_ir.find(
+            "%named_dynamic_array_receiver_descriptor"
+        ) == std::string::npos
+    );
+    assert(
+        addressable_dynamic_element_projection_ir.find(
+            "call void @__orison_owned_cleanup.Holder(ptr %holder.addr)"
+        ) != std::string::npos
+    );
+    assert_cli_run_existing_fixture_failure(
+        executable,
+        fixtures /
+            "dynamic_array_receiver_addressable_dynamic_element_projection_count_out_of_bounds.or"
+    );
     assert_cli_emit_llvm_receiver_method_chain_reuse_failure(
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_reuse_rejected.or",

@@ -2295,6 +2295,7 @@ auto lower_void_member_call_statement(
     if (dynamic_array_receiver_requires_temporary_binding(
             receiver_expression,
             receiver_type_name,
+            function,
             context.lowering,
             session.state
         )) {

@@ -192,6 +192,9 @@ void lower_addressable_receiver_pointer(
     }
     signature.parameter_types.front() = "ptr";
     signature.parameter_signedness.front() = IntegerSignedness::not_integer;
+    signature.receiver_access = exclusive_receiver
+        ? LoweredReceiverAccess::exclusive
+        : LoweredReceiverAccess::shared;
 }
 
 auto render_record_type_name(syntax::TypeSyntax const& type) -> std::string {

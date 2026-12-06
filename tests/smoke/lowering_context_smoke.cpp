@@ -883,6 +883,10 @@ int main() {
     assert(context.methods[0].signature.parameter_types.size() == 2);
     assert(context.methods[0].signature.parameter_types[0] == "ptr");
     assert(context.methods[0].signature.parameter_types[1] == "i32");
+    assert(
+        context.methods[0].signature.receiver_access ==
+        orison::lowering::LoweredReceiverAccess::shared
+    );
     auto const& reader_dispatch = context.interface_dispatch_tables.front();
     assert(reader_dispatch.interface_type_name == "Reader");
     assert(reader_dispatch.receiver_type_name == "Device");
@@ -915,12 +919,20 @@ int main() {
     assert(context.methods[1].signature.return_type == "void");
     assert(context.methods[1].signature.parameter_types.size() == 1);
     assert(context.methods[1].signature.parameter_types[0] == "ptr");
+    assert(
+        context.methods[1].signature.receiver_access ==
+        orison::lowering::LoweredReceiverAccess::exclusive
+    );
     assert(context.methods[2].receiver_type_name == "UInt32");
     assert(context.methods[2].method_name == "identity");
     assert(context.methods[2].signature.symbol_name == "method.UInt32.identity");
     assert(context.methods[2].signature.return_type == "i32");
     assert(context.methods[2].signature.parameter_types.size() == 1);
     assert(context.methods[2].signature.parameter_types[0] == "i32");
+    assert(
+        context.methods[2].signature.receiver_access ==
+        orison::lowering::LoweredReceiverAccess::none
+    );
     auto read_lookup = orison::lowering::find_lowered_method_signature(context, "Device", "read");
     assert(read_lookup.result == orison::lowering::LoweredMethodLookupResult::found);
     assert(read_lookup.method == &context.methods[0]);

@@ -403,6 +403,10 @@ representation.
 - Shared `DynamicArray<T>` receiver calls through addressable record fields and fixed-array projections pass the
   projected descriptor storage pointer directly. Runtime fixed-array indices retain their bounds check, projected
   receivers do not acquire temporary cleanup ownership, and enclosing aggregate cleanup remains the sole owner.
+- Shared `DynamicArray<T>` receiver calls through checked DynamicArray element projections also pass the projected
+  descriptor field address directly. Lowered receiver-access metadata distinguishes the borrow from exclusive transfer,
+  repeated shared calls remain valid, consumed paths still diagnose use after move, and enclosing cleanup remains the
+  sole owner.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

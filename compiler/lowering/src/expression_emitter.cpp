@@ -5712,6 +5712,7 @@ auto lowered_expression(
         if (dynamic_array_receiver_requires_temporary_binding(
                 *expression.left->left,
                 resolved.receiver.receiver_type_name,
+                *method_signature,
                 context.lowering,
                 session.state
             )) {

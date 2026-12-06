@@ -4627,3 +4627,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   the projected descriptor address directly. Computed fixed-array indices retain their bounds check, no temporary
   receiver owner is synthesized, and the enclosing aggregate performs the only descriptor cleanup. Compile-link-run,
   trap, and IR coverage pin the behavior. No syntax or public ABI changed.
+- 2026-12-06: Lowered method signatures now retain `shared` and `exclusive` receiver access independently from LLVM
+  pointer parameter shape. Shared DynamicArray receiver calls through checked DynamicArray element projections borrow
+  the nested descriptor field directly, permit repeated reads, preserve bounds traps, and leave cleanup with the
+  enclosing owner. Previously consumed paths retain precise use-after-move diagnostics. No syntax or public ABI changed.
