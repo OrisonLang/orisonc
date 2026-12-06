@@ -6059,6 +6059,65 @@ auto main(int argc, char** argv) -> int {
         fixtures /
             "dynamic_array_receiver_addressable_dynamic_element_projection_count_out_of_bounds.or"
     );
+    auto nested_dynamic_element_projection_path =
+        fixtures / "dynamic_array_receiver_nested_dynamic_element_projection_count_run.or";
+    assert_cli_run_fixture_success(executable, nested_dynamic_element_projection_path);
+    auto nested_dynamic_element_projection_ir = read_command_output(
+        executable.string() + " --emit-llvm " + nested_dynamic_element_projection_path.string()
+    );
+    auto nested_dynamic_element_count_call =
+        "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %tmp";
+    auto first_nested_dynamic_element_count_call =
+        nested_dynamic_element_projection_ir.find(nested_dynamic_element_count_call);
+    assert(first_nested_dynamic_element_count_call != std::string::npos);
+    assert(
+        nested_dynamic_element_projection_ir.find(
+            nested_dynamic_element_count_call,
+            first_nested_dynamic_element_count_call + 1
+        ) != std::string::npos
+    );
+    auto first_nested_group_bounds_check =
+        nested_dynamic_element_projection_ir.find(".in_bounds = icmp ult i64 %group_index");
+    assert(first_nested_group_bounds_check != std::string::npos);
+    assert(
+        nested_dynamic_element_projection_ir.find(
+            ".in_bounds = icmp ult i64 %group_index",
+            first_nested_group_bounds_check + 1
+        ) != std::string::npos
+    );
+    auto first_nested_leaf_bounds_check =
+        nested_dynamic_element_projection_ir.find(".in_bounds = icmp ult i64 %leaf_index");
+    assert(first_nested_leaf_bounds_check != std::string::npos);
+    assert(
+        nested_dynamic_element_projection_ir.find(
+            ".in_bounds = icmp ult i64 %leaf_index",
+            first_nested_leaf_bounds_check + 1
+        ) != std::string::npos
+    );
+    assert(
+        nested_dynamic_element_projection_ir.find("%dynamic_array_receiver_tmp") ==
+        std::string::npos
+    );
+    assert(
+        nested_dynamic_element_projection_ir.find(
+            "%named_dynamic_array_receiver_descriptor"
+        ) == std::string::npos
+    );
+    assert(
+        nested_dynamic_element_projection_ir.find(
+            "call void @__orison_owned_cleanup.Holder(ptr %holder.addr)"
+        ) != std::string::npos
+    );
+    assert_cli_run_existing_fixture_failure(
+        executable,
+        fixtures /
+            "dynamic_array_receiver_nested_dynamic_element_projection_outer_out_of_bounds.or"
+    );
+    assert_cli_run_existing_fixture_failure(
+        executable,
+        fixtures /
+            "dynamic_array_receiver_nested_dynamic_element_projection_inner_out_of_bounds.or"
+    );
     assert_cli_emit_llvm_receiver_method_chain_reuse_failure(
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_reuse_rejected.or",

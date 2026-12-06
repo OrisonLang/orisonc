@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit pointer-backed shared DynamicArray receiver calls through nested checked DynamicArray element projections.
-  Single descriptor-indexed paths now preserve borrowing, bounds checks, use-after-move diagnostics, and single-owner
-  cleanup; nested descriptor traversal should pin those guarantees across each checked index.
+- Audit pointer-backed shared DynamicArray receiver calls through choice payload projections. Record, fixed-array, and
+  nested DynamicArray paths now preserve borrowing, bounds checks, use-after-move diagnostics, and single-owner cleanup;
+  choice payload extraction should pin the same guarantees without transferring the nested descriptor.

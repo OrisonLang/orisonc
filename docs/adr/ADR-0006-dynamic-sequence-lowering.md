@@ -407,6 +407,9 @@ representation.
   descriptor field address directly. Lowered receiver-access metadata distinguishes the borrow from exclusive transfer,
   repeated shared calls remain valid, consumed paths still diagnose use after move, and enclosing cleanup remains the
   sole owner.
+- Nested checked DynamicArray element projections compose through the same addressable receiver walker. Each descriptor
+  index emits its own bounds check, repeated shared calls remain non-consuming, and recursive enclosing cleanup remains
+  the sole owner of every nested descriptor.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.
