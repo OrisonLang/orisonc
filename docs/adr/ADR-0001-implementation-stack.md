@@ -212,11 +212,12 @@ analysis, and lowering components.
 - Direct scalar member-call statements now lower through explicit receiver arguments and the shared call emitter for
   supported scalar receivers; null-safe member-call statements remain future work.
 - Receiver-self method parameters (`this: This`, `shared.This`, `exclusive.This`) use the concrete receiver ABI when
-  that receiver has a supported LLVM representation. Shared record receivers remain by value. Exclusive record
-  receivers use a pointer to caller-owned addressable storage, allowing field assignment to mutate the caller-visible
-  record. Exclusive DynamicArray receivers use the same pointer-backed policy. Scalar receivers retain their existing
+  that receiver has a supported LLVM representation. Shared and exclusive record receivers use pointers to addressable
+  storage; semantic access controls keep shared receivers read-only while exclusive field assignment mutates caller
+  storage. Exclusive DynamicArray receivers use the same pointer-backed policy. Scalar receivers retain their existing
   ABI. Named record receivers and record receivers reached through addressable member or fixed-array index projections
-  pass their existing storage address. Computed fixed-array indices retain the standard bounds-failure control flow.
+  pass their existing storage address. Temporary shared record receivers are spilled for the call duration. Computed
+  fixed-array indices retain the standard bounds-failure control flow.
   DynamicArray element receivers load the descriptor, check the index, and pass the computed element address.
   Record receiver methods can return fixed-size arrays that participate in `for` iterable recovery.
 - Raw/MMIO intrinsics now have an initial LLVM backend path for the pointer-proven subset: `raw_read` and

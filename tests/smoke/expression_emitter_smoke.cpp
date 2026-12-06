@@ -475,7 +475,7 @@ int main() {
     assert(generic_null_safe_ir.find("nullsafe.call.merge.") != std::string::npos);
     assert(
         generic_null_safe_ir.find(
-            "call %record.Box_UInt32_ @__orison_method.demo.expression_emitter.Box_UInt32_.bump(%record.Box_UInt32_"
+            "call %record.Box_UInt32_ @__orison_method.demo.expression_emitter.Box_UInt32_.bump(ptr"
         ) != std::string::npos
     );
     assert(generic_null_safe_ir.find("insertvalue { i1, i32 } undef, i1 true, 0") != std::string::npos);

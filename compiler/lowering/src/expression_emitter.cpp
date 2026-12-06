@@ -2478,7 +2478,7 @@ auto lower_pointer_record_field_address(
     return lower_pointer_to_address(cursor->pointer, session, output);
 }
 
-auto lower_addressable_aggregate_projection_pointer_impl(
+auto lower_addressable_aggregate_receiver_pointer_impl(
     syntax::ExpressionSyntax const& expression,
     std::string_view expected_source_type_name,
     LoweringEmissionContext const& context,
@@ -2487,7 +2487,44 @@ auto lower_addressable_aggregate_projection_pointer_impl(
 ) -> std::optional<LoweredExpression> {
     auto path = collect_named_aggregate_path(expression);
     if (!path.has_value() || path->base_expression == nullptr) {
-        return std::nullopt;
+        auto resolved_expected_source_type =
+            resolved_source_type_alias_name(expected_source_type_name, context.lowering);
+        auto record = resolved_expected_source_type.has_value()
+            ? context.lowering.records.find(*resolved_expected_source_type)
+            : context.lowering.records.end();
+        if (record == context.lowering.records.end() && resolved_expected_source_type.has_value()) {
+            record = std::ranges::find_if(context.lowering.records, [&](auto const& entry) {
+                return entry.second.name == *resolved_expected_source_type;
+            });
+        }
+        if (record == context.lowering.records.end() && expression.left != nullptr &&
+            expression.left->kind == syntax::ExpressionKind::name) {
+            record = context.lowering.records.find(expression.left->text);
+        }
+        if (!resolved_expected_source_type.has_value() || record == context.lowering.records.end()) {
+            return std::nullopt;
+        }
+        auto value = lowered_expression(
+            expression,
+            record->second.llvm_type_name,
+            IntegerSignedness::not_integer,
+            context,
+            session,
+            output,
+            *resolved_expected_source_type
+        );
+        if (!value.has_value()) {
+            return std::nullopt;
+        }
+        auto storage = spill_aggregate_value_to_temporary_storage(*value, session, output);
+        if (!storage.has_value()) {
+            return std::nullopt;
+        }
+        return LoweredExpression {
+            .type = "ptr",
+            .value = std::move(*storage),
+            .signedness = IntegerSignedness::not_integer,
+        };
     }
 
     auto const& base_expression = *path->base_expression;
@@ -2495,9 +2532,14 @@ auto lower_addressable_aggregate_projection_pointer_impl(
     if (!storage.has_value() || !storage->source_type_name.has_value()) {
         return std::nullopt;
     }
+    auto resolved_storage_source_type =
+        resolved_source_type_alias_name(*storage->source_type_name, context.lowering);
+    if (!resolved_storage_source_type.has_value()) {
+        return std::nullopt;
+    }
     auto cursor = initialize_aggregate_path_cursor(
         std::move(storage->storage),
-        std::move(*storage->source_type_name),
+        std::move(*resolved_storage_source_type),
         context.lowering
     );
     if (!cursor.has_value()) {
@@ -2540,7 +2582,7 @@ auto lower_addressable_aggregate_projection_pointer_impl(
                 return std::nullopt;
             }
 
-            auto prefix = "%exclusive_receiver.dynamic_array" +
+            auto prefix = "%addressable_receiver.dynamic_array" +
                 std::to_string(session.state.next_temporary_index++);
             output << emit_dynamic_array_descriptor_load(prefix + ".descriptor", cursor->pointer);
             output << emit_dynamic_array_descriptor_field_projection(
@@ -2556,11 +2598,11 @@ auto lower_addressable_aggregate_projection_pointer_impl(
             );
             auto block_index = next_llvm_block_index(session.state.next_block_index);
             auto value_block = llvm_block_name(
-                "exclusive_receiver.dynamic_array.in_bounds",
+                "addressable_receiver.dynamic_array.in_bounds",
                 block_index
             );
             auto failure_block = llvm_block_name(
-                "exclusive_receiver.dynamic_array.out_of_bounds",
+                "addressable_receiver.dynamic_array.out_of_bounds",
                 block_index
             );
             emit_llvm_conditional_branch(
@@ -2617,7 +2659,10 @@ auto lower_addressable_aggregate_projection_pointer_impl(
             owner_name += aggregate_index_owner_suffix(*step.index_expression);
         }
     }
-    if (cursor->source_type_name != expected_source_type_name) {
+    auto resolved_expected_source_type =
+        resolved_source_type_alias_name(expected_source_type_name, context.lowering);
+    if (!resolved_expected_source_type.has_value() ||
+        cursor->source_type_name != *resolved_expected_source_type) {
         record_expression_lowering_failure(
             session.failures,
             ExpressionLoweringFailureReason::unsupported_aggregate_path,
@@ -5964,7 +6009,7 @@ auto lowered_expression(
 
 }  // namespace
 
-auto lower_addressable_aggregate_projection_pointer(
+auto lower_addressable_aggregate_receiver_pointer(
     syntax::ExpressionSyntax const& expression,
     std::string_view expected_source_type_name,
     LoweringEmissionContext const& context,
@@ -5972,7 +6017,7 @@ auto lower_addressable_aggregate_projection_pointer(
     std::ostringstream& output
 ) -> std::optional<LoweredExpression> {
     reset_expression_lowering_failure(session.failures);
-    return lower_addressable_aggregate_projection_pointer_impl(
+    return lower_addressable_aggregate_receiver_pointer_impl(
         expression,
         expected_source_type_name,
         context,

@@ -2313,7 +2313,7 @@ auto main() -> int {
     );
         assert(
             first_collision_producer.ir_text.find(
-            "define i32 @__orison_method.first.math.Counter.adjusted__UInt64(%record.Counter %this, i64 %ignored)"
+            "define i32 @__orison_method.first.math.Counter.adjusted__UInt64(ptr %this, i64 %ignored)"
             ) != std::string::npos
         );
     assert(
@@ -2344,7 +2344,7 @@ auto main() -> int {
     );
         assert(
             second_collision_producer.ir_text.find(
-            "define i32 @__orison_method.second.math.Counter.adjusted__UInt64(%record.Counter %this, i64 %ignored)"
+            "define i32 @__orison_method.second.math.Counter.adjusted__UInt64(ptr %this, i64 %ignored)"
             ) != std::string::npos
         );
     assert(
@@ -8447,7 +8447,7 @@ auto main() -> int {
         member_receiver_method_returned_shared_view_for.ir_text.find(
             " = call { ptr, i64 } "
             "@__orison_method.demo.pipeline.memberreceiverreturnedsharedviewfor.Bucket.forward_view("
-            "%record.Bucket"
+            "ptr"
         ) != std::string::npos
     );
     assert(

@@ -4616,3 +4616,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-05: Record-owned DynamicArray fields compose with fixed-array projections inside each element for exclusive
   receiver calls. Runtime coverage proves caller-visible mutation; separate fixtures prove outer descriptor and inner
   fixed-array bounds failure. Existing automatic nested cleanup remains active. No compiler, syntax, or ABI changed.
+- 2026-12-05: Concrete shared record receivers now use non-owning pointers instead of by-value record copies. Checked
+  DynamicArray element calls can read ownership-bearing fields without duplicating descriptor ownership; temporary and
+  null-safe pre-lowered records use call-duration spills. Semantic read-only enforcement is unchanged. No syntax changed.

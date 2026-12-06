@@ -159,20 +159,36 @@ auto has_exclusive_receiver_parameter(syntax::FunctionSyntax const& method) -> b
     return false;
 }
 
+auto has_shared_receiver_parameter(syntax::FunctionSyntax const& method) -> bool {
+    return method.has_shared_receiver_parameter || std::ranges::any_of(
+        method.parameters,
+        [](syntax::ParameterSyntax const& parameter) {
+            return parameter.name == "this" && parameter.type.name == "shared.This";
+        }
+    );
+}
+
 auto has_lowerable_dynamic_array_receiver(syntax::TypeSyntax const& receiver_type) -> bool {
     auto source_type_name = render_source_type_name(receiver_type);
     auto sequence = dynamic_sequence_source_type(source_type_name);
     return sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
 }
 
-void lower_exclusive_addressable_receiver_pointer(
+void lower_addressable_receiver_pointer(
     syntax::TypeSyntax const& receiver_type,
     syntax::FunctionSyntax const& method,
     LoweredFunctionSignature& signature
 ) {
-    if (!has_exclusive_receiver_parameter(method) ||
-        signature.parameter_types.empty() ||
-        (!has_lowerable_dynamic_array_receiver(receiver_type) &&
+    if (signature.parameter_types.empty()) {
+        return;
+    }
+    auto const exclusive_receiver = has_exclusive_receiver_parameter(method);
+    auto const shared_record_receiver =
+        has_shared_receiver_parameter(method) &&
+        signature.parameter_types.front().starts_with("%record.");
+    if ((!exclusive_receiver && !shared_record_receiver) ||
+        (exclusive_receiver &&
+         !has_lowerable_dynamic_array_receiver(receiver_type) &&
          !signature.parameter_types.front().starts_with("%record."))) {
         return;
     }
@@ -1810,6 +1826,7 @@ auto clone_function(syntax::FunctionSyntax const& function) -> syntax::FunctionS
         .is_async = function.is_async,
         .is_unsafe = function.is_unsafe,
         .has_exclusive_receiver_parameter = function.has_exclusive_receiver_parameter,
+        .has_shared_receiver_parameter = function.has_shared_receiver_parameter,
         .name = function.name,
         .generic_parameters = function.generic_parameters,
         .parameters = function.parameters,
@@ -2265,6 +2282,8 @@ auto specialized_method_copy(
         if (parameter.name == "this" && is_receiver_self_type(parameter.type)) {
             if (parameter.type.name == "exclusive.This") {
                 specialized.has_exclusive_receiver_parameter = true;
+            } else if (parameter.type.name == "shared.This") {
+                specialized.has_shared_receiver_parameter = true;
             }
             parameter.type = concrete_receiver_type;
         } else {
@@ -4284,7 +4303,7 @@ auto lower_method_signature(
         choices,
         type_aliases
     );
-    lower_exclusive_addressable_receiver_pointer(receiver_type, method, signature);
+    lower_addressable_receiver_pointer(receiver_type, method, signature);
     return signature;
 }
 

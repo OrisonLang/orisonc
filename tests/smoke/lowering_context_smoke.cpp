@@ -881,7 +881,7 @@ int main() {
     assert(context.methods[0].signature.symbol_name == "method.Device.read");
     assert(context.methods[0].signature.return_type == "i32");
     assert(context.methods[0].signature.parameter_types.size() == 2);
-    assert(context.methods[0].signature.parameter_types[0] == "%record.Device");
+    assert(context.methods[0].signature.parameter_types[0] == "ptr");
     assert(context.methods[0].signature.parameter_types[1] == "i32");
     auto const& reader_dispatch = context.interface_dispatch_tables.front();
     assert(reader_dispatch.interface_type_name == "Reader");
@@ -907,7 +907,7 @@ int main() {
     assert(reader_dispatch.slots.front().concrete_method_signature.return_type == "i32");
     assert(
         reader_dispatch.slots.front().concrete_method_signature.parameter_types ==
-        std::vector<std::string>({"%record.Device", "i32"})
+        std::vector<std::string>({"ptr", "i32"})
     );
     assert(context.methods[1].receiver_type_name == "Box<UInt32>");
     assert(context.methods[1].method_name == "reset");

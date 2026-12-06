@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <ranges>
 #include <span>
 #include <sstream>
 #include <utility>
@@ -56,6 +57,15 @@ auto is_owned_dynamic_array_source_type(std::string_view source_type_name) -> bo
     auto sequence = dynamic_sequence_source_type(source_type_name);
     return sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array &&
         sequence->owns_storage;
+}
+
+auto is_record_source_type(std::string_view source_type_name, LoweringContext const& context) -> bool {
+    if (context.records.contains(std::string {source_type_name})) {
+        return true;
+    }
+    return std::ranges::any_of(context.records, [&](auto const& entry) {
+        return entry.second.name == source_type_name;
+    });
 }
 
 auto source_type_has_dynamic_array_cleanup_descendant(
@@ -291,15 +301,25 @@ auto lower_call_arguments_impl(
         auto expected_receiver_source_type = expected_source_type_for_parameter(0);
         if (function.parameter_types.front() == "ptr" &&
             expected_receiver_source_type.has_value()) {
-            auto sequence = dynamic_sequence_source_type(*expected_receiver_source_type);
+            auto resolved_expected_receiver_source_type =
+                resolved_source_type_alias_name(*expected_receiver_source_type, context.lowering);
+            auto sequence = resolved_expected_receiver_source_type.has_value()
+                ? dynamic_sequence_source_type(*resolved_expected_receiver_source_type)
+                : std::optional<DynamicSequenceSourceType> {};
             auto const is_addressable_receiver =
                 (sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array) ||
-                context.lowering.records.contains(std::string {*expected_receiver_source_type});
+                (resolved_expected_receiver_source_type.has_value() &&
+                 is_record_source_type(*resolved_expected_receiver_source_type, context.lowering));
             if (is_addressable_receiver && receiver_expression->kind == syntax::ExpressionKind::name) {
                 auto storage = aggregate_storage_for_name(receiver_expression->text, session.state);
                 auto receiver_source_type = session.state.source_type_names.find(receiver_expression->text);
+                auto resolved_receiver_source_type = receiver_source_type != session.state.source_type_names.end()
+                    ? resolved_source_type_alias_name(receiver_source_type->second, context.lowering)
+                    : std::optional<std::string> {};
                 if (receiver_source_type != session.state.source_type_names.end() &&
-                    receiver_source_type->second == *expected_receiver_source_type &&
+                    resolved_receiver_source_type.has_value() &&
+                    resolved_expected_receiver_source_type.has_value() &&
+                    *resolved_receiver_source_type == *resolved_expected_receiver_source_type &&
                     storage.has_value()) {
                     lowered_receiver = LoweredExpression {
                         .type = "ptr",
@@ -307,14 +327,17 @@ auto lower_call_arguments_impl(
                         .signedness = IntegerSignedness::not_integer,
                     };
                 }
-            } else if (is_addressable_receiver) {
-                lowered_receiver = lower_addressable_aggregate_projection_pointer(
+            } else if (receiver_expression->kind != syntax::ExpressionKind::name) {
+                lowered_receiver = lower_addressable_aggregate_receiver_pointer(
                     *receiver_expression,
                     *expected_receiver_source_type,
                     context,
                     session,
                     output
                 );
+                if (!lowered_receiver.has_value() && is_addressable_receiver) {
+                    return std::nullopt;
+                }
             }
         }
         if (!lowered_receiver.has_value()) {
@@ -334,11 +357,30 @@ auto lower_call_arguments_impl(
         lowered_arguments.push_back(std::move(*lowered_receiver));
         parameter_index = 1;
     } else if (lowered_receiver_expression != nullptr) {
-        if (function.parameter_types.empty() ||
-            lowered_receiver_expression->type != function.parameter_types.front()) {
+        if (function.parameter_types.empty()) {
             return std::nullopt;
         }
-        lowered_arguments.push_back(*lowered_receiver_expression);
+        if (function.parameter_types.front() == "ptr" &&
+            lowered_receiver_expression->type.starts_with("%record.")) {
+            auto storage = spill_aggregate_value_to_temporary_storage(
+                *lowered_receiver_expression,
+                session,
+                output
+            );
+            if (!storage.has_value()) {
+                return std::nullopt;
+            }
+            lowered_arguments.push_back(LoweredExpression {
+                .type = "ptr",
+                .value = std::move(*storage),
+                .signedness = IntegerSignedness::not_integer,
+            });
+        } else {
+            if (lowered_receiver_expression->type != function.parameter_types.front()) {
+                return std::nullopt;
+            }
+            lowered_arguments.push_back(*lowered_receiver_expression);
+        }
         parameter_index = 1;
     }
 

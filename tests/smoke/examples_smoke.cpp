@@ -52,7 +52,7 @@ auto main() -> int {
 
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
     orison::pipeline::CompilePipeline pipeline;
-    constexpr auto backend_examples = std::array<std::string_view, 197> {
+    constexpr auto backend_examples = std::array<std::string_view, 199> {
         "concurrency_array_choice_task_main.or",
         "concurrency_array_choice_thread_main.or",
         "concurrency_array_task_main.or",
@@ -166,6 +166,8 @@ auto main() -> int {
         "exclusive_receiver_nested_dynamic_array_projection_main.or",
         "exclusive_receiver_nested_dynamic_array_outer_out_of_bounds_main.or",
         "exclusive_receiver_nested_dynamic_array_inner_out_of_bounds_main.or",
+        "shared_receiver_dynamic_array_element_main.or",
+        "shared_receiver_dynamic_array_element_out_of_bounds_main.or",
         "local_helper_aggregate_access.or",
         "local_aggregate_parameter_access.or",
         "local_call_argument_aggregate_scalar.or",
@@ -266,13 +268,13 @@ auto main() -> int {
     assert(!dynamic_array_receiver_ir.has_errors());
     assert(
         dynamic_array_receiver_ir.ir_text.find(
-            "getelementptr %record.Counter, ptr %exclusive_receiver.dynamic_array"
+            "getelementptr %record.Counter, ptr %addressable_receiver.dynamic_array"
         ) != std::string::npos
     );
     assert(
         dynamic_array_receiver_ir.ir_text.find(
             "call void @__orison_method.examples.methods.Counter.reset(ptr "
-            "%exclusive_receiver.dynamic_array"
+            "%addressable_receiver.dynamic_array"
         ) != std::string::npos
     );
 
@@ -282,7 +284,7 @@ auto main() -> int {
     assert(!dynamic_array_receiver_out_of_bounds_ir.has_errors());
     assert(
         dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
-            "exclusive_receiver.dynamic_array.out_of_bounds"
+            "addressable_receiver.dynamic_array.out_of_bounds"
         ) != std::string::npos
     );
     assert(
@@ -297,7 +299,7 @@ auto main() -> int {
     assert(!nested_dynamic_array_receiver_ir.has_errors());
     assert(
         nested_dynamic_array_receiver_ir.ir_text.find(
-            "exclusive_receiver.dynamic_array.in_bounds"
+            "addressable_receiver.dynamic_array.in_bounds"
         ) != std::string::npos
     );
     assert(
@@ -317,7 +319,7 @@ auto main() -> int {
     assert(!nested_dynamic_array_outer_bounds_ir.has_errors());
     assert(
         nested_dynamic_array_outer_bounds_ir.ir_text.find(
-            "exclusive_receiver.dynamic_array.out_of_bounds"
+            "addressable_receiver.dynamic_array.out_of_bounds"
         ) != std::string::npos
     );
 
@@ -328,6 +330,42 @@ auto main() -> int {
     assert(
         nested_dynamic_array_inner_bounds_ir.ir_text.find(
             "fixed_array.index.out_of_bounds"
+        ) != std::string::npos
+    );
+
+    auto shared_dynamic_array_receiver_ir = pipeline.emit_llvm(
+        examples / "shared_receiver_dynamic_array_element_main.or"
+    );
+    assert(!shared_dynamic_array_receiver_ir.has_errors());
+    assert(
+        shared_dynamic_array_receiver_ir.ir_text.find(
+            "define i32 @__orison_method.examples.methods.Buffer.first(ptr %this)"
+        ) != std::string::npos
+    );
+    assert(
+        shared_dynamic_array_receiver_ir.ir_text.find(
+            "call i32 @__orison_method.examples.methods.Buffer.first(ptr "
+            "%addressable_receiver.dynamic_array"
+        ) != std::string::npos
+    );
+    assert(
+        shared_dynamic_array_receiver_ir.ir_text.find(
+            "call i32 @__orison_method.examples.methods.Counter.current(ptr %tmp"
+        ) != std::string::npos
+    );
+
+    auto shared_dynamic_array_receiver_out_of_bounds_ir = pipeline.emit_llvm(
+        examples / "shared_receiver_dynamic_array_element_out_of_bounds_main.or"
+    );
+    assert(!shared_dynamic_array_receiver_out_of_bounds_ir.has_errors());
+    assert(
+        shared_dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
+            "addressable_receiver.dynamic_array.out_of_bounds"
+        ) != std::string::npos
+    );
+    assert(
+        shared_dynamic_array_receiver_out_of_bounds_ir.ir_text.find(
+            "call void @__orison_dynamic_array_bounds_failed()\n  unreachable"
         ) != std::string::npos
     );
 
@@ -2545,12 +2583,12 @@ auto main() -> int {
     );
     assert(
         view_descriptor_ir.ir_text.find(
-            "define { ptr, i64 } @__orison_method.examples.viewdescriptor.ViewBucket.forward_view(%record.ViewBucket %this, { ptr, i64 } %values)"
+            "define { ptr, i64 } @__orison_method.examples.viewdescriptor.ViewBucket.forward_view(ptr %this, { ptr, i64 } %values)"
         ) != std::string::npos
     );
     assert(
         view_descriptor_ir.ir_text.find(
-            "call { ptr, i64 } @__orison_method.examples.viewdescriptor.ViewBucket.forward_view(%record.ViewBucket"
+            "call { ptr, i64 } @__orison_method.examples.viewdescriptor.ViewBucket.forward_view(ptr"
         ) != std::string::npos
     );
     assert(

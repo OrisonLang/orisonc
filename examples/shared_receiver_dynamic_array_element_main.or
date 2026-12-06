@@ -1,0 +1,28 @@
+package examples.methods
+
+record Buffer
+    values: DynamicArray<UInt32>
+
+record Counter
+    value: UInt32
+
+extend Buffer
+    function first(this: shared This) -> UInt32
+        this.values[0]
+
+extend Counter
+    function current(this: shared This) -> UInt32
+        this.value
+
+function make_counter() -> Counter
+    Counter(5 as UInt32)
+
+function main() -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(17 as UInt32)
+    var buffers: DynamicArray<Buffer> = DynamicArray()
+    buffers.push(Buffer(values))
+    let index = 0 as UInt64
+    let first = buffers[index].first()
+    let current = make_counter().current()
+    first + current - 22 as UInt32

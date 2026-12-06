@@ -168,6 +168,9 @@ Module-free synthetic lowering fixtures retain package-neutral generic method sy
 Exclusive record receiver calls preserve the resolved receiver type while lowering addressable DynamicArray elements
 through the descriptor ABI. The checked element pointer is passed to the existing exclusive receiver method ABI; no
 source-level pointer or cleanup operation is exposed.
+Shared record receiver calls also use an addressable pointer ABI. Named and projected values borrow existing storage;
+temporary or pre-lowered aggregate values use call-duration temporary storage. Shared semantic access remains
+read-only, and no copied record acquires cleanup responsibility.
 
 ## Follow-up work
 

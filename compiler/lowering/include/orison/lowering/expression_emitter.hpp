@@ -33,7 +33,7 @@ auto lower_runtime_indexed_owned_projection_transfer(
     std::ostringstream& output
 ) -> std::optional<LoweredExpression>;
 
-auto lower_addressable_aggregate_projection_pointer(
+auto lower_addressable_aggregate_receiver_pointer(
     syntax::ExpressionSyntax const& expression,
     std::string_view expected_source_type_name,
     LoweringEmissionContext const& context,

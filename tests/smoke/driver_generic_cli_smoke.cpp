@@ -1837,13 +1837,13 @@ void assert_cli_emit_llvm_generic_method_fixture_success(
     auto output = read_command_output(command);
     assert(output.find("define i32 @select_value__UInt64(i64 %value)") != std::string::npos);
     assert(output.find("define i32 @method.UInt32.select__UInt64(i32 %this, i64 %value)") != std::string::npos);
-    assert(output.find("define i32 @method.Box_UInt32_.value__UInt32(%record.Box_UInt32_ %this)") != std::string::npos);
-    assert(output.find("define i32 @method.Pair_UInt32__UInt64_.first__UInt32__UInt64(%record.Pair_UInt32__UInt64_ %this)") != std::string::npos);
-    assert(output.find("define %record.Pair_UInt32__UInt64_ @method.Box_Pair_UInt32__UInt64__.value__Pair_UInt32__UInt64_(%record.Box_Pair_UInt32__UInt64__ %this)") != std::string::npos);
+    assert(output.find("define i32 @method.Box_UInt32_.value__UInt32(ptr %this)") != std::string::npos);
+    assert(output.find("define i32 @method.Pair_UInt32__UInt64_.first__UInt32__UInt64(ptr %this)") != std::string::npos);
+    assert(output.find("define %record.Pair_UInt32__UInt64_ @method.Box_Pair_UInt32__UInt64__.value__Pair_UInt32__UInt64_(ptr %this)") != std::string::npos);
     assert(output.find("call i32 @select_value__UInt64(i64 11)") != std::string::npos);
     assert(output.find("call i32 @method.UInt32.select__UInt64(i32 %seed, i64 9)") != std::string::npos);
-    assert(output.find("call i32 @method.Box_UInt32_.value__UInt32(%record.Box_UInt32_ %tmp") != std::string::npos);
-    assert(output.find("call i32 @method.Pair_UInt32__UInt64_.first__UInt32__UInt64(%record.Pair_UInt32__UInt64_ %tmp") != std::string::npos);
+    assert(output.find("call i32 @method.Box_UInt32_.value__UInt32(ptr %box.addr)") != std::string::npos);
+    assert(output.find("call i32 @method.Pair_UInt32__UInt64_.first__UInt32__UInt64(ptr %pair.addr)") != std::string::npos);
 }
 
 void assert_cli_emit_llvm_generic_method_inferred_receiver_fixture_success(
@@ -1853,7 +1853,7 @@ void assert_cli_emit_llvm_generic_method_inferred_receiver_fixture_success(
     auto command = executable.string() + " --emit-llvm " + path.string();
     auto output = read_command_output(command);
     assert(output.find("%record.Box_UInt32_ = type { i32 }") != std::string::npos);
-    assert(output.find("define i32 @method.Box_UInt32_.value__UInt32(%record.Box_UInt32_ %this)") !=
+    assert(output.find("define i32 @method.Box_UInt32_.value__UInt32(ptr %this)") !=
         std::string::npos);
 }
 
@@ -5202,13 +5202,13 @@ auto main(int argc, char** argv) -> int {
     assert(
         occurrence_count(
             generic_method_multiple_specializations_ir,
-            "define i32 @method.Box_UInt32_.value_copy__UInt32(%record.Box_UInt32_ %this)"
+            "define i32 @method.Box_UInt32_.value_copy__UInt32(ptr %this)"
         ) == 1
     );
     assert(
         occurrence_count(
             generic_method_multiple_specializations_ir,
-            "define i64 @method.Box_UInt64_.value_copy__UInt64(%record.Box_UInt64_ %this)"
+            "define i64 @method.Box_UInt64_.value_copy__UInt64(ptr %this)"
         ) == 1
     );
     assert(
@@ -5290,13 +5290,13 @@ auto main(int argc, char** argv) -> int {
     assert(
         occurrence_count(
             generic_receiver_method_multiple_specializations_ir,
-            "define i64 @method.Box_UInt32_.choose__UInt64__UInt32(%record.Box_UInt32_ %this, i64 %candidate)"
+            "define i64 @method.Box_UInt32_.choose__UInt64__UInt32(ptr %this, i64 %candidate)"
         ) == 1
     );
     assert(
         occurrence_count(
             generic_receiver_method_multiple_specializations_ir,
-            "define i32 @method.Box_UInt64_.choose__UInt32__UInt64(%record.Box_UInt64_ %this, i32 %candidate)"
+            "define i32 @method.Box_UInt64_.choose__UInt32__UInt64(ptr %this, i32 %candidate)"
         ) == 1
     );
     assert(

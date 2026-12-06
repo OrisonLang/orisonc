@@ -27,7 +27,7 @@ auto main() -> int {
 
     auto executable = std::filesystem::current_path().parent_path() / "tools" / "orisonc" / "orisonc";
     auto examples = std::filesystem::path(ORISON_SOURCE_DIR) / "examples";
-    constexpr auto run_examples = std::array<std::string_view, 70> {
+    constexpr auto run_examples = std::array<std::string_view, 71> {
         "local_aggregate_let.or",
         "local_inferred_record_let.or",
         "local_inferred_nested_record_let.or",
@@ -48,6 +48,7 @@ auto main() -> int {
         "exclusive_receiver_projection_assignment_main.or",
         "exclusive_receiver_dynamic_array_element_main.or",
         "exclusive_receiver_nested_dynamic_array_projection_main.or",
+        "shared_receiver_dynamic_array_element_main.or",
         "local_nested_aggregate_let.or",
         "local_raw_aggregate_field_access.or",
         "local_raw_indexed_aggregate_field_access.or",

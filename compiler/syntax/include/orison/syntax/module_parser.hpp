@@ -207,6 +207,7 @@ struct FunctionSyntax {
     bool is_async = false;
     bool is_unsafe = false;
     bool has_exclusive_receiver_parameter = false;
+    bool has_shared_receiver_parameter = false;
     std::string name;
     std::vector<std::string> generic_parameters;
     std::vector<std::size_t> generic_parameter_lines;

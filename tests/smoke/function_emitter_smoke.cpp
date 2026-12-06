@@ -538,7 +538,7 @@ int main() {
     );
     assert(!diagnostics.has_errors());
     assert(
-        record_method_array_for_ir.find("call [3 x i32] @__orison_method.demo.function_emitter.Wrapper.view(%record.Wrapper") !=
+        record_method_array_for_ir.find("call [3 x i32] @__orison_method.demo.function_emitter.Wrapper.view(ptr") !=
         std::string::npos
     );
     assert(record_method_array_for_ir.find("for.iteration") != std::string::npos);
@@ -553,7 +553,7 @@ int main() {
     );
     assert(!diagnostics.has_errors());
     assert(
-        member_receiver_method_array_for_ir.find("call [3 x i32] @__orison_method.demo.function_emitter.Bucket.view(%record.Bucket") !=
+        member_receiver_method_array_for_ir.find("call [3 x i32] @__orison_method.demo.function_emitter.Bucket.view(ptr") !=
         std::string::npos
     );
     assert(
@@ -561,7 +561,7 @@ int main() {
         std::string::npos
     );
     assert(member_receiver_method_array_for_ir.find("getelementptr [2 x %record.Bucket]") != std::string::npos);
-    assert(member_receiver_method_array_for_ir.find("load %record.Bucket, ptr") != std::string::npos);
+    assert(member_receiver_method_array_for_ir.find("call [3 x i32] @__orison_method.demo.function_emitter.Bucket.view(ptr %tmp") != std::string::npos);
     assert(member_receiver_method_array_for_ir.find("for.iteration") != std::string::npos);
     assert(member_receiver_method_array_for_ir.find("ret i32 0") != std::string::npos);
 

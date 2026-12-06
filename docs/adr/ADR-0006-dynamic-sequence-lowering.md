@@ -4277,3 +4277,6 @@ representation.
 - 2026-12-05 The same receiver path composes through a record-owned DynamicArray and fixed-array projections inside
   each element. The descriptor check precedes the fixed-array check, the final element pointer reaches the exclusive
   method, and nested owner cleanup remains automatic. Coverage required no compiler or ABI change.
+- 2026-12-05 Shared record methods now borrow a checked DynamicArray element pointer rather than copying the record
+  value. Ownership-bearing fields remain owned and cleaned by the outer descriptor; shared method bodies retain
+  read-only access. Invalid outer indices trap before dispatch. No source syntax changed.

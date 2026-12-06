@@ -1181,6 +1181,17 @@ auto is_exclusive_receiver_parameter(
         (parameter.type.name == "exclusive.This" || function.has_exclusive_receiver_parameter);
 }
 
+auto is_pointer_backed_receiver_parameter(
+    syntax::FunctionSyntax const& function,
+    syntax::ParameterSyntax const& parameter,
+    std::string_view llvm_type
+) -> bool {
+    return llvm_type == "ptr" && parameter.name == "this" &&
+        (is_receiver_self_source_type(parameter.type.name) ||
+         function.has_exclusive_receiver_parameter ||
+         function.has_shared_receiver_parameter);
+}
+
 auto owned_aggregate_projection_value_read_diagnostic(
     syntax::ExpressionSyntax const& expression,
     LoweringContext const& context,
@@ -3059,8 +3070,11 @@ void emit_function_body(
         if (is_exclusive_receiver_parameter(function, function.parameters[index])) {
             state.exclusive_receiver_bindings.insert(function.parameters[index].name);
         }
-        if (is_exclusive_receiver_parameter(function, function.parameters[index]) &&
-            signature.parameter_types[index] == "ptr") {
+        if (is_pointer_backed_receiver_parameter(
+                function,
+                function.parameters[index],
+                signature.parameter_types[index]
+            )) {
             auto addressable_receiver_type = std::optional<std::string> {};
             auto const& receiver_source_type =
                 state.source_type_names.at(function.parameters[index].name);

@@ -153,12 +153,12 @@ void assert_emits_negative_int32_record_receiver_cleanup_call(
 ) {
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
 }
 
@@ -4966,7 +4966,7 @@ void test_emit_negative_int32_record_receiver_method_return() {
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.negative", "%record.SignedBox %this");
+    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.negative", "ptr %this");
     assert_returns_lowered_tmp(result);
 }
 
@@ -5643,12 +5643,12 @@ void test_emit_negative_int32_ternary_record_receiver_member_call_argument_retur
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "ptr %this, i32 %amount");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(%record.SignedBox %tmp");
+    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_returns_lowered_tmp(result);
 }
@@ -5750,11 +5750,11 @@ void test_emit_negative_int32_final_if_record_receiver_member_call_argument_retu
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "ptr %this, i32 %amount");
     assert_ir_contains(result, "if.then.");
     assert_ir_contains(result, "if.else.");
     assert_ir_contains(result, "if.merge.");
-    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(%record.SignedBox %tmp");
+    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, " = phi i32 [%tmp");
     assert_returns_lowered_tmp(result);
@@ -5783,11 +5783,11 @@ void test_emit_negative_int32_final_switch_record_receiver_member_call_argument_
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "i32", "__orison_method.demo.lowering.SignedBox.shift", "ptr %this, i32 %amount");
     assert_ir_contains(result, "switch.case.");
     assert_ir_contains(result, "switch.default.");
     assert_ir_contains(result, "switch.merge.");
-    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(%record.SignedBox %tmp");
+    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.SignedBox.shift(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, " = phi i32 [%tmp");
     assert_returns_lowered_tmp(result);
@@ -6003,8 +6003,8 @@ void test_emit_negative_int32_record_receiver_member_call_statement_argument() {
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6100,12 +6100,12 @@ void test_emit_negative_int32_ternary_record_receiver_member_call_statement_argu
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6158,13 +6158,13 @@ void test_emit_negative_int32_ternary_while_record_receiver_member_call_statemen
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "while.body.");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6219,13 +6219,13 @@ void test_emit_negative_int32_ternary_repeat_record_receiver_member_call_stateme
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "repeat.body.");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6278,13 +6278,13 @@ void test_emit_negative_int32_ternary_for_record_receiver_member_call_statement_
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "for.iteration.");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6338,11 +6338,11 @@ void test_emit_negative_int32_if_record_receiver_member_call_statement_argument(
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "if.then.");
     assert_ir_contains(result, "if.else.");
     assert_ir_contains(result, "if.merge.");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6397,11 +6397,11 @@ void test_emit_negative_int32_switch_record_receiver_member_call_statement_argum
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "switch.case.");
     assert_ir_contains(result, "switch.default.");
     assert_ir_contains(result, "switch.merge.");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -6714,12 +6714,12 @@ void test_emit_negative_int32_ternary_defer_record_receiver_member_call_statemen
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -7163,14 +7163,14 @@ void test_emit_negative_int32_ternary_guard_record_receiver_member_call_statemen
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "guard.failure.");
     assert_ir_contains(result, "guard.merge.");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -7222,12 +7222,12 @@ void test_emit_negative_int32_ternary_unsafe_record_receiver_member_call_stateme
 
     assert_emits_negative_int32_value(result);
     assert_ir_contains(result, "%record.SignedBox = type { i32 }");
-    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "%record.SignedBox %this, i32 %amount");
+    assert_defines_method(result, "void", "__orison_method.demo.lowering.SignedBox.observe", "ptr %this, i32 %amount");
     assert_ir_contains(result, "ternary.then.");
     assert_ir_contains(result, "ternary.else.");
     assert_ir_contains(result, "ternary.merge.");
     assert_ir_contains(result, " = phi i32 [%tmp");
-    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(%record.SignedBox %tmp");
+    assert_ir_contains(result, "call void @__orison_method.demo.lowering.SignedBox.observe(ptr %");
     assert_ir_contains(result, ", i32 %tmp");
     assert_ir_contains(result, "ret i32 0");
 }
@@ -9855,11 +9855,11 @@ void test_emit_member_receiver_method_returned_view_for_iterable_lowering() {
     assert(!result.has_errors());
     assert_ir_contains(
         result,
-        "define { ptr, i64 } @__orison_method.demo.lowering.Bucket.forward_view(%record.Bucket %this, { ptr, i64 } %values)"
+        "define { ptr, i64 } @__orison_method.demo.lowering.Bucket.forward_view(ptr %this, { ptr, i64 } %values)"
     );
     assert_ir_contains(result, "define i32 @sum_wrapper(%record.Wrapper %wrapper, { ptr, i64 } %values)");
     assert_ir_contains(result, "define i32 @sum_shelf(%record.Shelf %shelf, { ptr, i64 } %values)");
-    assert_ir_contains(result, " = call { ptr, i64 } @__orison_method.demo.lowering.Bucket.forward_view(%record.Bucket %tmp");
+    assert_ir_contains(result, " = call { ptr, i64 } @__orison_method.demo.lowering.Bucket.forward_view(ptr %tmp");
     assert_ir_contains(result, " = getelementptr %record.Wrapper, ptr %wrapper.addr");
     assert_ir_contains(result, " = getelementptr [2 x %record.Bucket], ptr %tmp");
     assert_ir_contains(result, "  %computed.sequence_for");
@@ -10551,12 +10551,10 @@ void test_emit_generic_record_receiver_field_return() {
 
     assert(!result.has_errors());
     assert_ir_contains(result, "%record.Box_UInt32_ = type { i32 }");
-    assert_defines_method(result, "i32", "__orison_method.demo.lowering.Box_UInt32_.read", "%record.Box_UInt32_ %this");
-    assert_ir_contains(result, "%this.addr = alloca %record.Box_UInt32_");
-    assert_ir_contains(result, "store %record.Box_UInt32_ %this, ptr %this.addr");
-    assert_ir_contains(result, " = getelementptr %record.Box_UInt32_, ptr %this.addr, i32 0, i32 0");
+    assert_defines_method(result, "i32", "__orison_method.demo.lowering.Box_UInt32_.read", "ptr %this");
+    assert_ir_contains(result, " = getelementptr %record.Box_UInt32_, ptr %this, i32 0, i32 0");
     assert_ir_contains(result, " = load i32, ptr %tmp");
-    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.Box_UInt32_.read(%record.Box_UInt32_ %tmp");
+    assert_ir_contains(result, " = call i32 @__orison_method.demo.lowering.Box_UInt32_.read(ptr %");
     assert_returns_lowered_tmp(result);
 }
 
@@ -12695,12 +12693,8 @@ void test_emit_interface_dispatch_tables_and_thunks() {
     );
     assert_ir_contains(
         result,
-        "%concrete_receiver = load %record.Meter, ptr %erased_receiver"
-    );
-    assert_ir_contains(
-        result,
         "%result = call i32 @__orison_method.demo.dispatch.Meter.read"
-        "(%record.Meter %concrete_receiver, i32 %arg1)"
+        "(ptr %erased_receiver, i32 %arg1)"
     );
     assert(
         result.ir_text.find("__orison_interface_dispatch.demo_dispatch.Mutable.for.UInt32") ==
@@ -12821,7 +12815,7 @@ void test_allow_foreign_alias_matching_unqualified_method_symbol() {
     assert_ir_contains(result, "declare i32 @method.Box_UInt32_.read(i32)");
     assert_ir_contains(
         result,
-        "define i32 @__orison_method.demo.symbols.Box_UInt32_.read(%record.Box_UInt32_ %this)"
+        "define i32 @__orison_method.demo.symbols.Box_UInt32_.read(ptr %this)"
     );
 }
 

@@ -242,5 +242,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit shared record receiver calls on addressable DynamicArray elements. The source model defines non-mutating
-  shared access, while current by-value receiver lowering must not copy ownership-bearing record state unsafely.
+- Audit pointer-backed shared receiver lowering for concrete DynamicArray methods. Record receivers now borrow storage,
+  while shared DynamicArray methods still receive their descriptor value under the existing generic receiver ABI.
