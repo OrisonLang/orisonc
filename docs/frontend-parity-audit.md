@@ -4634,3 +4634,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-06: Shared DynamicArray receiver borrowing composes through nested checked DynamicArray element projections
   without a compiler change. Runtime and IR coverage pin repeated non-consuming calls, independent outer and inner
   bounds traps, direct final descriptor-field addressing, and one recursive enclosing cleanup. No syntax or ABI changed.
+- 2026-12-06: Shared DynamicArray receiver borrowing composes with choice payload bindings without a compiler change.
+  Compile-link-run and IR coverage pin repeated non-consuming calls through a checked payload element projection,
+  out-of-bounds trapping, direct final descriptor addressing, and one arm-local payload cleanup. No syntax or ABI changed.

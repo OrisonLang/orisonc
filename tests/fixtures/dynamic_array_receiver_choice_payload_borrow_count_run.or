@@ -1,0 +1,29 @@
+package fixtures.dynamicarray.receiverchoicepayloadborrowcountrun
+
+record Bucket
+    values: DynamicArray<UInt32>
+
+choice Packet
+    Primary(items: DynamicArray<Bucket>)
+
+extend DynamicArray<T>
+    function count(this: shared This) -> IntSize
+        this.length()
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function consume(packet: Packet) -> UInt32
+    switch packet
+        Primary(items) =>
+            let index: UInt64 = 0 as UInt64
+            let first: IntSize = items[index].values.count()
+            let second: IntSize = items[index].values.count()
+            first == second ? 0 as UInt32 : 1 as UInt32
+
+function main() -> UInt32
+    var items: DynamicArray<Bucket> = DynamicArray()
+    items.push(Bucket(make_values(7 as UInt32)))
+    consume(Primary(items))

@@ -6118,6 +6118,48 @@ auto main(int argc, char** argv) -> int {
         fixtures /
             "dynamic_array_receiver_nested_dynamic_element_projection_inner_out_of_bounds.or"
     );
+    auto choice_payload_borrow_path =
+        fixtures / "dynamic_array_receiver_choice_payload_borrow_count_run.or";
+    assert_cli_run_fixture_success(executable, choice_payload_borrow_path);
+    auto choice_payload_borrow_ir = read_command_output(
+        executable.string() + " --emit-llvm " + choice_payload_borrow_path.string()
+    );
+    auto choice_payload_borrow_count_call =
+        "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %tmp";
+    auto first_choice_payload_borrow_count_call =
+        choice_payload_borrow_ir.find(choice_payload_borrow_count_call);
+    assert(first_choice_payload_borrow_count_call != std::string::npos);
+    assert(
+        choice_payload_borrow_ir.find(
+            choice_payload_borrow_count_call,
+            first_choice_payload_borrow_count_call + 1
+        ) != std::string::npos
+    );
+    auto first_choice_payload_borrow_bounds_check =
+        choice_payload_borrow_ir.find(".in_bounds = icmp ult i64 %index");
+    assert(first_choice_payload_borrow_bounds_check != std::string::npos);
+    assert(
+        choice_payload_borrow_ir.find(
+            ".in_bounds = icmp ult i64 %index",
+            first_choice_payload_borrow_bounds_check + 1
+        ) != std::string::npos
+    );
+    assert(
+        choice_payload_borrow_ir.find("%dynamic_array_receiver_tmp") == std::string::npos
+    );
+    assert(
+        choice_payload_borrow_ir.find("%named_dynamic_array_receiver_descriptor") ==
+        std::string::npos
+    );
+    assert(choice_payload_borrow_ir.find("items.dynamic_array_cleanup") != std::string::npos);
+    assert(
+        choice_payload_borrow_ir.find("call void @__orison_owned_cleanup.Packet") ==
+        std::string::npos
+    );
+    assert_cli_run_existing_fixture_failure(
+        executable,
+        fixtures / "dynamic_array_receiver_choice_payload_borrow_count_out_of_bounds.or"
+    );
     assert_cli_emit_llvm_receiver_method_chain_reuse_failure(
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_reuse_rejected.or",
