@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit direct shared receiver calls on choice payload descriptors with owned record elements. Scalar direct payloads
-  now borrow arm-local storage without projection machinery; `DynamicArray<Bucket>` should pin that repeated borrowing
-  leaves recursive element cleanup and descriptor deallocation under the same arm-local owner.
+- Audit direct shared receiver calls on choice payload descriptors whose elements are cleanup-bearing choices. Owned
+  record elements now retain recursive cleanup after repeated borrowing; `DynamicArray<Item>` should pin tag-sensitive
+  active-payload cleanup before the arm-local outer descriptor is deallocated.

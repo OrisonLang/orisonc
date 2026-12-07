@@ -418,6 +418,8 @@ representation.
   one cleanup walk without a duplicate whole-choice cleanup call.
 - Direct shared receiver calls on a choice payload descriptor borrow the arm-local descriptor binding itself. Repeated
   calls use the same address without projection or bounds machinery, and automatic arm cleanup remains the sole owner.
+- Direct payload borrowing also composes with owned record elements. Shared calls do not alter ownership state; each
+  arm still walks initialized elements, invokes recursive record cleanup, and then deallocates its descriptor.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

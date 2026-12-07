@@ -4643,3 +4643,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-06: Direct choice payload DynamicArray receivers already borrow arm-local descriptor storage without a
   compiler change. Runtime and IR coverage pin repeated calls in both payload orders, retained scalar siblings, no
   projection or bounds machinery, and one automatic deallocation per selected arm. No syntax or ABI changed.
+- 2026-12-07: Direct choice payload DynamicArray receivers with owned record elements already preserve recursive
+  cleanup without a compiler change. Runtime and IR coverage pin repeated non-consuming calls, both payload orders,
+  per-element record cleanup before outer descriptor deallocation, and no duplicate choice cleanup. No syntax changed.
