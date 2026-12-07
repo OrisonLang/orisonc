@@ -245,5 +245,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Nested block-form switch arms inside a while loop now have compile-link-run and IR coverage for both `continue` and
   `break`. The selected arm branches to the enclosing loop condition or exit block without adding syntax or changing
   the ABI.
-- Audit the remaining unblocked statement-composition gaps and select another bounded Tour/grammar feature outside
-  shared DynamicArray receiver borrowing.
+- While bodies now lower direct function returns through the established return path. Compile-link-run coverage proves
+  both an early scalar return and ordinary loop completion, including the zero-iteration-capable exit path.
+- Extend the same established return operation to the remaining loop-body dispatchers, starting with `repeat`.

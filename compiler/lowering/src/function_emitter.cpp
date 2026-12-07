@@ -11,6 +11,7 @@
 #include "orison/lowering/for_loop_lowering.hpp"
 #include "orison/lowering/function_emitter.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
+#include "orison/lowering/function_return_lowering.hpp"
 #include "orison/lowering/generic_call_resolution.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/lowering_context.hpp"
@@ -3618,6 +3619,34 @@ void emit_function_body(
 }
 
 }  // namespace
+
+auto lower_enclosing_function_return_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> StatementFlow {
+    if (session.enclosing_signature == nullptr) {
+        diagnostics.error(statement.line, "return lowering requires an enclosing function signature");
+        return StatementFlow::failed;
+    }
+
+    auto const& signature = *session.enclosing_signature;
+    auto source_return_type_name = signature.source_return_type_name.empty()
+        ? std::optional<std::string_view> {}
+        : std::optional<std::string_view> {signature.source_return_type_name};
+    return lower_guard_return_statement(
+        statement,
+        signature.return_type,
+        signature.return_signedness,
+        source_return_type_name,
+        context,
+        session,
+        diagnostics,
+        output
+    );
+}
 
 auto lower_unit_deferred_cleanup_block(
     std::vector<syntax::StatementSyntax const*> const& statements,

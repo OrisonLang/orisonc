@@ -2,6 +2,7 @@
 
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/for_loop_lowering.hpp"
+#include "orison/lowering/function_return_lowering.hpp"
 #include "orison/lowering/generic_call_resolution.hpp"
 #include "orison/lowering/loop_lowering_support.hpp"
 #include "orison/lowering/member_call_receiver.hpp"
@@ -313,10 +314,19 @@ auto lower_while_body_statement(
     if (statement.kind == syntax::StatementKind::switch_statement) {
         return lower_while_body_switch(statement, context, session, diagnostics, output);
     }
+    if (statement.kind == syntax::StatementKind::return_statement) {
+        return lower_enclosing_function_return_statement(
+            statement,
+            context,
+            session,
+            diagnostics,
+            output
+        );
+    }
     diagnostics.error(
         statement.line,
         "lowering while body only supports local bindings, mutable-local assignments, "
-        "call statements, loop control, nested if/switch statements, nested while/repeat/for statements, and unsafe blocks"
+        "call statements, returns, loop control, nested if/switch statements, nested while/repeat/for statements, and unsafe blocks"
     );
     return StatementFlow::failed;
 }

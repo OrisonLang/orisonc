@@ -4651,3 +4651,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   non-consuming calls, active nested-payload cleanup, and arm-local outer deallocation. No syntax or ABI changed.
 - 2026-12-07: Block-form switch arms inside a while loop already route `continue` and `break` to the enclosing loop
   condition and exit blocks. Compile-link-run and IR coverage pin both paths. No compiler, syntax, or ABI changed.
+- 2026-12-07: While bodies now dispatch direct `return` statements through the established function-return lowering
+  path. Runtime coverage proves early return and ordinary loop completion; terminating body paths no longer commit
+  unreachable ownership state into the loop exit. No syntax or ABI changed.

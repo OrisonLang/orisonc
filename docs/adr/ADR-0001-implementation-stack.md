@@ -491,6 +491,9 @@ analysis, and lowering components.
   `continue` and `break`.
   Production compile-link-run and IR coverage verify both control-flow edges without a separate loop-switch ABI or
   source construct.
+- Direct returns inside while bodies reuse the enclosing function's established return lowering, including type
+  checking and automatic cleanup. A fully terminating body leaves the loop exit with its pre-body ownership state,
+  preserving the condition-false path.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
