@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit pointer-backed shared DynamicArray receiver calls through multi-payload and multi-variant choice arms. A
-  single-payload choice now preserves borrowing, checked projection, and arm-local cleanup; broader choice layouts
-  should pin the same guarantees while retaining sibling scalar payloads and alternate variants.
+- Audit repeated shared receiver calls on a choice payload descriptor itself. Nested descriptor fields reached through
+  multi-payload and multi-variant arms now preserve borrowing, checked projection, scalar siblings, and arm-local
+  cleanup; direct `items.count()` calls should pin payload-storage borrowing without an element projection.

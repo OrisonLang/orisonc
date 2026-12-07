@@ -413,6 +413,9 @@ representation.
 - Choice payload DynamicArray bindings compose with shared receiver borrowing after the payload moves into the matched
   arm. Repeated calls borrow projected descriptor fields, checked indices retain their traps, and arm-local payload
   cleanup remains the sole owner without a second choice cleanup.
+- Multi-payload and multi-variant choice arms retain the same shared receiver rule. Scalar sibling payloads remain
+  readable, alternate payload field order preserves direct descriptor-field addressing, and each selected arm emits
+  one cleanup walk without a duplicate whole-choice cleanup call.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.
