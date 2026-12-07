@@ -242,6 +242,8 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit the remaining unblocked lowering gaps outside shared DynamicArray receiver borrowing. Direct, projected,
-  nested, choice-payload, scalar-element, owned-record-element, and tag-sensitive choice-element paths are now covered;
-  select the next bounded gap from the language tour and grammar rather than extending this receiver matrix.
+- Nested block-form switch arms inside a while loop now have compile-link-run and IR coverage for both `continue` and
+  `break`. The selected arm branches to the enclosing loop condition or exit block without adding syntax or changing
+  the ABI.
+- Audit the remaining unblocked statement-composition gaps and select another bounded Tour/grammar feature outside
+  shared DynamicArray receiver borrowing.

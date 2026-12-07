@@ -487,6 +487,10 @@ analysis, and lowering components.
   remain excluded.
 - Development builds may use the platform's monolithic shared LLVM target when component archives are unavailable;
   release packaging must use a static LLVM distribution to preserve statically linked tool executables.
+- Block-form switch arms nested directly in a while loop use the enclosing loop condition and exit targets for
+  `continue` and `break`.
+  Production compile-link-run and IR coverage verify both control-flow edges without a separate loop-switch ABI or
+  source construct.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

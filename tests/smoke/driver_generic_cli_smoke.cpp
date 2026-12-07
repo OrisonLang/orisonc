@@ -8424,6 +8424,17 @@ auto main(int argc, char** argv) -> int {
     }
 
     if (run_mode("core")) {
+    auto while_switch_loop_control_path =
+        fixtures / "while_switch_loop_control_run.or";
+    assert_cli_run_fixture_success(executable, while_switch_loop_control_path);
+    auto while_switch_loop_control_ir = read_command_output(
+        executable.string() + " --emit-llvm " + while_switch_loop_control_path.string()
+    );
+    assert(while_switch_loop_control_ir.find("while.condition.") != std::string::npos);
+    assert(while_switch_loop_control_ir.find("switch i32") != std::string::npos);
+    assert(while_switch_loop_control_ir.find("br label %while.condition.") != std::string::npos);
+    assert(while_switch_loop_control_ir.find("br label %while.exit.") != std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
