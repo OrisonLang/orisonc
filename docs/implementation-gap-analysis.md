@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit direct shared receiver calls on choice payload descriptors whose elements are cleanup-bearing choices. Owned
-  record elements now retain recursive cleanup after repeated borrowing; `DynamicArray<Item>` should pin tag-sensitive
-  active-payload cleanup before the arm-local outer descriptor is deallocated.
+- Audit the remaining unblocked lowering gaps outside shared DynamicArray receiver borrowing. Direct, projected,
+  nested, choice-payload, scalar-element, owned-record-element, and tag-sensitive choice-element paths are now covered;
+  select the next bounded gap from the language tour and grammar rather than extending this receiver matrix.

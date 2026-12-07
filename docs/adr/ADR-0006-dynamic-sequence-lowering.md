@@ -420,6 +420,8 @@ representation.
   calls use the same address without projection or bounds machinery, and automatic arm cleanup remains the sole owner.
 - Direct payload borrowing also composes with owned record elements. Shared calls do not alter ownership state; each
   arm still walks initialized elements, invokes recursive record cleanup, and then deallocates its descriptor.
+- Cleanup-bearing choice elements retain the same rule. Repeated direct payload borrows leave each element tag intact,
+  so arm cleanup dispatches only the active nested payload before outer descriptor deallocation.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

@@ -6314,6 +6314,73 @@ auto main(int argc, char** argv) -> int {
         direct_owned_payload_borrow_ir.find("call void @__orison_owned_cleanup.Packet") ==
         std::string::npos
     );
+    auto direct_choice_element_payload_borrow_path =
+        fixtures /
+        "dynamic_array_receiver_multi_variant_direct_choice_element_payload_borrow_count_run.or";
+    assert_cli_run_fixture_success(executable, direct_choice_element_payload_borrow_path);
+    auto direct_choice_element_payload_borrow_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        direct_choice_element_payload_borrow_path.string()
+    );
+    assert(occurrence_count(
+        direct_choice_element_payload_borrow_ir,
+        "call i64 @method.DynamicArray_Item_.count__Item(ptr %items.addr)"
+    ) == 2);
+    assert(occurrence_count(
+        direct_choice_element_payload_borrow_ir,
+        "call i64 @method.DynamicArray_Item_.count__Item(ptr %items.addr.1)"
+    ) == 2);
+    assert(
+        direct_choice_element_payload_borrow_ir.find(
+            "%Item.drop.Values.is_active = icmp eq i32 %Item.drop.tag, 0"
+        ) != std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find(
+            "%Item.drop.Group.is_active = icmp eq i32 %Item.drop.tag, 1"
+        ) != std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find(
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Item.drop.Values.values.cleanup.data"
+        ) != std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find(
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Item.drop.Group.values.cleanup.data"
+        ) != std::string::npos
+    );
+    auto direct_choice_element_cleanup =
+        "call void @__orison_owned_cleanup.Item(ptr %items.dynamic_array_cleanup";
+    auto direct_choice_element_outer_cleanup =
+        "call void @__orison_dynamic_array_deallocate(ptr %items.dynamic_array_cleanup";
+    assert(occurrence_count(
+        direct_choice_element_payload_borrow_ir,
+        direct_choice_element_cleanup
+    ) == 2);
+    assert(occurrence_count(
+        direct_choice_element_payload_borrow_ir,
+        direct_choice_element_outer_cleanup
+    ) == 2);
+    assert(
+        direct_choice_element_payload_borrow_ir.find(".in_bounds = icmp ult") ==
+        std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find("%addressable_receiver.dynamic_array") ==
+        std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find("%dynamic_array_receiver_tmp") ==
+        std::string::npos
+    );
+    assert(
+        direct_choice_element_payload_borrow_ir.find(
+            "call void @__orison_owned_cleanup.Packet"
+        ) == std::string::npos
+    );
     assert_cli_emit_llvm_receiver_method_chain_reuse_failure(
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_reuse_rejected.or",

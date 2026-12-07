@@ -4646,3 +4646,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: Direct choice payload DynamicArray receivers with owned record elements already preserve recursive
   cleanup without a compiler change. Runtime and IR coverage pin repeated non-consuming calls, both payload orders,
   per-element record cleanup before outer descriptor deallocation, and no duplicate choice cleanup. No syntax changed.
+- 2026-12-07: Direct choice payload DynamicArray receivers with cleanup-bearing choice elements already preserve
+  tag-sensitive cleanup without a compiler change. Runtime and IR coverage pin both active element variants, repeated
+  non-consuming calls, active nested-payload cleanup, and arm-local outer deallocation. No syntax or ABI changed.
