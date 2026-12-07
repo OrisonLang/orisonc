@@ -160,8 +160,19 @@ auto lower_unit_switch_statement(
     std::ostringstream& output
 ) -> StatementFlow;
 
-auto lower_unit_repeat_statement(
+auto lower_function_repeat_statement(
     syntax::StatementSyntax const& statement,
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> StatementFlow;
+
+auto lower_guard_statement_block(
+    std::span<syntax::StatementSyntax const*> statements,
+    std::string_view return_llvm_type,
+    IntegerSignedness return_signedness,
+    std::optional<std::string_view> return_source_type_name,
     EmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
@@ -1625,13 +1636,23 @@ auto lower_unit_switch_statement(
     );
 }
 
-auto lower_unit_repeat_statement(
+auto lower_function_repeat_statement(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> StatementFlow {
+    if (session.enclosing_signature == nullptr) {
+        diagnostics.error(statement.line, "repeat return lowering requires an enclosing function signature");
+        return StatementFlow::failed;
+    }
+
+    auto const& signature = *session.enclosing_signature;
+    auto source_return_type_name = signature.source_return_type_name.empty()
+        ? std::optional<std::string_view> {}
+        : std::optional<std::string_view> {signature.source_return_type_name};
+    auto body_statements = statement_pointers_for(statement.nested_statements);
     return lower_repeat_statement(
         statement,
         context,
@@ -1639,7 +1660,16 @@ auto lower_unit_repeat_statement(
         diagnostics,
         output,
         [&]() {
-            return lower_unit_statement_block(statement.nested_statements, context, session, diagnostics, output);
+            return lower_guard_statement_block(
+                body_statements,
+                signature.return_type,
+                signature.return_signedness,
+                source_return_type_name,
+                context,
+                session,
+                diagnostics,
+                output
+            );
         }
     );
 }
@@ -2124,7 +2154,7 @@ auto lower_unit_statement(
         "lowering does not yet support this Unit let binding",
         "lowering does not yet support this Unit var binding",
         [&](syntax::StatementSyntax const& nested_statement) {
-            return lower_unit_repeat_statement(nested_statement, context, session, diagnostics, output);
+            return lower_function_repeat_statement(nested_statement, context, session, diagnostics, output);
         },
         [&](syntax::StatementSyntax const& nested_statement) {
             return lower_unit_for_statement(nested_statement, context, session, diagnostics, output);
@@ -3297,7 +3327,7 @@ void emit_function_body(
         }
         if (!is_last_statement && statement.kind == syntax::StatementKind::repeat_statement) {
             if (!propagate_leading_statement_flow(
-                    lower_unit_repeat_statement(statement, context, session, diagnostics, output)
+                    lower_function_repeat_statement(statement, context, session, diagnostics, output)
                 )) {
                 return;
             }

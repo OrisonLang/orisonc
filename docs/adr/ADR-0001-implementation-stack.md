@@ -494,6 +494,9 @@ analysis, and lowering components.
 - Direct returns inside while bodies reuse the enclosing function's established return lowering, including type
   checking and automatic cleanup. A fully terminating body leaves the loop exit with its pre-body ownership state,
   preserving the condition-false path.
+- Repeat bodies use the same return-aware function statement policy. A fully terminating body's flow remains
+  conservative: the current `terminated` classification also represents loop-local `break` and `continue`.
+  Condition-reaching bodies retain their existing ownership-state commit.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

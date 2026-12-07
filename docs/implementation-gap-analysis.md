@@ -247,4 +247,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   the ABI.
 - While bodies now lower direct function returns through the established return path. Compile-link-run coverage proves
   both an early scalar return and ordinary loop completion, including the zero-iteration-capable exit path.
-- Extend the same established return operation to the remaining loop-body dispatchers, starting with `repeat`.
+- Repeat bodies now use the same return-aware function statement policy. Runtime coverage proves conditional early
+  return and normal condition-driven completion. Fully terminating repeat bodies remain coupled to loop-local
+  `break`/`continue` flow classification and need a distinct function-return flow kind before CFG elision.
+- Extend return-aware body lowering to `for` loops while preserving iterator cleanup and early-exit ownership state.
