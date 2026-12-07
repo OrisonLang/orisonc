@@ -416,6 +416,8 @@ representation.
 - Multi-payload and multi-variant choice arms retain the same shared receiver rule. Scalar sibling payloads remain
   readable, alternate payload field order preserves direct descriptor-field addressing, and each selected arm emits
   one cleanup walk without a duplicate whole-choice cleanup call.
+- Direct shared receiver calls on a choice payload descriptor borrow the arm-local descriptor binding itself. Repeated
+  calls use the same address without projection or bounds machinery, and automatic arm cleanup remains the sole owner.
 - Generic functions taking `DynamicArray<T>` now keep owned-record descriptor ABI specializations available for emission.
   The actual specialization still lowers only when source-backed Drop proof authorizes the concrete parameter element
   cleanup owner, preserving the missing-Drop diagnostic boundary.

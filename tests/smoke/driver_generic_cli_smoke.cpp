@@ -6209,6 +6209,48 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "dynamic_array_receiver_multi_variant_payload_borrow_count_out_of_bounds.or"
     );
+    auto direct_payload_borrow_path =
+        fixtures / "dynamic_array_receiver_multi_variant_direct_payload_borrow_count_run.or";
+    assert_cli_run_fixture_success(executable, direct_payload_borrow_path);
+    auto direct_payload_borrow_ir = read_command_output(
+        executable.string() + " --emit-llvm " + direct_payload_borrow_path.string()
+    );
+    assert(
+        direct_payload_borrow_ir.find("load { { ptr, i64, i64 }, i32 }") !=
+        std::string::npos
+    );
+    assert(
+        direct_payload_borrow_ir.find("load { i32, { ptr, i64, i64 } }") !=
+        std::string::npos
+    );
+    assert(occurrence_count(
+        direct_payload_borrow_ir,
+        "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %items.addr)"
+    ) == 2);
+    assert(occurrence_count(
+        direct_payload_borrow_ir,
+        "call i64 @method.DynamicArray_UInt32_.count__UInt32(ptr %items.addr.1)"
+    ) == 2);
+    assert(occurrence_count(
+        direct_payload_borrow_ir,
+        "call void @__orison_dynamic_array_deallocate(ptr %items.dynamic_array_cleanup"
+    ) == 2);
+    assert(direct_payload_borrow_ir.find(".in_bounds = icmp ult") == std::string::npos);
+    assert(
+        direct_payload_borrow_ir.find("%addressable_receiver.dynamic_array") ==
+        std::string::npos
+    );
+    assert(
+        direct_payload_borrow_ir.find("%dynamic_array_receiver_tmp") == std::string::npos
+    );
+    assert(
+        direct_payload_borrow_ir.find("%named_dynamic_array_receiver_descriptor") ==
+        std::string::npos
+    );
+    assert(
+        direct_payload_borrow_ir.find("call void @__orison_owned_cleanup.Packet") ==
+        std::string::npos
+    );
     assert_cli_emit_llvm_receiver_method_chain_reuse_failure(
         executable,
         fixtures / "dynamic_array_receiver_named_dynamic_array_element_field_method_chain_reuse_rejected.or",

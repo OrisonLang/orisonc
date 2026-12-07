@@ -242,6 +242,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 
 ## Suggested Next Step
 
-- Audit repeated shared receiver calls on a choice payload descriptor itself. Nested descriptor fields reached through
-  multi-payload and multi-variant arms now preserve borrowing, checked projection, scalar siblings, and arm-local
-  cleanup; direct `items.count()` calls should pin payload-storage borrowing without an element projection.
+- Audit direct shared receiver calls on choice payload descriptors with owned record elements. Scalar direct payloads
+  now borrow arm-local storage without projection machinery; `DynamicArray<Bucket>` should pin that repeated borrowing
+  leaves recursive element cleanup and descriptor deallocation under the same arm-local owner.
