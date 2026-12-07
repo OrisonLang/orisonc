@@ -1,0 +1,26 @@
+package tests.for_early_return
+
+function find_in_array(items: Array<UInt32, 4>, target: UInt32) -> UInt32
+    for item in items
+        if item == target
+            return item + 10 as UInt32
+
+    0 as UInt32
+
+function find_in_literal(target: UInt32) -> UInt32
+    for item in [1 as UInt32, 2 as UInt32, 3 as UInt32]
+        if item == target
+            return item + 20 as UInt32
+
+    0 as UInt32
+
+function main() -> Int32
+    let items = [1 as UInt32, 2 as UInt32, 3 as UInt32, 4 as UInt32]
+    let array_found = find_in_array(items, 3 as UInt32)
+    let array_missing = find_in_array(items, 9 as UInt32)
+    let literal_found = find_in_literal(2 as UInt32)
+    let literal_missing = find_in_literal(9 as UInt32)
+    if array_found == 13 as UInt32 and array_missing == 0 as UInt32 and literal_found == 22 as UInt32 and literal_missing == 0 as UInt32
+        return 0
+
+    1

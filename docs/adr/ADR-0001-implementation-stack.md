@@ -497,6 +497,9 @@ analysis, and lowering components.
 - Repeat bodies use the same return-aware function statement policy. A fully terminating body's flow remains
   conservative: the current `terminated` classification also represents loop-local `break` and `continue`.
   Condition-reaching bodies retain their existing ownership-state commit.
+- Sequence, fixed-array, and array-literal for bodies use the same return-aware function statement policy. The existing
+  iterable-specific iteration, cleanup, and loop-target implementations remain unchanged; only nested statement
+  dispatch now receives the enclosing function return type.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

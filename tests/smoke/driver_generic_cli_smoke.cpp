@@ -8455,6 +8455,17 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_early_return_ir.find("repeat.condition.") != std::string::npos);
     assert(repeat_early_return_ir.find("ret i32 %tmp") != std::string::npos);
 
+    auto for_early_return_path = fixtures / "for_early_return_run.or";
+    assert_cli_run_fixture_success(executable, for_early_return_path);
+    auto for_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + for_early_return_path.string()
+    );
+    assert(for_early_return_ir.find("define i32 @find_in_array") != std::string::npos);
+    assert(for_early_return_ir.find("define i32 @find_in_literal") != std::string::npos);
+    assert(for_early_return_ir.find("for.iteration.") != std::string::npos);
+    assert(for_early_return_ir.find("for.exit.") != std::string::npos);
+    assert(for_early_return_ir.find("ret i32 %tmp") != std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

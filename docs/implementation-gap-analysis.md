@@ -250,4 +250,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Repeat bodies now use the same return-aware function statement policy. Runtime coverage proves conditional early
   return and normal condition-driven completion. Fully terminating repeat bodies remain coupled to loop-local
   `break`/`continue` flow classification and need a distinct function-return flow kind before CFG elision.
-- Extend return-aware body lowering to `for` loops while preserving iterator cleanup and early-exit ownership state.
+- For bodies now use the same return-aware function statement policy across sequence, fixed-array, and array-literal
+  iteration. Compile-link-run coverage proves early scalar return and normal exhaustion for fixed arrays and literals.
+- Audit the remaining statement-composition gaps outside loop returns and select another bounded Tour/grammar feature.

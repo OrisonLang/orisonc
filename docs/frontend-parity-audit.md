@@ -4658,3 +4658,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   Compile-link-run and IR coverage prove conditional early return plus ordinary condition-driven completion. Fully
   terminating bodies remain conservative until function-return flow is distinct from loop control. No syntax or ABI
   changed.
+- 2026-12-07: For bodies now use return-aware function statement lowering for sequence, fixed-array, and array-literal
+  iteration. Compile-link-run and IR coverage prove early scalar return plus normal exhaustion for fixed arrays and
+  literals while existing iterator cleanup and loop-control behavior remain unchanged. No syntax or ABI changed.

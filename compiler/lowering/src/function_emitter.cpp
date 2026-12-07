@@ -179,7 +179,7 @@ auto lower_guard_statement_block(
     std::ostringstream& output
 ) -> StatementFlow;
 
-auto lower_unit_for_statement(
+auto lower_function_for_statement(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
     FunctionLoweringSession& session,
@@ -1674,13 +1674,36 @@ auto lower_function_repeat_statement(
     );
 }
 
-auto lower_unit_for_statement(
+auto lower_function_for_statement(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> StatementFlow {
+    if (session.enclosing_signature == nullptr) {
+        diagnostics.error(statement.line, "for return lowering requires an enclosing function signature");
+        return StatementFlow::failed;
+    }
+
+    auto const& signature = *session.enclosing_signature;
+    auto source_return_type_name = signature.source_return_type_name.empty()
+        ? std::optional<std::string_view> {}
+        : std::optional<std::string_view> {signature.source_return_type_name};
+    auto body_statements = statement_pointers_for(statement.nested_statements);
+    auto lower_body = [&]() {
+        return lower_guard_statement_block(
+            body_statements,
+            signature.return_type,
+            signature.return_signedness,
+            source_return_type_name,
+            context,
+            session,
+            diagnostics,
+            output
+        );
+    };
+
     if (auto detail = generic_specialization_source_ambiguity_detail(
             statement.expression,
             context.lowering,
@@ -1714,15 +1737,7 @@ auto lower_unit_for_statement(
                 session,
                 diagnostics,
                 output,
-                [&]() {
-                    return lower_unit_statement_block(
-                        statement.nested_statements,
-                        context,
-                        session,
-                        diagnostics,
-                        output
-                    );
-                }
+                lower_body
             );
         }
         return lower_fixed_array_for_statement(
@@ -1731,15 +1746,7 @@ auto lower_unit_for_statement(
             session,
             diagnostics,
             output,
-            [&]() {
-                return lower_unit_statement_block(
-                    statement.nested_statements,
-                    context,
-                    session,
-                    diagnostics,
-                    output
-                );
-            }
+            lower_body
         );
     }
 
@@ -1750,15 +1757,7 @@ auto lower_unit_for_statement(
         diagnostics,
         output,
         infer_unit_expression_type,
-        [&]() {
-            return lower_unit_statement_block(
-                statement.nested_statements,
-                context,
-                session,
-                diagnostics,
-                output
-            );
-        }
+        lower_body
     );
 }
 
@@ -2157,7 +2156,7 @@ auto lower_unit_statement(
             return lower_function_repeat_statement(nested_statement, context, session, diagnostics, output);
         },
         [&](syntax::StatementSyntax const& nested_statement) {
-            return lower_unit_for_statement(nested_statement, context, session, diagnostics, output);
+            return lower_function_for_statement(nested_statement, context, session, diagnostics, output);
         },
         [&](syntax::StatementSyntax const& nested_statement) {
             return lower_unit_unsafe_statement(nested_statement, context, session, diagnostics, output);
@@ -3335,7 +3334,7 @@ void emit_function_body(
         }
         if (!is_last_statement && statement.kind == syntax::StatementKind::for_statement) {
             if (!propagate_leading_statement_flow(
-                    lower_unit_for_statement(statement, context, session, diagnostics, output)
+                    lower_function_for_statement(statement, context, session, diagnostics, output)
                 )) {
                 return;
             }
