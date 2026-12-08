@@ -1,0 +1,26 @@
+package tests.repeat_if_defer_continue
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function count_to_two() -> UInt32
+    var current = 0 as UInt32
+    var observed = 0 as UInt32
+    repeat
+        current = current + 1 as UInt32
+        if current == 1 as UInt32
+            defer
+                printf("repeat continue cleanup\n")
+
+            continue
+
+        observed = current
+    while current < 2 as UInt32
+
+    observed
+
+function main() -> Int32
+    if count_to_two() == 2 as UInt32
+        return 0
+
+    1

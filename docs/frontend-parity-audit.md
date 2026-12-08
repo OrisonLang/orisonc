@@ -4699,3 +4699,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Deferred cleanup registered in a block-form switch arm inside a while loop already runs before `break`
   branches to the loop exit. Compile-link-run coverage proves exactly one cleanup for the selected arm, while IR
   coverage pins the call before the break edge. No compiler, syntax, or ABI changed.
+- 2026-12-08: Deferred cleanup registered in a nested if scope inside a repeat loop already runs before `continue`
+  branches to the post-test condition. Compile-link-run coverage proves exactly one cleanup for the selected iteration,
+  while IR coverage pins the call before the repeat-condition edge. No compiler, syntax, or ABI changed.

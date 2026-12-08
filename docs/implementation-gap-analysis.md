@@ -277,5 +277,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   condition. Runtime coverage proves other iterations do not schedule the nested cleanup.
 - Deferred cleanup registered in a block-form switch arm inside a while loop already runs before `break` reaches the
   loop exit. Runtime coverage proves unselected arms do not schedule the nested cleanup.
-- Audit the distinct repeat and for loop-control targets before deciding whether additional production fixtures add
-  coverage beyond the proven while-loop cleanup-depth behavior.
+- Deferred cleanup registered in a nested if scope inside a repeat loop already runs before `continue` reaches the
+  post-test condition. Runtime coverage proves other iterations do not schedule the nested cleanup.
+- Audit explicit `continue` cleanup across the three for-loop implementations. Their continuation targets differ even
+  though ordinary body cleanup is already proven for fixed arrays, dynamic sequences, and array literals.

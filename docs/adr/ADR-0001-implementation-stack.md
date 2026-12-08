@@ -530,6 +530,9 @@ analysis, and lowering components.
 - A block-form switch arm inside a while loop unwinds deferred cleanup before `break` branches to the loop exit.
   Unselected arms schedule no such cleanup and retain their ordinary switch-merge and loop-backedge behavior.
   Production compile-link-run and IR coverage verify both paths.
+- A nested if scope inside a repeat loop unwinds deferred cleanup before `continue` branches to the post-test condition.
+  Iterations that do not enter the nested scope retain ordinary body-to-condition behavior. Production compile-link-run
+  and IR coverage verify the selected and ordinary iteration paths.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

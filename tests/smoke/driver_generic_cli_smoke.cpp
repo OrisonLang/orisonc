@@ -8774,6 +8774,29 @@ auto main(int argc, char** argv) -> int {
     assert(while_switch_defer_break_edge != std::string::npos);
     assert(while_switch_defer_break_call < while_switch_defer_break_edge);
 
+    auto repeat_if_defer_continue_path = fixtures / "repeat_if_defer_continue_run.or";
+    auto repeat_if_defer_continue_output = read_command_output(
+        executable.string() + " run " + repeat_if_defer_continue_path.string()
+    );
+    assert(repeat_if_defer_continue_output == "repeat continue cleanup\n");
+    auto repeat_if_defer_continue_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_if_defer_continue_path.string()
+    );
+    auto repeat_if_defer_continue_function =
+        repeat_if_defer_continue_ir.find("define i32 @count_to_two");
+    auto repeat_if_defer_continue_call = repeat_if_defer_continue_ir.find(
+        "call i32 (ptr, ...) @printf",
+        repeat_if_defer_continue_function
+    );
+    auto repeat_if_defer_continue_edge = repeat_if_defer_continue_ir.find(
+        "br label %repeat.condition.",
+        repeat_if_defer_continue_call
+    );
+    assert(repeat_if_defer_continue_function != std::string::npos);
+    assert(repeat_if_defer_continue_call != std::string::npos);
+    assert(repeat_if_defer_continue_edge != std::string::npos);
+    assert(repeat_if_defer_continue_call < repeat_if_defer_continue_edge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
