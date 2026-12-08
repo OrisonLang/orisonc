@@ -8491,6 +8491,33 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_defer_return != std::string::npos);
     assert(unsafe_defer_call < unsafe_defer_return);
 
+    auto while_defer_early_return_path = fixtures / "while_defer_early_return_run.or";
+    auto while_defer_early_return_output = read_command_output(
+        executable.string() + " run " + while_defer_early_return_path.string()
+    );
+    assert(
+        while_defer_early_return_output ==
+        "while defer return\nwhile defer return\nwhile defer return\nwhile defer return\n"
+    );
+    auto while_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + while_defer_early_return_path.string()
+    );
+    auto while_defer_function = while_defer_early_return_ir.find("define i32 @find_or_count");
+    auto while_defer_return_call =
+        while_defer_early_return_ir.find("call i32 (ptr, ...) @printf", while_defer_function);
+    auto while_defer_return = while_defer_early_return_ir.find("ret i32 %tmp", while_defer_return_call);
+    auto while_defer_backedge_call =
+        while_defer_early_return_ir.find("call i32 (ptr, ...) @printf", while_defer_return + 1);
+    auto while_defer_backedge =
+        while_defer_early_return_ir.find("br label %while.condition.", while_defer_backedge_call);
+    assert(while_defer_function != std::string::npos);
+    assert(while_defer_return_call != std::string::npos);
+    assert(while_defer_return != std::string::npos);
+    assert(while_defer_backedge_call != std::string::npos);
+    assert(while_defer_backedge != std::string::npos);
+    assert(while_defer_return_call < while_defer_return);
+    assert(while_defer_backedge_call < while_defer_backedge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

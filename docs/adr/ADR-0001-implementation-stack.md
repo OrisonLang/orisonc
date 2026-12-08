@@ -504,6 +504,9 @@ analysis, and lowering components.
   scope remain unchanged; nested statement dispatch now receives the enclosing function return type.
 - A function return from an unsafe block unwinds deferred cleanup registered in that block before emitting the return.
   Compile-link-run coverage observes the deferred call, and IR coverage pins cleanup-before-return ordering.
+- A while-body scope unwinds its deferred cleanup once per entered iteration, both before a function return and before
+  the ordinary loop backedge. Runtime coverage also verifies the condition-false exit does not add cleanup for an
+  unentered body scope.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

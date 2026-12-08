@@ -256,4 +256,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   conditional scalar return and ordinary fallthrough without changing unsafe context rules.
 - Deferred cleanup registered inside an unsafe block already runs before a function return from that block. Runtime and
   IR coverage now prove the observable call and cleanup-before-return ordering.
-- Extend the same function-return defer proof to loop-body scopes, starting with `while`.
+- Deferred cleanup registered in a while body already runs once per entered iteration before a function return or the
+  ordinary loop backedge. Runtime coverage proves early return and condition-driven exhaustion.
+- Extend the same function-return defer proof to `repeat` bodies.

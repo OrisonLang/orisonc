@@ -4667,3 +4667,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: Deferred cleanup registered inside an unsafe block already runs before a function return from that block.
   Compile-link-run coverage observes the deferred call, and IR coverage pins the call before the scalar return. No
   compiler, syntax, or ABI changed.
+- 2026-12-07: Deferred cleanup registered in a while body already runs once per entered iteration before an early
+  function return or ordinary loop backedge. Compile-link-run coverage proves both runtime paths, and IR coverage pins
+  both cleanup edges. No compiler, syntax, or ABI changed.
