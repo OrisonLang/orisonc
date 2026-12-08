@@ -4693,3 +4693,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Deferred cleanup registered in a guard failure scope already runs before its required early function
   return. Compile-link-run coverage also proves a successful guard emits no cleanup at runtime, while IR coverage pins
   the failure cleanup before its return. No compiler, syntax, or ABI changed.
+- 2026-12-08: Deferred cleanup registered in a nested if scope inside a while loop already runs before `continue`
+  branches to the loop condition. Compile-link-run coverage proves exactly one cleanup for the selected iteration,
+  while IR coverage pins the call before the continue edge. No compiler, syntax, or ABI changed.

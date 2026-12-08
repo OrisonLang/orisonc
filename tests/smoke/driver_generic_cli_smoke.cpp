@@ -8728,6 +8728,29 @@ auto main(int argc, char** argv) -> int {
     assert(guard_success_merge != std::string::npos);
     assert(guard_defer_call < guard_defer_return);
 
+    auto while_if_defer_continue_path = fixtures / "while_if_defer_continue_run.or";
+    auto while_if_defer_continue_output = read_command_output(
+        executable.string() + " run " + while_if_defer_continue_path.string()
+    );
+    assert(while_if_defer_continue_output == "continue defer cleanup\n");
+    auto while_if_defer_continue_ir = read_command_output(
+        executable.string() + " --emit-llvm " + while_if_defer_continue_path.string()
+    );
+    auto while_if_defer_continue_function =
+        while_if_defer_continue_ir.find("define i32 @sum_without_two");
+    auto while_if_defer_continue_call = while_if_defer_continue_ir.find(
+        "call i32 (ptr, ...) @printf",
+        while_if_defer_continue_function
+    );
+    auto while_if_defer_continue_edge = while_if_defer_continue_ir.find(
+        "br label %while.condition.",
+        while_if_defer_continue_call
+    );
+    assert(while_if_defer_continue_function != std::string::npos);
+    assert(while_if_defer_continue_call != std::string::npos);
+    assert(while_if_defer_continue_edge != std::string::npos);
+    assert(while_if_defer_continue_call < while_if_defer_continue_edge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

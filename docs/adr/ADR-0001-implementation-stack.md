@@ -524,6 +524,9 @@ analysis, and lowering components.
   merge. An unselected arm schedules no cleanup. Production compile-link-run and IR coverage verify all three paths.
 - A guard failure scope unwinds deferred cleanup before its required early return. A successful guard bypasses the
   failure scope and schedules no cleanup. Production compile-link-run and IR coverage verify both paths.
+- A nested if scope inside a while loop unwinds deferred cleanup before `continue` branches to the loop condition.
+  Iterations that do not enter the nested scope schedule no such cleanup. Production compile-link-run and IR coverage
+  verify the selected and ordinary iteration paths.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -1,0 +1,25 @@
+package tests.while_if_defer_continue
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function sum_without_two() -> UInt32
+    var current = 0 as UInt32
+    var total = 0 as UInt32
+    while current < 3 as UInt32
+        current = current + 1 as UInt32
+        if current == 2 as UInt32
+            defer
+                printf("continue defer cleanup\n")
+
+            continue
+
+        total = total + current
+
+    total
+
+function main() -> Int32
+    if sum_without_two() == 4 as UInt32
+        return 0
+
+    1
