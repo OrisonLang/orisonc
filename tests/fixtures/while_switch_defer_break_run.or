@@ -1,0 +1,28 @@
+package tests.while_switch_defer_break
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function sum_before_three() -> UInt32
+    var current = 0 as UInt32
+    var total = 0 as UInt32
+    while current < 5 as UInt32
+        current = current + 1 as UInt32
+        switch current
+            3 =>
+                defer
+                    printf("break defer cleanup\n")
+
+                break
+            default =>
+                let observed = current
+
+        total = total + current
+
+    total
+
+function main() -> Int32
+    if sum_before_three() == 3 as UInt32
+        return 0
+
+    1

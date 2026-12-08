@@ -275,4 +275,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   also proves a successful guard bypasses the failure scope and schedules no cleanup.
 - Deferred cleanup registered in a nested if scope inside a while loop already runs before `continue` reaches the loop
   condition. Runtime coverage proves other iterations do not schedule the nested cleanup.
-- Prove deferred cleanup before a nested `break` reaches its loop exit through the production CLI.
+- Deferred cleanup registered in a block-form switch arm inside a while loop already runs before `break` reaches the
+  loop exit. Runtime coverage proves unselected arms do not schedule the nested cleanup.
+- Audit the distinct repeat and for loop-control targets before deciding whether additional production fixtures add
+  coverage beyond the proven while-loop cleanup-depth behavior.

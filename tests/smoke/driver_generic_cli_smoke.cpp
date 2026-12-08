@@ -8751,6 +8751,29 @@ auto main(int argc, char** argv) -> int {
     assert(while_if_defer_continue_edge != std::string::npos);
     assert(while_if_defer_continue_call < while_if_defer_continue_edge);
 
+    auto while_switch_defer_break_path = fixtures / "while_switch_defer_break_run.or";
+    auto while_switch_defer_break_output = read_command_output(
+        executable.string() + " run " + while_switch_defer_break_path.string()
+    );
+    assert(while_switch_defer_break_output == "break defer cleanup\n");
+    auto while_switch_defer_break_ir = read_command_output(
+        executable.string() + " --emit-llvm " + while_switch_defer_break_path.string()
+    );
+    auto while_switch_defer_break_function =
+        while_switch_defer_break_ir.find("define i32 @sum_before_three");
+    auto while_switch_defer_break_call = while_switch_defer_break_ir.find(
+        "call i32 (ptr, ...) @printf",
+        while_switch_defer_break_function
+    );
+    auto while_switch_defer_break_edge = while_switch_defer_break_ir.find(
+        "br label %while.exit.",
+        while_switch_defer_break_call
+    );
+    assert(while_switch_defer_break_function != std::string::npos);
+    assert(while_switch_defer_break_call != std::string::npos);
+    assert(while_switch_defer_break_edge != std::string::npos);
+    assert(while_switch_defer_break_call < while_switch_defer_break_edge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
