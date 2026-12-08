@@ -511,6 +511,9 @@ analysis, and lowering components.
   post-test condition evaluation. Runtime coverage verifies early return and condition-driven completion.
 - A fixed-array for-body scope unwinds its deferred cleanup once per entered iteration, both before a function return
   and before ordinary iteration continuation. Runtime coverage verifies early return and full exhaustion.
+- A DynamicArray for-body scope uses the same defer rule through its distinct runtime sequence loop. On early return,
+  body cleanup runs before automatic iterable deallocation and the scalar return. Ordinary iterations run body cleanup
+  before the loop continue edge. Runtime coverage verifies early return and full exhaustion.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

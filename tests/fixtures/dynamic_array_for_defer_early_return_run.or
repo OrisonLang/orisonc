@@ -1,0 +1,32 @@
+package tests.dynamic_array_for_defer_early_return
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function find(items: DynamicArray<UInt32>, target: UInt32) -> UInt32
+    for item in items
+        defer
+            printf("dynamic for defer return\n")
+
+        if item == target
+            return item + 10 as UInt32
+
+    0 as UInt32
+
+function main() -> Int32
+    var found_items: DynamicArray<UInt32> = DynamicArray()
+    found_items.push(1 as UInt32)
+    found_items.push(2 as UInt32)
+    found_items.push(3 as UInt32)
+    let found = find(found_items, 2 as UInt32)
+
+    var missing_items: DynamicArray<UInt32> = DynamicArray()
+    missing_items.push(1 as UInt32)
+    missing_items.push(2 as UInt32)
+    missing_items.push(3 as UInt32)
+    let missing = find(missing_items, 9 as UInt32)
+
+    if found == 12 as UInt32 and missing == 0 as UInt32
+        return 0
+
+    1

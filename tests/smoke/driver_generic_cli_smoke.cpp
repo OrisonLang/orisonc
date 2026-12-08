@@ -8572,6 +8572,48 @@ auto main(int argc, char** argv) -> int {
     assert(for_defer_return_call < for_defer_return);
     assert(for_defer_iteration_call < for_defer_iteration);
 
+    auto dynamic_for_defer_early_return_path =
+        fixtures / "dynamic_array_for_defer_early_return_run.or";
+    auto dynamic_for_defer_early_return_output = read_command_output(
+        executable.string() + " run " + dynamic_for_defer_early_return_path.string()
+    );
+    assert(
+        dynamic_for_defer_early_return_output ==
+        "dynamic for defer return\ndynamic for defer return\ndynamic for defer return\n"
+        "dynamic for defer return\ndynamic for defer return\n"
+    );
+    auto dynamic_for_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + dynamic_for_defer_early_return_path.string()
+    );
+    auto dynamic_for_defer_function = dynamic_for_defer_early_return_ir.find("define i32 @find");
+    auto dynamic_for_defer_return_call = dynamic_for_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        dynamic_for_defer_function
+    );
+    auto dynamic_for_defer_deallocate = dynamic_for_defer_early_return_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        dynamic_for_defer_return_call
+    );
+    auto dynamic_for_defer_return =
+        dynamic_for_defer_early_return_ir.find("ret i32 %tmp", dynamic_for_defer_deallocate);
+    auto dynamic_for_defer_iteration_call = dynamic_for_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        dynamic_for_defer_return + 1
+    );
+    auto dynamic_for_defer_continue = dynamic_for_defer_early_return_ir.find(
+        "br label %for.continue.",
+        dynamic_for_defer_iteration_call
+    );
+    assert(dynamic_for_defer_function != std::string::npos);
+    assert(dynamic_for_defer_return_call != std::string::npos);
+    assert(dynamic_for_defer_deallocate != std::string::npos);
+    assert(dynamic_for_defer_return != std::string::npos);
+    assert(dynamic_for_defer_iteration_call != std::string::npos);
+    assert(dynamic_for_defer_continue != std::string::npos);
+    assert(dynamic_for_defer_return_call < dynamic_for_defer_deallocate);
+    assert(dynamic_for_defer_deallocate < dynamic_for_defer_return);
+    assert(dynamic_for_defer_iteration_call < dynamic_for_defer_continue);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

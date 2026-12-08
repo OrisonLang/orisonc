@@ -262,4 +262,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   post-test condition evaluation. Runtime coverage proves early return and condition-driven completion.
 - Deferred cleanup registered in a fixed-array for body already runs once per entered iteration before a function
   return or ordinary iteration continuation. Runtime coverage proves early return and full exhaustion.
-- Audit the remaining nested statement-composition gaps after completing the loop defer-return matrix.
+- Deferred cleanup registered in a DynamicArray for body already follows the distinct runtime sequence loop. Runtime
+  and IR coverage prove cleanup before early-return iterable deallocation and before ordinary iteration continuation.
+- Prove the remaining array-literal for-body defer-return path before treating the iterable-specific loop matrix as
+  complete.
