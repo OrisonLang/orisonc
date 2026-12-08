@@ -260,4 +260,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   ordinary loop backedge. Runtime coverage proves early return and condition-driven exhaustion.
 - Deferred cleanup registered in a repeat body already runs once per entered iteration before a function return or
   post-test condition evaluation. Runtime coverage proves early return and condition-driven completion.
-- Extend the same function-return defer proof to `for` bodies.
+- Deferred cleanup registered in a fixed-array for body already runs once per entered iteration before a function
+  return or ordinary iteration continuation. Runtime coverage proves early return and full exhaustion.
+- Audit the remaining nested statement-composition gaps after completing the loop defer-return matrix.

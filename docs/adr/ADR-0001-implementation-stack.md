@@ -509,6 +509,8 @@ analysis, and lowering components.
   unentered body scope.
 - A repeat-body scope unwinds its deferred cleanup once per entered iteration, both before a function return and before
   post-test condition evaluation. Runtime coverage verifies early return and condition-driven completion.
+- A fixed-array for-body scope unwinds its deferred cleanup once per entered iteration, both before a function return
+  and before ordinary iteration continuation. Runtime coverage verifies early return and full exhaustion.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
