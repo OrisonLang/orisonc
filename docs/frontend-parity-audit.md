@@ -4680,3 +4680,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   the runtime sequence loop. On early return, IR orders the deferred call before automatic iterable deallocation and
   the scalar return; ordinary iterations order it before the continue edge. Compile-link-run coverage proves early
   return and full exhaustion. No compiler, syntax, or ABI changed.
+- 2026-12-07: Deferred cleanup registered in an array-literal for body already runs once per entered compile-time-
+  unrolled iteration before an early function return or the next literal element. Compile-link-run coverage proves
+  early return and full exhaustion, completing independent defer-return coverage for all three iterable lowering
+  paths. No compiler, syntax, or ABI changed.

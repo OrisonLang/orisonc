@@ -514,6 +514,9 @@ analysis, and lowering components.
 - A DynamicArray for-body scope uses the same defer rule through its distinct runtime sequence loop. On early return,
   body cleanup runs before automatic iterable deallocation and the scalar return. Ordinary iterations run body cleanup
   before the loop continue edge. Runtime coverage verifies early return and full exhaustion.
+- An array-literal for-body scope unwinds deferred cleanup through its compile-time-unrolled iteration blocks. Cleanup
+  runs before a function return and before the next literal element. Runtime coverage verifies early return and full
+  exhaustion. The fixed-array, dynamic-sequence, and array-literal defer-return paths are now independently proven.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

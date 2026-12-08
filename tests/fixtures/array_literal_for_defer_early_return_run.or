@@ -1,0 +1,22 @@
+package tests.array_literal_for_defer_early_return
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function find(target: UInt32) -> UInt32
+    for item in [1 as UInt32, 2 as UInt32, 3 as UInt32]
+        defer
+            printf("literal for defer return\n")
+
+        if item == target
+            return item + 10 as UInt32
+
+    0 as UInt32
+
+function main() -> Int32
+    let found = find(2 as UInt32)
+    let missing = find(9 as UInt32)
+    if found == 12 as UInt32 and missing == 0 as UInt32
+        return 0
+
+    1

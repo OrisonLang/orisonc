@@ -8614,6 +8614,42 @@ auto main(int argc, char** argv) -> int {
     assert(dynamic_for_defer_deallocate < dynamic_for_defer_return);
     assert(dynamic_for_defer_iteration_call < dynamic_for_defer_continue);
 
+    auto literal_for_defer_early_return_path =
+        fixtures / "array_literal_for_defer_early_return_run.or";
+    auto literal_for_defer_early_return_output = read_command_output(
+        executable.string() + " run " + literal_for_defer_early_return_path.string()
+    );
+    assert(
+        literal_for_defer_early_return_output ==
+        "literal for defer return\nliteral for defer return\nliteral for defer return\n"
+        "literal for defer return\nliteral for defer return\n"
+    );
+    auto literal_for_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + literal_for_defer_early_return_path.string()
+    );
+    auto literal_for_defer_function = literal_for_defer_early_return_ir.find("define i32 @find");
+    auto literal_for_defer_return_call = literal_for_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        literal_for_defer_function
+    );
+    auto literal_for_defer_return =
+        literal_for_defer_early_return_ir.find("ret i32 %tmp", literal_for_defer_return_call);
+    auto literal_for_defer_iteration_call = literal_for_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        literal_for_defer_return + 1
+    );
+    auto literal_for_defer_iteration = literal_for_defer_early_return_ir.find(
+        "br label %for.iteration.",
+        literal_for_defer_iteration_call
+    );
+    assert(literal_for_defer_function != std::string::npos);
+    assert(literal_for_defer_return_call != std::string::npos);
+    assert(literal_for_defer_return != std::string::npos);
+    assert(literal_for_defer_iteration_call != std::string::npos);
+    assert(literal_for_defer_iteration != std::string::npos);
+    assert(literal_for_defer_return_call < literal_for_defer_return);
+    assert(literal_for_defer_iteration_call < literal_for_defer_iteration);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

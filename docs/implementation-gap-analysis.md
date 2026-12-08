@@ -264,5 +264,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   return or ordinary iteration continuation. Runtime coverage proves early return and full exhaustion.
 - Deferred cleanup registered in a DynamicArray for body already follows the distinct runtime sequence loop. Runtime
   and IR coverage prove cleanup before early-return iterable deallocation and before ordinary iteration continuation.
-- Prove the remaining array-literal for-body defer-return path before treating the iterable-specific loop matrix as
-  complete.
+- Deferred cleanup registered in an array-literal for body already runs through its compile-time-unrolled iteration
+  blocks before an early function return or the next literal element. The fixed-array, dynamic-sequence, and
+  array-literal defer-return paths now have independent runtime and IR proofs.
+- Audit the remaining nested statement-composition gaps outside the completed iterable-specific defer-return matrix.
