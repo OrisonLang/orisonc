@@ -8518,6 +8518,33 @@ auto main(int argc, char** argv) -> int {
     assert(while_defer_return_call < while_defer_return);
     assert(while_defer_backedge_call < while_defer_backedge);
 
+    auto repeat_defer_early_return_path = fixtures / "repeat_defer_early_return_run.or";
+    auto repeat_defer_early_return_output = read_command_output(
+        executable.string() + " run " + repeat_defer_early_return_path.string()
+    );
+    assert(
+        repeat_defer_early_return_output ==
+        "repeat defer return\nrepeat defer return\nrepeat defer return\nrepeat defer return\n"
+    );
+    auto repeat_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_defer_early_return_path.string()
+    );
+    auto repeat_defer_function = repeat_defer_early_return_ir.find("define i32 @find_or_count");
+    auto repeat_defer_return_call =
+        repeat_defer_early_return_ir.find("call i32 (ptr, ...) @printf", repeat_defer_function);
+    auto repeat_defer_return = repeat_defer_early_return_ir.find("ret i32 %tmp", repeat_defer_return_call);
+    auto repeat_defer_condition_call =
+        repeat_defer_early_return_ir.find("call i32 (ptr, ...) @printf", repeat_defer_return + 1);
+    auto repeat_defer_condition =
+        repeat_defer_early_return_ir.find("br label %repeat.condition.", repeat_defer_condition_call);
+    assert(repeat_defer_function != std::string::npos);
+    assert(repeat_defer_return_call != std::string::npos);
+    assert(repeat_defer_return != std::string::npos);
+    assert(repeat_defer_condition_call != std::string::npos);
+    assert(repeat_defer_condition != std::string::npos);
+    assert(repeat_defer_return_call < repeat_defer_return);
+    assert(repeat_defer_condition_call < repeat_defer_condition);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

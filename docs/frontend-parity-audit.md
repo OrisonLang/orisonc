@@ -4670,3 +4670,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: Deferred cleanup registered in a while body already runs once per entered iteration before an early
   function return or ordinary loop backedge. Compile-link-run coverage proves both runtime paths, and IR coverage pins
   both cleanup edges. No compiler, syntax, or ABI changed.
+- 2026-12-07: Deferred cleanup registered in a repeat body already runs once per entered iteration before an early
+  function return or post-test condition evaluation. Compile-link-run coverage proves early return and condition-driven
+  completion, and IR coverage pins both cleanup edges. No compiler, syntax, or ABI changed.

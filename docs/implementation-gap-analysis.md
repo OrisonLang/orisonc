@@ -258,4 +258,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   IR coverage now prove the observable call and cleanup-before-return ordering.
 - Deferred cleanup registered in a while body already runs once per entered iteration before a function return or the
   ordinary loop backedge. Runtime coverage proves early return and condition-driven exhaustion.
-- Extend the same function-return defer proof to `repeat` bodies.
+- Deferred cleanup registered in a repeat body already runs once per entered iteration before a function return or
+  post-test condition evaluation. Runtime coverage proves early return and condition-driven completion.
+- Extend the same function-return defer proof to `for` bodies.

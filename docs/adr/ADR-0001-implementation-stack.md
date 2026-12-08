@@ -507,6 +507,8 @@ analysis, and lowering components.
 - A while-body scope unwinds its deferred cleanup once per entered iteration, both before a function return and before
   the ordinary loop backedge. Runtime coverage also verifies the condition-false exit does not add cleanup for an
   unentered body scope.
+- A repeat-body scope unwinds its deferred cleanup once per entered iteration, both before a function return and before
+  post-test condition evaluation. Runtime coverage verifies early return and condition-driven completion.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
