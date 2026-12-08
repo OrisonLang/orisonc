@@ -8674,6 +8674,37 @@ auto main(int argc, char** argv) -> int {
     assert(if_defer_return_call < if_defer_return);
     assert(if_defer_fallthrough_call < if_defer_merge);
 
+    auto switch_defer_early_return_path = fixtures / "switch_defer_early_return_run.or";
+    auto switch_defer_early_return_output = read_command_output(
+        executable.string() + " run " + switch_defer_early_return_path.string()
+    );
+    assert(switch_defer_early_return_output == "switch defer return\nswitch defer return\n");
+    auto switch_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + switch_defer_early_return_path.string()
+    );
+    auto switch_defer_function = switch_defer_early_return_ir.find("define i32 @select");
+    auto switch_defer_return_call = switch_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        switch_defer_function
+    );
+    auto switch_defer_return =
+        switch_defer_early_return_ir.find("ret i32 7", switch_defer_return_call);
+    auto switch_defer_fallthrough_call = switch_defer_early_return_ir.find(
+        "call i32 (ptr, ...) @printf",
+        switch_defer_return + 1
+    );
+    auto switch_defer_merge = switch_defer_early_return_ir.find(
+        "br label %switch.merge.",
+        switch_defer_fallthrough_call
+    );
+    assert(switch_defer_function != std::string::npos);
+    assert(switch_defer_return_call != std::string::npos);
+    assert(switch_defer_return != std::string::npos);
+    assert(switch_defer_fallthrough_call != std::string::npos);
+    assert(switch_defer_merge != std::string::npos);
+    assert(switch_defer_return_call < switch_defer_return);
+    assert(switch_defer_fallthrough_call < switch_defer_merge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

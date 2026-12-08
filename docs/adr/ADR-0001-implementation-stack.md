@@ -520,6 +520,8 @@ analysis, and lowering components.
 - An if-body scope unwinds deferred cleanup before a function return and before ordinary branch merge. An unentered
   branch schedules no cleanup. Production compile-link-run and IR coverage verify all three paths without fixture-only
   lowering options.
+- A block-form switch-arm scope unwinds deferred cleanup before an arm-local function return and before ordinary arm
+  merge. An unselected arm schedules no cleanup. Production compile-link-run and IR coverage verify all three paths.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

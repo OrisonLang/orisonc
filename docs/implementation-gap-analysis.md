@@ -269,4 +269,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   array-literal defer-return paths now have independent runtime and IR proofs.
 - Deferred cleanup registered in an if body already runs before an early function return and before ordinary branch
   merge. Runtime coverage also proves the condition-false path schedules no cleanup.
-- Prove the corresponding block-form switch-arm defer-return and ordinary arm-exit paths through the production CLI.
+- Deferred cleanup registered in a block-form switch arm already runs before an arm-local function return and before
+  ordinary arm merge. Runtime coverage also proves an unselected arm schedules no cleanup.
+- Prove the corresponding guard-else defer-return path through the production CLI; a successful guard has no entered
+  failure scope and therefore must schedule no cleanup.
