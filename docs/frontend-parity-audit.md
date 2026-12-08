@@ -4702,3 +4702,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Deferred cleanup registered in a nested if scope inside a repeat loop already runs before `continue`
   branches to the post-test condition. Compile-link-run coverage proves exactly one cleanup for the selected iteration,
   while IR coverage pins the call before the repeat-condition edge. No compiler, syntax, or ABI changed.
+- 2026-12-08: Deferred cleanup registered in nested if scopes inside fixed-array and DynamicArray for loops already
+  runs before explicit `continue`. Compile-link-run coverage proves one cleanup per selected loop, while IR pins the
+  unrolled next-iteration and runtime continue targets. Array literals share the fixed-array control-flow planner and
+  already have independent ordinary-cleanup coverage. No compiler, syntax, or ABI changed.

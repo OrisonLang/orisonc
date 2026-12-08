@@ -279,5 +279,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   loop exit. Runtime coverage proves unselected arms do not schedule the nested cleanup.
 - Deferred cleanup registered in a nested if scope inside a repeat loop already runs before `continue` reaches the
   post-test condition. Runtime coverage proves other iterations do not schedule the nested cleanup.
-- Audit explicit `continue` cleanup across the three for-loop implementations. Their continuation targets differ even
-  though ordinary body cleanup is already proven for fixed arrays, dynamic sequences, and array literals.
+- Deferred cleanup before explicit for-loop `continue` is proven for both unique control-flow families: fixed arrays
+  cover the unrolled planner shared with array literals, and DynamicArray covers the runtime index-advance block.
+- Audit explicit `break` cleanup across the same unrolled and runtime for-loop control-flow families.

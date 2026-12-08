@@ -533,6 +533,10 @@ analysis, and lowering components.
 - A nested if scope inside a repeat loop unwinds deferred cleanup before `continue` branches to the post-test condition.
   Iterations that do not enter the nested scope retain ordinary body-to-condition behavior. Production compile-link-run
   and IR coverage verify the selected and ordinary iteration paths.
+- Nested if scopes inside fixed-array and DynamicArray for loops unwind deferred cleanup before explicit `continue`.
+  Fixed arrays and array literals share the unrolled `ForLoopBlockPlan` and next-iteration target; DynamicArray uses a
+  distinct runtime continue block that advances its index. Production compile-link-run and IR coverage verify both
+  unique control-flow paths without duplicating the shared array-literal planner proof.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

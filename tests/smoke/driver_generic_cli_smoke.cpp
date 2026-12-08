@@ -8797,6 +8797,46 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_if_defer_continue_edge != std::string::npos);
     assert(repeat_if_defer_continue_call < repeat_if_defer_continue_edge);
 
+    auto for_defer_continue_path = fixtures / "for_defer_continue_run.or";
+    auto for_defer_continue_output = read_command_output(
+        executable.string() + " run " + for_defer_continue_path.string()
+    );
+    assert(
+        for_defer_continue_output ==
+        "fixed for continue cleanup\ndynamic for continue cleanup\n"
+    );
+    auto for_defer_continue_ir = read_command_output(
+        executable.string() + " --emit-llvm " + for_defer_continue_path.string()
+    );
+    auto fixed_for_defer_continue_function =
+        for_defer_continue_ir.find("define i32 @sum_fixed");
+    auto fixed_for_defer_continue_call = for_defer_continue_ir.find(
+        "call i32 (ptr, ...) @printf",
+        fixed_for_defer_continue_function
+    );
+    auto fixed_for_defer_continue_edge = for_defer_continue_ir.find(
+        "br label %for.iteration.",
+        fixed_for_defer_continue_call
+    );
+    auto dynamic_for_defer_continue_function =
+        for_defer_continue_ir.find("define i32 @sum_dynamic");
+    auto dynamic_for_defer_continue_call = for_defer_continue_ir.find(
+        "call i32 (ptr, ...) @printf",
+        dynamic_for_defer_continue_function
+    );
+    auto dynamic_for_defer_continue_edge = for_defer_continue_ir.find(
+        "br label %for.continue.",
+        dynamic_for_defer_continue_call
+    );
+    assert(fixed_for_defer_continue_function != std::string::npos);
+    assert(fixed_for_defer_continue_call != std::string::npos);
+    assert(fixed_for_defer_continue_edge != std::string::npos);
+    assert(dynamic_for_defer_continue_function != std::string::npos);
+    assert(dynamic_for_defer_continue_call != std::string::npos);
+    assert(dynamic_for_defer_continue_edge != std::string::npos);
+    assert(fixed_for_defer_continue_call < fixed_for_defer_continue_edge);
+    assert(dynamic_for_defer_continue_call < dynamic_for_defer_continue_edge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
