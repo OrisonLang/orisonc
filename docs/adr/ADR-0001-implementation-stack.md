@@ -517,6 +517,9 @@ analysis, and lowering components.
 - An array-literal for-body scope unwinds deferred cleanup through its compile-time-unrolled iteration blocks. Cleanup
   runs before a function return and before the next literal element. Runtime coverage verifies early return and full
   exhaustion. The fixed-array, dynamic-sequence, and array-literal defer-return paths are now independently proven.
+- An if-body scope unwinds deferred cleanup before a function return and before ordinary branch merge. An unentered
+  branch schedules no cleanup. Production compile-link-run and IR coverage verify all three paths without fixture-only
+  lowering options.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

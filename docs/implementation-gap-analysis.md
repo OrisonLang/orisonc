@@ -267,4 +267,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Deferred cleanup registered in an array-literal for body already runs through its compile-time-unrolled iteration
   blocks before an early function return or the next literal element. The fixed-array, dynamic-sequence, and
   array-literal defer-return paths now have independent runtime and IR proofs.
-- Audit the remaining nested statement-composition gaps outside the completed iterable-specific defer-return matrix.
+- Deferred cleanup registered in an if body already runs before an early function return and before ordinary branch
+  merge. Runtime coverage also proves the condition-false path schedules no cleanup.
+- Prove the corresponding block-form switch-arm defer-return and ordinary arm-exit paths through the production CLI.

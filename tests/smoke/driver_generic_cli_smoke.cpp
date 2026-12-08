@@ -8650,6 +8650,30 @@ auto main(int argc, char** argv) -> int {
     assert(literal_for_defer_return_call < literal_for_defer_return);
     assert(literal_for_defer_iteration_call < literal_for_defer_iteration);
 
+    auto if_defer_early_return_path = fixtures / "if_defer_early_return_run.or";
+    auto if_defer_early_return_output = read_command_output(
+        executable.string() + " run " + if_defer_early_return_path.string()
+    );
+    assert(if_defer_early_return_output == "if defer return\nif defer return\n");
+    auto if_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + if_defer_early_return_path.string()
+    );
+    auto if_defer_function = if_defer_early_return_ir.find("define i32 @select");
+    auto if_defer_return_call =
+        if_defer_early_return_ir.find("call i32 (ptr, ...) @printf", if_defer_function);
+    auto if_defer_return = if_defer_early_return_ir.find("ret i32 7", if_defer_return_call);
+    auto if_defer_fallthrough_call =
+        if_defer_early_return_ir.find("call i32 (ptr, ...) @printf", if_defer_return + 1);
+    auto if_defer_merge =
+        if_defer_early_return_ir.find("br label %if.merge.", if_defer_fallthrough_call);
+    assert(if_defer_function != std::string::npos);
+    assert(if_defer_return_call != std::string::npos);
+    assert(if_defer_return != std::string::npos);
+    assert(if_defer_fallthrough_call != std::string::npos);
+    assert(if_defer_merge != std::string::npos);
+    assert(if_defer_return_call < if_defer_return);
+    assert(if_defer_fallthrough_call < if_defer_merge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

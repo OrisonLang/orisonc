@@ -4684,3 +4684,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   unrolled iteration before an early function return or the next literal element. Compile-link-run coverage proves
   early return and full exhaustion, completing independent defer-return coverage for all three iterable lowering
   paths. No compiler, syntax, or ABI changed.
+- 2026-12-07: Deferred cleanup registered in an if body already runs before an early function return and before the
+  ordinary branch merge. Compile-link-run coverage also proves an unentered branch emits no cleanup at runtime, while
+  IR coverage pins both entered cleanup edges. No compiler, syntax, or ABI changed.

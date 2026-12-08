@@ -1,0 +1,23 @@
+package tests.if_defer_early_return
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function select(value: UInt32) -> UInt32
+    if value > 0 as UInt32
+        defer
+            printf("if defer return\n")
+
+        if value == 2 as UInt32
+            return 7 as UInt32
+
+    3 as UInt32
+
+function main() -> Int32
+    let returned = select(2 as UInt32)
+    let completed = select(1 as UInt32)
+    let skipped = select(0 as UInt32)
+    if returned == 7 as UInt32 and completed == 3 as UInt32 and skipped == 3 as UInt32
+        return 0
+
+    1
