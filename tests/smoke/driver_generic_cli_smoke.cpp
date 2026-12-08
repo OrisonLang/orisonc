@@ -8837,6 +8837,46 @@ auto main(int argc, char** argv) -> int {
     assert(fixed_for_defer_continue_call < fixed_for_defer_continue_edge);
     assert(dynamic_for_defer_continue_call < dynamic_for_defer_continue_edge);
 
+    auto for_defer_break_path = fixtures / "for_defer_break_run.or";
+    auto for_defer_break_output = read_command_output(
+        executable.string() + " run " + for_defer_break_path.string()
+    );
+    assert(
+        for_defer_break_output ==
+        "fixed for break cleanup\ndynamic for break cleanup\n"
+    );
+    auto for_defer_break_ir = read_command_output(
+        executable.string() + " --emit-llvm " + for_defer_break_path.string()
+    );
+    auto fixed_for_defer_break_function =
+        for_defer_break_ir.find("define i32 @sum_fixed");
+    auto fixed_for_defer_break_call = for_defer_break_ir.find(
+        "call i32 (ptr, ...) @printf",
+        fixed_for_defer_break_function
+    );
+    auto fixed_for_defer_break_edge = for_defer_break_ir.find(
+        "br label %for.exit.",
+        fixed_for_defer_break_call
+    );
+    auto dynamic_for_defer_break_function =
+        for_defer_break_ir.find("define i32 @sum_dynamic");
+    auto dynamic_for_defer_break_call = for_defer_break_ir.find(
+        "call i32 (ptr, ...) @printf",
+        dynamic_for_defer_break_function
+    );
+    auto dynamic_for_defer_break_edge = for_defer_break_ir.find(
+        "br label %for.exit.",
+        dynamic_for_defer_break_call
+    );
+    assert(fixed_for_defer_break_function != std::string::npos);
+    assert(fixed_for_defer_break_call != std::string::npos);
+    assert(fixed_for_defer_break_edge != std::string::npos);
+    assert(dynamic_for_defer_break_function != std::string::npos);
+    assert(dynamic_for_defer_break_call != std::string::npos);
+    assert(dynamic_for_defer_break_edge != std::string::npos);
+    assert(fixed_for_defer_break_call < fixed_for_defer_break_edge);
+    assert(dynamic_for_defer_break_call < dynamic_for_defer_break_edge);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

@@ -1,0 +1,45 @@
+package tests.for_defer_break
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function sum_fixed(items: Array<UInt32, 3>) -> UInt32
+    var total = 0 as UInt32
+    for item in items
+        if item == 2 as UInt32
+            defer
+                printf("fixed for break cleanup\n")
+
+            break
+
+        total = total + item
+
+    total
+
+function sum_dynamic(items: DynamicArray<UInt32>) -> UInt32
+    var total = 0 as UInt32
+    for item in items
+        if item == 2 as UInt32
+            defer
+                printf("dynamic for break cleanup\n")
+
+            break
+
+        total = total + item
+
+    total
+
+function main() -> Int32
+    let fixed_items = [1 as UInt32, 2 as UInt32, 3 as UInt32]
+    let fixed = sum_fixed(fixed_items)
+
+    var dynamic_items: DynamicArray<UInt32> = DynamicArray()
+    dynamic_items.push(1 as UInt32)
+    dynamic_items.push(2 as UInt32)
+    dynamic_items.push(3 as UInt32)
+    let dynamic = sum_dynamic(dynamic_items)
+
+    if fixed == 1 as UInt32 and dynamic == 1 as UInt32
+        return 0
+
+    1

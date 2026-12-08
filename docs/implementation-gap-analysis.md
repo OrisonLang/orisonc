@@ -281,4 +281,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   post-test condition. Runtime coverage proves other iterations do not schedule the nested cleanup.
 - Deferred cleanup before explicit for-loop `continue` is proven for both unique control-flow families: fixed arrays
   cover the unrolled planner shared with array literals, and DynamicArray covers the runtime index-advance block.
-- Audit explicit `break` cleanup across the same unrolled and runtime for-loop control-flow families.
+- Deferred cleanup before explicit for-loop `break` is proven for both unique control-flow families: fixed arrays cover
+  the unrolled exit shared with array literals, and DynamicArray covers the runtime sequence exit.
+- Prove deferred cleanup before explicit `break` reaches the repeat-loop exit, completing the distinct while, repeat,
+  and for loop-control targets.

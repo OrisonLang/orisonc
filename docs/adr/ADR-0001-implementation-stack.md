@@ -537,6 +537,9 @@ analysis, and lowering components.
   Fixed arrays and array literals share the unrolled `ForLoopBlockPlan` and next-iteration target; DynamicArray uses a
   distinct runtime continue block that advances its index. Production compile-link-run and IR coverage verify both
   unique control-flow paths without duplicating the shared array-literal planner proof.
+- Nested if scopes inside fixed-array and DynamicArray for loops unwind deferred cleanup before explicit `break`.
+  Fixed arrays and array literals share the unrolled loop-exit target; DynamicArray uses a distinct runtime exit before
+  automatic descriptor cleanup. Production compile-link-run and IR coverage verify both unique control-flow paths.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
