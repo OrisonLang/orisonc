@@ -271,5 +271,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   merge. Runtime coverage also proves the condition-false path schedules no cleanup.
 - Deferred cleanup registered in a block-form switch arm already runs before an arm-local function return and before
   ordinary arm merge. Runtime coverage also proves an unselected arm schedules no cleanup.
-- Prove the corresponding guard-else defer-return path through the production CLI; a successful guard has no entered
-  failure scope and therefore must schedule no cleanup.
+- Deferred cleanup registered in a guard failure scope already runs before its required early return. Runtime coverage
+  also proves a successful guard bypasses the failure scope and schedules no cleanup.
+- Audit loop-control exits next: deferred cleanup before nested `continue` and `break` remains less directly covered by
+  production compile-link-run fixtures than return and ordinary completion.

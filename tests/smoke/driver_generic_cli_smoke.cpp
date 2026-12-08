@@ -8705,6 +8705,29 @@ auto main(int argc, char** argv) -> int {
     assert(switch_defer_return_call < switch_defer_return);
     assert(switch_defer_fallthrough_call < switch_defer_merge);
 
+    auto guard_defer_early_return_path = fixtures / "guard_defer_early_return_run.or";
+    auto guard_defer_early_return_output = read_command_output(
+        executable.string() + " run " + guard_defer_early_return_path.string()
+    );
+    assert(guard_defer_early_return_output == "guard defer return\n");
+    auto guard_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + guard_defer_early_return_path.string()
+    );
+    auto guard_defer_function = guard_defer_early_return_ir.find("define i32 @select");
+    auto guard_defer_failure =
+        guard_defer_early_return_ir.find("guard.failure.", guard_defer_function);
+    auto guard_defer_call =
+        guard_defer_early_return_ir.find("call i32 (ptr, ...) @printf", guard_defer_failure);
+    auto guard_defer_return = guard_defer_early_return_ir.find("ret i32 7", guard_defer_call);
+    auto guard_success_merge =
+        guard_defer_early_return_ir.find("label %guard.merge.", guard_defer_function);
+    assert(guard_defer_function != std::string::npos);
+    assert(guard_defer_failure != std::string::npos);
+    assert(guard_defer_call != std::string::npos);
+    assert(guard_defer_return != std::string::npos);
+    assert(guard_success_merge != std::string::npos);
+    assert(guard_defer_call < guard_defer_return);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

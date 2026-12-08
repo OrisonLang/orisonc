@@ -522,6 +522,8 @@ analysis, and lowering components.
   lowering options.
 - A block-form switch-arm scope unwinds deferred cleanup before an arm-local function return and before ordinary arm
   merge. An unselected arm schedules no cleanup. Production compile-link-run and IR coverage verify all three paths.
+- A guard failure scope unwinds deferred cleanup before its required early return. A successful guard bypasses the
+  failure scope and schedules no cleanup. Production compile-link-run and IR coverage verify both paths.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

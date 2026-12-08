@@ -4690,3 +4690,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: Deferred cleanup registered in a block-form switch arm already runs before an arm-local function return
   and before ordinary arm merge. Compile-link-run coverage also proves an unselected default arm emits no cleanup at
   runtime, while IR coverage pins both selected cleanup edges. No compiler, syntax, or ABI changed.
+- 2026-12-08: Deferred cleanup registered in a guard failure scope already runs before its required early function
+  return. Compile-link-run coverage also proves a successful guard emits no cleanup at runtime, while IR coverage pins
+  the failure cleanup before its return. No compiler, syntax, or ABI changed.
