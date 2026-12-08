@@ -1,0 +1,17 @@
+package tests.unsafe_defer_early_return
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function select(flag: Bool) -> UInt32
+    unsafe
+        defer
+            printf("unsafe defer return\n")
+
+        if flag
+            return 7 as UInt32
+
+    3 as UInt32
+
+function main() -> Int32
+    select(true) == 7 as UInt32 ? 0 : 1

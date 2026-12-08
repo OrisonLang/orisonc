@@ -4664,3 +4664,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: Unsafe block bodies now use return-aware function statement lowering. Compile-link-run and IR coverage
   prove conditional scalar return plus ordinary fallthrough while preserving the existing unsafe context and binding
   scope. No syntax or ABI changed.
+- 2026-12-07: Deferred cleanup registered inside an unsafe block already runs before a function return from that block.
+  Compile-link-run coverage observes the deferred call, and IR coverage pins the call before the scalar return. No
+  compiler, syntax, or ABI changed.

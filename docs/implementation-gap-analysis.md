@@ -254,4 +254,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   iteration. Compile-link-run coverage proves early scalar return and normal exhaustion for fixed arrays and literals.
 - Unsafe block bodies now use the same return-aware function statement policy. Compile-link-run coverage proves
   conditional scalar return and ordinary fallthrough without changing unsafe context rules.
-- Audit the remaining nested statement-composition gaps, with emphasis on defer cleanup across function returns.
+- Deferred cleanup registered inside an unsafe block already runs before a function return from that block. Runtime and
+  IR coverage now prove the observable call and cleanup-before-return ordering.
+- Extend the same function-return defer proof to loop-body scopes, starting with `while`.

@@ -8475,6 +8475,22 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_early_return_ir.find("if.then.") != std::string::npos);
     assert(unsafe_early_return_ir.find("ret i32 %tmp") != std::string::npos);
 
+    auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
+    auto unsafe_defer_early_return_output = read_command_output(
+        executable.string() + " run " + unsafe_defer_early_return_path.string()
+    );
+    assert(unsafe_defer_early_return_output == "unsafe defer return\n");
+    auto unsafe_defer_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_defer_early_return_path.string()
+    );
+    auto unsafe_defer_function = unsafe_defer_early_return_ir.find("define i32 @select");
+    auto unsafe_defer_call = unsafe_defer_early_return_ir.find("call i32 (ptr, ...) @printf", unsafe_defer_function);
+    auto unsafe_defer_return = unsafe_defer_early_return_ir.find("ret i32 7", unsafe_defer_call);
+    assert(unsafe_defer_function != std::string::npos);
+    assert(unsafe_defer_call != std::string::npos);
+    assert(unsafe_defer_return != std::string::npos);
+    assert(unsafe_defer_call < unsafe_defer_return);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

@@ -502,6 +502,8 @@ analysis, and lowering components.
   dispatch now receives the enclosing function return type.
 - Unsafe block bodies use the same return-aware function statement policy. The unsafe context and block-local binding
   scope remain unchanged; nested statement dispatch now receives the enclosing function return type.
+- A function return from an unsafe block unwinds deferred cleanup registered in that block before emitting the return.
+  Compile-link-run coverage observes the deferred call, and IR coverage pins cleanup-before-return ordering.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
