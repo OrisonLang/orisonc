@@ -500,6 +500,8 @@ analysis, and lowering components.
 - Sequence, fixed-array, and array-literal for bodies use the same return-aware function statement policy. The existing
   iterable-specific iteration, cleanup, and loop-target implementations remain unchanged; only nested statement
   dispatch now receives the enclosing function return type.
+- Unsafe block bodies use the same return-aware function statement policy. The unsafe context and block-local binding
+  scope remain unchanged; nested statement dispatch now receives the enclosing function return type.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

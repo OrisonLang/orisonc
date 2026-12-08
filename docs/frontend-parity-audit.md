@@ -4661,3 +4661,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-07: For bodies now use return-aware function statement lowering for sequence, fixed-array, and array-literal
   iteration. Compile-link-run and IR coverage prove early scalar return plus normal exhaustion for fixed arrays and
   literals while existing iterator cleanup and loop-control behavior remain unchanged. No syntax or ABI changed.
+- 2026-12-07: Unsafe block bodies now use return-aware function statement lowering. Compile-link-run and IR coverage
+  prove conditional scalar return plus ordinary fallthrough while preserving the existing unsafe context and binding
+  scope. No syntax or ABI changed.

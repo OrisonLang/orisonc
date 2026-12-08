@@ -1,0 +1,16 @@
+package tests.unsafe_early_return
+
+function select(value: UInt32) -> UInt32
+    unsafe
+        if value == 7 as UInt32
+            return value + 10 as UInt32
+
+    value + 1 as UInt32
+
+function main() -> Int32
+    let selected = select(7 as UInt32)
+    let ordinary = select(3 as UInt32)
+    if selected == 17 as UInt32 and ordinary == 4 as UInt32
+        return 0
+
+    1

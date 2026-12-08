@@ -187,7 +187,7 @@ auto lower_function_for_statement(
     std::ostringstream& output
 ) -> StatementFlow;
 
-auto lower_unit_unsafe_statement(
+auto lower_function_unsafe_statement(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
     FunctionLoweringSession& session,
@@ -1761,15 +1761,34 @@ auto lower_function_for_statement(
     );
 }
 
-auto lower_unit_unsafe_statement(
+auto lower_function_unsafe_statement(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> StatementFlow {
+    if (session.enclosing_signature == nullptr) {
+        diagnostics.error(statement.line, "unsafe return lowering requires an enclosing function signature");
+        return StatementFlow::failed;
+    }
+
+    auto const& signature = *session.enclosing_signature;
+    auto source_return_type_name = signature.source_return_type_name.empty()
+        ? std::optional<std::string_view> {}
+        : std::optional<std::string_view> {signature.source_return_type_name};
+    auto body_statements = statement_pointers_for(statement.nested_statements);
     return lower_unsafe_block(session, [&]() {
-        return lower_unit_statement_block(statement.nested_statements, context, session, diagnostics, output);
+        return lower_guard_statement_block(
+            body_statements,
+            signature.return_type,
+            signature.return_signedness,
+            source_return_type_name,
+            context,
+            session,
+            diagnostics,
+            output
+        );
     });
 }
 
@@ -2159,7 +2178,7 @@ auto lower_unit_statement(
             return lower_function_for_statement(nested_statement, context, session, diagnostics, output);
         },
         [&](syntax::StatementSyntax const& nested_statement) {
-            return lower_unit_unsafe_statement(nested_statement, context, session, diagnostics, output);
+            return lower_function_unsafe_statement(nested_statement, context, session, diagnostics, output);
         }
     );
     if (common_flow.has_value()) {
@@ -3342,7 +3361,7 @@ void emit_function_body(
         }
         if (!is_last_statement && statement.kind == syntax::StatementKind::unsafe_statement) {
             if (!propagate_leading_statement_flow(
-                    lower_unit_unsafe_statement(statement, context, session, diagnostics, output)
+                    lower_function_unsafe_statement(statement, context, session, diagnostics, output)
                 )) {
                 return;
             }

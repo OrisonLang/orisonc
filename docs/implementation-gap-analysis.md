@@ -252,4 +252,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   `break`/`continue` flow classification and need a distinct function-return flow kind before CFG elision.
 - For bodies now use the same return-aware function statement policy across sequence, fixed-array, and array-literal
   iteration. Compile-link-run coverage proves early scalar return and normal exhaustion for fixed arrays and literals.
-- Audit the remaining statement-composition gaps outside loop returns and select another bounded Tour/grammar feature.
+- Unsafe block bodies now use the same return-aware function statement policy. Compile-link-run coverage proves
+  conditional scalar return and ordinary fallthrough without changing unsafe context rules.
+- Audit the remaining nested statement-composition gaps, with emphasis on defer cleanup across function returns.
