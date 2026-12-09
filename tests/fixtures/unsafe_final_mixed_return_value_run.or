@@ -1,0 +1,48 @@
+package tests.unsafe_final_mixed_return_value
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function choose(flag: Bool) -> UInt32
+    unsafe
+        if flag
+            defer
+                printf("mixed unsafe if cleanup\n")
+
+            return 21 as UInt32
+        else
+            22 as UInt32
+
+function classify(value: UInt32) -> UInt32
+    unsafe
+        switch value
+            0 =>
+                defer
+                    printf("mixed unsafe switch cleanup\n")
+
+                return 31 as UInt32
+            default => 32 as UInt32
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function select_values(flag: Bool) -> DynamicArray<UInt32>
+    unsafe
+        if flag
+            return make_values(41 as UInt32)
+        else
+            make_values(42 as UInt32)
+
+function main() -> Int32
+    let first = choose(true)
+    let second = choose(false)
+    let third = classify(0 as UInt32)
+    let fourth = classify(1 as UInt32)
+    var left: DynamicArray<UInt32> = select_values(true)
+    var right: DynamicArray<UInt32> = select_values(false)
+    if first == 21 as UInt32 and second == 22 as UInt32 and third == 31 as UInt32 and fourth == 32 as UInt32 and left.length() == 1 and right.length() == 1 and left[0] == 41 as UInt32 and right[0] == 42 as UInt32
+        return 0
+
+    1

@@ -8615,6 +8615,69 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_final_make_values_ir.find("@__orison_dynamic_array_deallocate") == std::string::npos);
     assert(unsafe_final_value_main_ir.find("@__orison_dynamic_array_deallocate") != std::string::npos);
 
+    auto unsafe_final_mixed_path = fixtures / "unsafe_final_mixed_return_value_run.or";
+    auto unsafe_final_mixed_output = read_command_output(
+        executable.string() + " run " + unsafe_final_mixed_path.string()
+    );
+    assert(
+        unsafe_final_mixed_output ==
+        "mixed unsafe if cleanup\nmixed unsafe switch cleanup\n"
+    );
+    auto unsafe_final_mixed_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_mixed_path.string()
+    );
+    auto unsafe_final_mixed_choose = unsafe_final_mixed_ir.find("define i32 @choose");
+    auto unsafe_final_mixed_classify = unsafe_final_mixed_ir.find(
+        "define i32 @classify",
+        unsafe_final_mixed_choose
+    );
+    auto unsafe_final_mixed_make_values = unsafe_final_mixed_ir.find(
+        "define { ptr, i64, i64 } @make_values",
+        unsafe_final_mixed_classify
+    );
+    auto unsafe_final_mixed_select_values = unsafe_final_mixed_ir.find(
+        "define { ptr, i64, i64 } @select_values",
+        unsafe_final_mixed_make_values
+    );
+    auto unsafe_final_mixed_main = unsafe_final_mixed_ir.find(
+        "define i32 @main",
+        unsafe_final_mixed_select_values
+    );
+    assert(unsafe_final_mixed_choose != std::string::npos);
+    assert(unsafe_final_mixed_classify != std::string::npos);
+    assert(unsafe_final_mixed_make_values != std::string::npos);
+    assert(unsafe_final_mixed_select_values != std::string::npos);
+    assert(unsafe_final_mixed_main != std::string::npos);
+    auto unsafe_final_mixed_choose_ir = unsafe_final_mixed_ir.substr(
+        unsafe_final_mixed_choose,
+        unsafe_final_mixed_classify - unsafe_final_mixed_choose
+    );
+    auto unsafe_final_mixed_classify_ir = unsafe_final_mixed_ir.substr(
+        unsafe_final_mixed_classify,
+        unsafe_final_mixed_make_values - unsafe_final_mixed_classify
+    );
+    auto unsafe_final_mixed_select_values_ir = unsafe_final_mixed_ir.substr(
+        unsafe_final_mixed_select_values,
+        unsafe_final_mixed_main - unsafe_final_mixed_select_values
+    );
+    auto unsafe_final_mixed_main_ir = unsafe_final_mixed_ir.substr(unsafe_final_mixed_main);
+    assert(unsafe_final_mixed_choose_ir.find("phi i32 [21") != std::string::npos);
+    assert(unsafe_final_mixed_classify_ir.find("phi i32 [31") != std::string::npos);
+    assert(
+        unsafe_final_mixed_choose_ir.find("call i32 (ptr, ...) @printf") <
+        unsafe_final_mixed_choose_ir.find("phi i32 [21")
+    );
+    assert(
+        unsafe_final_mixed_classify_ir.find("call i32 (ptr, ...) @printf") <
+        unsafe_final_mixed_classify_ir.find("phi i32 [31")
+    );
+    assert(unsafe_final_mixed_select_values_ir.find("phi { ptr, i64, i64 }") != std::string::npos);
+    assert(
+        unsafe_final_mixed_select_values_ir.find("@__orison_dynamic_array_deallocate") ==
+        std::string::npos
+    );
+    assert(unsafe_final_mixed_main_ir.find("@__orison_dynamic_array_deallocate") != std::string::npos);
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()

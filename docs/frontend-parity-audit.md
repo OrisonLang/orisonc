@@ -4717,6 +4717,10 @@ This file tracks which source-language frontend slices are reflected in the curr
   All-return if and switch bodies propagate the stronger flow through mandatory-first-iteration repeat loops, allowing
   lowering to omit unreachable repeat condition and exit blocks while preserving `break`, `continue`, and recurrent
   backedge targets. Compile-link-run and IR coverage exercise both branch forms. No syntax or ABI changed.
+- 2026-12-08: Mixed explicit-return and implicit-value arms in a final `unsafe` block now have compile-run and IR
+  coverage for `if`, `switch`, branch-local `defer`, and returned `DynamicArray<UInt32>` ownership. Existing lowering
+  emits cleanup before scalar PHIs, transfers the selected descriptor through an aggregate PHI, and leaves automatic
+  deallocation with the caller. No compiler, syntax, or ABI change was needed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

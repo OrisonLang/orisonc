@@ -154,6 +154,9 @@ analysis, and lowering components.
 - Final control-flow lowering records a separate structured first failure in the same explicit failure model; `if` and `switch`
   diagnostics identify shape, condition/subject, arm/case, pattern, and merge failures while retaining nested expression
   failure details.
+- Final `unsafe` value lowering composes mixed explicit-return and implicit-value `if`/`switch` arms through the existing
+  value merge path. Branch-local deferred cleanup runs before the merge, and returned DynamicArray ownership transfers
+  through the aggregate PHI to caller-side automatic cleanup.
 - Lowering failure rendering lives in a dedicated diagnostics component over the neutral failure records; expression,
   control-flow, and function emitters consume one stable text policy without owning diagnostic wording.
   Prefix/detail diagnostic composition now also lives in that diagnostics component so emitters do not duplicate
