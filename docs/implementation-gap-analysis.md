@@ -283,5 +283,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   cover the unrolled planner shared with array literals, and DynamicArray covers the runtime index-advance block.
 - Deferred cleanup before explicit for-loop `break` is proven for both unique control-flow families: fixed arrays cover
   the unrolled exit shared with array literals, and DynamicArray covers the runtime sequence exit.
-- Prove deferred cleanup before explicit `break` reaches the repeat-loop exit, completing the distinct while, repeat,
-  and for loop-control targets.
+- Deferred cleanup before explicit repeat-loop `break` is proven before the repeat exit. Distinct while, repeat, and for
+  loop-control cleanup targets now have production runtime and IR coverage.
+- Separate function-return termination from loop-local `break` and `continue` in repeat-body flow classification so a
+  fully terminating function-return body does not require conservative repeat condition and exit emission.

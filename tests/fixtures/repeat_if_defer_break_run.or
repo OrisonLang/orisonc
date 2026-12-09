@@ -1,0 +1,25 @@
+package tests.repeat_if_defer_break
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function stop_after_one() -> UInt32
+    var current = 0 as UInt32
+    repeat
+        current = current + 1 as UInt32
+        if current == 1 as UInt32
+            defer
+                printf("repeat break cleanup\n")
+
+            break
+
+        current = current + 10 as UInt32
+    while current < 2 as UInt32
+
+    current
+
+function main() -> Int32
+    if stop_after_one() == 1 as UInt32
+        return 0
+
+    1

@@ -4710,3 +4710,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   runs before explicit `break`. Compile-link-run coverage proves one cleanup per selected loop, while IR pins both the
   shared unrolled exit and the runtime sequence exit. Array literals share the fixed-array control-flow planner. No
   compiler, syntax, or ABI changed.
+- 2026-12-08: Deferred cleanup registered in a nested if scope inside a repeat loop already runs before explicit
+  `break`. Compile-link-run coverage proves exactly one cleanup and confirms the remaining body is bypassed, while IR
+  pins the cleanup call before the repeat-exit edge. No compiler, syntax, or ABI changed.

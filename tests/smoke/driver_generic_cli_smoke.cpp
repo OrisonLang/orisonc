@@ -8797,6 +8797,29 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_if_defer_continue_edge != std::string::npos);
     assert(repeat_if_defer_continue_call < repeat_if_defer_continue_edge);
 
+    auto repeat_if_defer_break_path = fixtures / "repeat_if_defer_break_run.or";
+    auto repeat_if_defer_break_output = read_command_output(
+        executable.string() + " run " + repeat_if_defer_break_path.string()
+    );
+    assert(repeat_if_defer_break_output == "repeat break cleanup\n");
+    auto repeat_if_defer_break_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_if_defer_break_path.string()
+    );
+    auto repeat_if_defer_break_function =
+        repeat_if_defer_break_ir.find("define i32 @stop_after_one");
+    auto repeat_if_defer_break_call = repeat_if_defer_break_ir.find(
+        "call i32 (ptr, ...) @printf",
+        repeat_if_defer_break_function
+    );
+    auto repeat_if_defer_break_edge = repeat_if_defer_break_ir.find(
+        "br label %repeat.exit.",
+        repeat_if_defer_break_call
+    );
+    assert(repeat_if_defer_break_function != std::string::npos);
+    assert(repeat_if_defer_break_call != std::string::npos);
+    assert(repeat_if_defer_break_edge != std::string::npos);
+    assert(repeat_if_defer_break_call < repeat_if_defer_break_edge);
+
     auto for_defer_continue_path = fixtures / "for_defer_continue_run.or";
     auto for_defer_continue_output = read_command_output(
         executable.string() + " run " + for_defer_continue_path.string()
