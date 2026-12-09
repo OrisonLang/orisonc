@@ -8731,6 +8731,70 @@ auto main(int argc, char** argv) -> int {
         ) == 8
     );
 
+    auto unsafe_final_mixed_choice_path = fixtures / "unsafe_final_mixed_choice_payload_run.or";
+    assert_cli_run_fixture_success(executable, unsafe_final_mixed_choice_path);
+    auto unsafe_final_mixed_choice_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_mixed_choice_path.string()
+    );
+    auto unsafe_final_choice_select_ready = unsafe_final_mixed_choice_ir.find(
+        "define { i32, { ptr, i64, i64 } } @select_ready"
+    );
+    auto unsafe_final_choice_select_optional = unsafe_final_mixed_choice_ir.find(
+        "define { i32, { ptr, i64, i64 } } @select_optional",
+        unsafe_final_choice_select_ready
+    );
+    auto unsafe_final_choice_consume = unsafe_final_mixed_choice_ir.find(
+        "define i32 @consume",
+        unsafe_final_choice_select_optional
+    );
+    auto unsafe_final_choice_main = unsafe_final_mixed_choice_ir.find(
+        "define i32 @main",
+        unsafe_final_choice_consume
+    );
+    assert(unsafe_final_choice_select_ready != std::string::npos);
+    assert(unsafe_final_choice_select_optional != std::string::npos);
+    assert(unsafe_final_choice_consume != std::string::npos);
+    assert(unsafe_final_choice_main != std::string::npos);
+    auto unsafe_final_choice_select_ready_ir = unsafe_final_mixed_choice_ir.substr(
+        unsafe_final_choice_select_ready,
+        unsafe_final_choice_select_optional - unsafe_final_choice_select_ready
+    );
+    auto unsafe_final_choice_select_optional_ir = unsafe_final_mixed_choice_ir.substr(
+        unsafe_final_choice_select_optional,
+        unsafe_final_choice_consume - unsafe_final_choice_select_optional
+    );
+    auto unsafe_final_choice_consume_ir = unsafe_final_mixed_choice_ir.substr(
+        unsafe_final_choice_consume,
+        unsafe_final_choice_main - unsafe_final_choice_consume
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_choice_select_ready_ir,
+            "phi { i32, { ptr, i64, i64 } }"
+        ) == 1
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_choice_select_optional_ir,
+            "phi { i32, { ptr, i64, i64 } }"
+        ) == 1
+    );
+    assert(
+        unsafe_final_choice_select_ready_ir.find("@__orison_dynamic_array_deallocate") ==
+        std::string::npos
+    );
+    assert(
+        unsafe_final_choice_select_optional_ir.find("@__orison_dynamic_array_deallocate") ==
+        std::string::npos
+    );
+    assert(unsafe_final_choice_consume_ir.find("switch i32") != std::string::npos);
+    assert(
+        occurrence_count(
+            unsafe_final_choice_consume_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()

@@ -4724,6 +4724,10 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Nested mixed-return/value `if` and `switch` joins inside a final `unsafe` block compose without a compiler
   change. Compile-run and IR coverage pin nested scalar and aggregate PHIs, deferred cleanup before the inner merge,
   branch-local DynamicArray scratch cleanup, and caller cleanup of every returned descriptor. No syntax or ABI changed.
+- 2026-12-09: Final `unsafe` mixed-return/value joins now have production coverage for choice values carrying an owned
+  `DynamicArray<UInt32>` payload. Payload-to-payload and payload-to-empty joins emit whole-choice PHIs without premature
+  selector cleanup; caller consumption selects the active payload and deallocates it once. No compiler, syntax, or ABI
+  change was needed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

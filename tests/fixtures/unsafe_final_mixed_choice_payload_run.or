@@ -1,0 +1,39 @@
+package tests.unsafe_final_mixed_choice_payload
+
+choice Buffered
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function select_ready(flag: Bool) -> Buffered
+    unsafe
+        if flag
+            return Ready(make_values(41 as UInt32))
+        else
+            Ready(make_values(42 as UInt32))
+
+function select_optional(flag: Bool) -> Buffered
+    unsafe
+        if flag
+            return Ready(make_values(43 as UInt32))
+        else
+            Empty
+
+function consume(buffer: Buffered) -> UInt32
+    switch buffer
+        Ready(values) => values[0]
+        Empty => 0 as UInt32
+
+function main() -> Int32
+    let first = consume(select_ready(true))
+    let second = consume(select_ready(false))
+    let third = consume(select_optional(true))
+    let fourth = consume(select_optional(false))
+    if first == 41 as UInt32 and second == 42 as UInt32 and third == 43 as UInt32 and fourth == 0 as UInt32
+        return 0
+
+    1
