@@ -8678,6 +8678,59 @@ auto main(int argc, char** argv) -> int {
     );
     assert(unsafe_final_mixed_main_ir.find("@__orison_dynamic_array_deallocate") != std::string::npos);
 
+    auto unsafe_final_nested_mixed_path = fixtures / "unsafe_final_nested_mixed_return_value_run.or";
+    auto unsafe_final_nested_mixed_output = read_command_output(
+        executable.string() + " run " + unsafe_final_nested_mixed_path.string()
+    );
+    assert(unsafe_final_nested_mixed_output == "nested mixed unsafe cleanup\n");
+    auto unsafe_final_nested_mixed_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_nested_mixed_path.string()
+    );
+    auto unsafe_final_nested_scalar = unsafe_final_nested_mixed_ir.find("define i32 @select_scalar");
+    auto unsafe_final_nested_make_values = unsafe_final_nested_mixed_ir.find(
+        "define { ptr, i64, i64 } @make_values",
+        unsafe_final_nested_scalar
+    );
+    auto unsafe_final_nested_values = unsafe_final_nested_mixed_ir.find(
+        "define { ptr, i64, i64 } @select_values",
+        unsafe_final_nested_make_values
+    );
+    auto unsafe_final_nested_main = unsafe_final_nested_mixed_ir.find(
+        "define i32 @main",
+        unsafe_final_nested_values
+    );
+    assert(unsafe_final_nested_scalar != std::string::npos);
+    assert(unsafe_final_nested_make_values != std::string::npos);
+    assert(unsafe_final_nested_values != std::string::npos);
+    assert(unsafe_final_nested_main != std::string::npos);
+    auto unsafe_final_nested_scalar_ir = unsafe_final_nested_mixed_ir.substr(
+        unsafe_final_nested_scalar,
+        unsafe_final_nested_make_values - unsafe_final_nested_scalar
+    );
+    auto unsafe_final_nested_values_ir = unsafe_final_nested_mixed_ir.substr(
+        unsafe_final_nested_values,
+        unsafe_final_nested_main - unsafe_final_nested_values
+    );
+    auto unsafe_final_nested_main_ir = unsafe_final_nested_mixed_ir.substr(unsafe_final_nested_main);
+    assert(occurrence_count(unsafe_final_nested_scalar_ir, "phi i32") == 3);
+    assert(
+        unsafe_final_nested_scalar_ir.find("call i32 (ptr, ...) @printf") <
+        unsafe_final_nested_scalar_ir.find("phi i32")
+    );
+    assert(occurrence_count(unsafe_final_nested_values_ir, "phi { ptr, i64, i64 }") == 3);
+    assert(
+        occurrence_count(
+            unsafe_final_nested_values_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_nested_main_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 8
+    );
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()
