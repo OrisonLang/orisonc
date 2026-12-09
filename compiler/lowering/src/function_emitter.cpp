@@ -2647,6 +2647,11 @@ auto final_statement_recur_count(syntax::StatementSyntax const& statement) -> st
     if (statement.kind == syntax::StatementKind::recur_statement) {
         return 1;
     }
+    if (statement.kind == syntax::StatementKind::unsafe_statement) {
+        return statement.nested_statements.empty()
+            ? 0
+            : final_statement_recur_count(statement.nested_statements.back());
+    }
     if (statement.kind == syntax::StatementKind::if_statement) {
         auto block_recur_count = [](std::vector<syntax::StatementSyntax> const& statements) -> std::size_t {
             return statements.empty() ? 0 : final_statement_recur_count(statements.back());
@@ -2758,6 +2763,18 @@ auto lower_final_recur_switch_statement(
     std::vector<RecurBackedgeIncoming>& backedge_incomings
 ) -> StatementFlow;
 
+auto lower_final_recur_unsafe_statement(
+    syntax::StatementSyntax const& statement,
+    syntax::FunctionSyntax const& function,
+    LoweredFunctionSignature const& signature,
+    std::optional<std::string_view> return_source_type_name,
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output,
+    std::vector<RecurBackedgeIncoming>& backedge_incomings
+) -> StatementFlow;
+
 auto lower_final_recur_arm(
     std::span<syntax::StatementSyntax const* const> statements,
     std::string_view control_flow_name,
@@ -2833,9 +2850,23 @@ auto lower_final_recur_arm(
         );
     }
     if (arm_statement.kind == syntax::StatementKind::if_statement ||
-        arm_statement.kind == syntax::StatementKind::switch_statement) {
+        arm_statement.kind == syntax::StatementKind::switch_statement ||
+        arm_statement.kind == syntax::StatementKind::unsafe_statement) {
         if (arm_statement.kind == syntax::StatementKind::if_statement) {
             return lower_final_recur_if_statement(
+                arm_statement,
+                function,
+                signature,
+                return_source_type_name,
+                context,
+                session,
+                diagnostics,
+                output,
+                backedge_incomings
+            );
+        }
+        if (arm_statement.kind == syntax::StatementKind::unsafe_statement) {
+            return lower_final_recur_unsafe_statement(
                 arm_statement,
                 function,
                 signature,
@@ -2865,6 +2896,34 @@ auto lower_final_recur_arm(
             std::string(control_flow_name) + " arm"
     );
     return StatementFlow::failed;
+}
+
+auto lower_final_recur_unsafe_statement(
+    syntax::StatementSyntax const& statement,
+    syntax::FunctionSyntax const& function,
+    LoweredFunctionSignature const& signature,
+    std::optional<std::string_view> return_source_type_name,
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output,
+    std::vector<RecurBackedgeIncoming>& backedge_incomings
+) -> StatementFlow {
+    auto statements = statement_pointers_for(statement.nested_statements);
+    return lower_unsafe_block(session, [&]() {
+        return lower_final_recur_arm(
+            statement_pointer_span(statements),
+            "unsafe",
+            function,
+            signature,
+            return_source_type_name,
+            context,
+            session,
+            diagnostics,
+            output,
+            backedge_incomings
+        );
+    });
 }
 
 auto lower_final_recur_if_statement(
@@ -3043,8 +3102,14 @@ void emit_function_body(
         : function.body_statements.back().kind == syntax::StatementKind::if_statement
             ? final_statement_recur_count(function.body_statements.back())
             : std::size_t {0};
+    auto const final_unsafe_recur_count = function.body_statements.empty()
+        ? std::size_t {0}
+        : function.body_statements.back().kind == syntax::StatementKind::unsafe_statement
+            ? final_statement_recur_count(function.body_statements.back())
+            : std::size_t {0};
     auto const has_final_recur =
-        has_direct_final_recur || final_switch_recur_count > 0 || final_if_recur_count > 0;
+        has_direct_final_recur || final_switch_recur_count > 0 || final_if_recur_count > 0 ||
+        final_unsafe_recur_count > 0;
     if (has_final_recur && signature.return_type == "void") {
         diagnostics.error(function.body_statements.back().line, "scalar recur lowering currently requires a non-Unit function");
         return;
@@ -3518,6 +3583,34 @@ void emit_function_body(
             }
             if (statement.kind == syntax::StatementKind::if_statement && final_if_recur_count > 0) {
                 auto flow = lower_final_recur_if_statement(
+                    statement,
+                    function,
+                    signature,
+                    return_source_type_name,
+                    context,
+                    session,
+                    diagnostics,
+                    output,
+                    recur_backedge_incomings
+                );
+                if (flow != StatementFlow::terminated) {
+                    return;
+                }
+                if (!emit_recur_backedge(
+                        function,
+                        signature,
+                        recur_backedge_incomings,
+                        session,
+                        diagnostics,
+                        output
+                    )) {
+                    return;
+                }
+                finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
+                return;
+            }
+            if (statement.kind == syntax::StatementKind::unsafe_statement && final_unsafe_recur_count > 0) {
+                auto flow = lower_final_recur_unsafe_statement(
                     statement,
                     function,
                     signature,

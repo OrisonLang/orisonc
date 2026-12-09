@@ -2,6 +2,23 @@
 
 ## Brief Snapshot
 
+Date: 2026-12-09
+
+- The native pipeline parses, checks, lowers, links, and runs the validated source matrix. Lowering remains
+  composition-driven rather than complete for every grammar-valid program.
+- Mature areas include scalar and aggregate control flow, concrete generics, fixed and dynamic arrays, choices,
+  packages, fixed-arity C calls, pointers, recurrence, and task/thread result synchronization.
+- Automatic cleanup covers substantial owned `DynamicArray<T>` graphs across records, choices, fixed arrays,
+  recurrence, branch joins, returned values, and checked projections. Unsupported ownership proofs still reject
+  conservatively.
+- Final `unsafe` value/return composition now covers scalars and owned aggregates. Tail-position recurrence now also
+  composes through a final `unsafe` block while retaining PHI/backedge lowering.
+- Production interface values remain blocked on approved source semantics, not internal dispatch infrastructure.
+- Broad remaining projects are general C binding discovery, cross-target linking, source-span diagnostics, complete
+  async cancellation/executor semantics, and systematic coverage of valid feature compositions.
+- The next bounded implementation should audit accepted loop or guard composition that still reaches a generic
+  lowering diagnostic, excluding interface values and already-saturated final-`unsafe` ownership joins.
+
 Date: 2026-11-27
 
 - The grammar and tour have broad parser and semantic coverage. The native pipeline emits, links, and runs the

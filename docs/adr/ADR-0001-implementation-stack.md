@@ -446,7 +446,8 @@ analysis, and lowering components.
   recurrent arms and one terminating statement per arm; ordinary value arms return directly and do not participate in
   a result PHI. A final `if` with `else` follows the same terminating-arm model. Multiple direct recurrent exits record
   predecessor/value pairs and feed one shared backedge PHI per parameter. Recursively nested final `if` and `switch`
-  statements use the same collector and backedge without intermediate result PHIs. Final recurrent arms may contain
+  statements use the same collector and backedge without intermediate result PHIs. A final `unsafe` block delegates
+  its tail statement to that collector while retaining the unsafe binding scope. Final recurrent arms may contain
   ordinary prefix statements before their terminating value, return, nested control, or `recur(...)`. A recurrent exit
   may automatically finalize recurrence-local `DynamicArray<T>` values in stable cleanup-plan registration order,
   including authorized per-element cleanup for owned element types,

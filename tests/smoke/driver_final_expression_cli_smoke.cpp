@@ -394,6 +394,41 @@ auto main() -> int {
     assert(deep_recur_output.find("value.recur.next = phi i32") != std::string::npos);
     assert(deep_recur_output.find("%switch.case.2.0 ]") != std::string::npos);
 
+    auto unsafe_recur_path = smoke_temp_root / "orison_cli_recur_final_unsafe.or";
+    write_lines(
+        unsafe_recur_path,
+        std::vector<std::string_view> {
+            "package demo.cli",
+            "function sum_to(value: UInt32, acc: UInt32) -> UInt32",
+            "    unsafe",
+            "        if value == 0 as UInt32",
+            "            acc",
+            "        else",
+            "            recur(value - 1 as UInt32, acc + value)",
+            "function main() -> Int32",
+            "    if sum_to(10 as UInt32, 0 as UInt32) == 55 as UInt32",
+            "        return 0",
+            "    1",
+        }
+    );
+    auto unsafe_recur_output = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_recur_path.string()
+    );
+    assert(unsafe_recur_output.find("value.recur.current = phi i32") != std::string::npos);
+    assert(unsafe_recur_output.find("value.recur.next = phi i32") != std::string::npos);
+    assert(unsafe_recur_output.find("br label %recur.backedge") != std::string::npos);
+    auto unsafe_recur_function = unsafe_recur_output.find("define i32 @sum_to");
+    auto unsafe_recur_main = unsafe_recur_output.find("define i32 @main", unsafe_recur_function);
+    assert(unsafe_recur_function != std::string::npos);
+    assert(unsafe_recur_main != std::string::npos);
+    assert(
+        unsafe_recur_output.substr(
+            unsafe_recur_function,
+            unsafe_recur_main - unsafe_recur_function
+        ).find("call i32 @sum_to") == std::string::npos
+    );
+    read_command_output(executable.string() + " run " + unsafe_recur_path.string());
+
     auto recur_cleanup_path = smoke_temp_root / "orison_cli_recur_owned_record_parameter.or";
     write_lines(
         recur_cleanup_path,

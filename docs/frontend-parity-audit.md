@@ -4736,6 +4736,9 @@ This file tracks which source-language frontend slices are reflected in the curr
   owned `DynamicArray<UInt32>` fields. Existing lowering emits a whole-array PHI, recursively cleans both scratch-array
   element descriptors before merge, preserves all returned elements, and cleans each nested descriptor in the caller.
   No compiler, syntax, or ABI change was needed.
+- 2026-12-09: Tail-position recurrence now composes through a final `unsafe` block. Recurrence discovery traverses the
+  unsafe tail, existing parameter PHIs and the shared backedge remain stack-safe, and compile-link-run coverage proves
+  the nested final-if value and recurrent outcomes. No syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.
