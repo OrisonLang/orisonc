@@ -1,0 +1,25 @@
+package tests.loop_guard_unsafe_early_return
+
+function select_from_loop(value: UInt32) -> UInt32
+    var current = value
+    while current > 0 as UInt32
+        unsafe
+            if current == 2 as UInt32
+                return 7 as UInt32
+
+        current = current - 1 as UInt32
+
+    9 as UInt32
+
+function select_from_guard(value: UInt32) -> UInt32
+    guard value > 0 as UInt32 else
+        unsafe
+            return 11 as UInt32
+
+    3 as UInt32
+
+function main() -> Int32
+    if select_from_loop(3 as UInt32) == 7 as UInt32 and select_from_loop(0 as UInt32) == 9 as UInt32 and select_from_guard(0 as UInt32) == 11 as UInt32 and select_from_guard(1 as UInt32) == 3 as UInt32
+        return 0
+
+    1

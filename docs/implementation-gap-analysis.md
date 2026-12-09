@@ -13,6 +13,8 @@ Date: 2026-12-09
   conservatively.
 - Final `unsafe` value/return composition now covers scalars and owned aggregates. Tail-position recurrence now also
   composes through a final `unsafe` block while retaining PHI/backedge lowering.
+- Return-aware nested `unsafe` blocks already compose in while bodies and guard failure paths. Production coverage
+  distinguishes early returns from loop exhaustion and guard-success continuation; no compiler change was needed.
 - Production interface values remain blocked on approved source semantics, not internal dispatch infrastructure.
 - Broad remaining projects are general C binding discovery, cross-target linking, source-span diagnostics, complete
   async cancellation/executor semantics, and systematic coverage of valid feature compositions.

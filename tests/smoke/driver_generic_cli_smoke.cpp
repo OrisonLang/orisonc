@@ -9131,6 +9131,45 @@ auto main(int argc, char** argv) -> int {
     assert(guard_success_merge != std::string::npos);
     assert(guard_defer_call < guard_defer_return);
 
+    auto loop_guard_unsafe_return_path =
+        fixtures / "loop_guard_unsafe_early_return_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_unsafe_return_path);
+    auto loop_guard_unsafe_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_unsafe_return_path.string()
+    );
+    auto loop_unsafe_function =
+        loop_guard_unsafe_return_ir.find("define i32 @select_from_loop");
+    auto guard_unsafe_function =
+        loop_guard_unsafe_return_ir.find("define i32 @select_from_guard", loop_unsafe_function);
+    auto loop_unsafe_condition =
+        loop_guard_unsafe_return_ir.find("while.condition.", loop_unsafe_function);
+    auto loop_unsafe_early_return =
+        loop_guard_unsafe_return_ir.find("ret i32 7", loop_unsafe_condition);
+    auto loop_unsafe_exit =
+        loop_guard_unsafe_return_ir.find("while.exit.", loop_unsafe_early_return);
+    auto loop_unsafe_exhausted_return =
+        loop_guard_unsafe_return_ir.find("ret i32 9", loop_unsafe_exit);
+    auto guard_unsafe_failure =
+        loop_guard_unsafe_return_ir.find("guard.failure.", guard_unsafe_function);
+    auto guard_unsafe_early_return =
+        loop_guard_unsafe_return_ir.find("ret i32 11", guard_unsafe_failure);
+    auto guard_unsafe_merge =
+        loop_guard_unsafe_return_ir.find("guard.merge.", guard_unsafe_early_return);
+    auto guard_unsafe_success_return =
+        loop_guard_unsafe_return_ir.find("ret i32 3", guard_unsafe_merge);
+    assert(loop_unsafe_function != std::string::npos);
+    assert(guard_unsafe_function != std::string::npos);
+    assert(loop_unsafe_condition != std::string::npos);
+    assert(loop_unsafe_early_return != std::string::npos);
+    assert(loop_unsafe_exit != std::string::npos);
+    assert(loop_unsafe_exhausted_return != std::string::npos);
+    assert(guard_unsafe_failure != std::string::npos);
+    assert(guard_unsafe_early_return != std::string::npos);
+    assert(guard_unsafe_merge != std::string::npos);
+    assert(guard_unsafe_success_return != std::string::npos);
+    assert(loop_unsafe_early_return < loop_unsafe_exit);
+    assert(guard_unsafe_early_return < guard_unsafe_merge);
+
     auto while_if_defer_continue_path = fixtures / "while_if_defer_continue_run.or";
     auto while_if_defer_continue_output = read_command_output(
         executable.string() + " run " + while_if_defer_continue_path.string()

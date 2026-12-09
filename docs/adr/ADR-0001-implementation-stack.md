@@ -162,6 +162,8 @@ analysis, and lowering components.
   Records carrying DynamicArray fields likewise transfer as whole aggregates while branch-local scratch fields clean
   before the merge and returned fields remain owned by caller-side generated record cleanup. Fixed arrays of those
   records transfer through whole-array PHIs while recursive cleanup visits each nested descriptor at its owning scope.
+  Return-aware statement traversal also preserves scalar returns from nested unsafe blocks in loop bodies and guard
+  failure paths without introducing a separate unsafe control-flow implementation.
 - Lowering failure rendering lives in a dedicated diagnostics component over the neutral failure records; expression,
   control-flow, and function emitters consume one stable text policy without owning diagnostic wording.
   Prefix/detail diagnostic composition now also lives in that diagnostics component so emitters do not duplicate
