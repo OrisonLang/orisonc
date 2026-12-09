@@ -4720,3 +4720,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.
+- 2026-12-08: Non-Unit functions may now end with an unsafe block when every path explicitly returns a correctly typed
+  value. Compile-link-run and IR coverage prove direct, all-return if, and all-return switch bodies. Unsafe remains a
+  statement boundary rather than an implicit value expression. No syntax or ABI changed.

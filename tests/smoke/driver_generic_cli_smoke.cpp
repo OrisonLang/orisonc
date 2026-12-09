@@ -8549,6 +8549,46 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_early_return_ir.find("if.then.") != std::string::npos);
     assert(unsafe_early_return_ir.find("ret i32 %tmp") != std::string::npos);
 
+    auto unsafe_final_return_path = fixtures / "unsafe_final_return_run.or";
+    assert_cli_run_fixture_success(executable, unsafe_final_return_path);
+    auto unsafe_final_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_return_path.string()
+    );
+    auto unsafe_final_direct = unsafe_final_return_ir.find("define i32 @direct");
+    auto unsafe_final_choose = unsafe_final_return_ir.find(
+        "define i32 @choose",
+        unsafe_final_direct
+    );
+    auto unsafe_final_classify = unsafe_final_return_ir.find(
+        "define i32 @classify",
+        unsafe_final_choose
+    );
+    auto unsafe_final_main = unsafe_final_return_ir.find(
+        "define i32 @main",
+        unsafe_final_classify
+    );
+    assert(unsafe_final_direct != std::string::npos);
+    assert(unsafe_final_choose != std::string::npos);
+    assert(unsafe_final_classify != std::string::npos);
+    assert(unsafe_final_main != std::string::npos);
+    auto unsafe_final_direct_ir = unsafe_final_return_ir.substr(
+        unsafe_final_direct,
+        unsafe_final_choose - unsafe_final_direct
+    );
+    auto unsafe_final_choose_ir = unsafe_final_return_ir.substr(
+        unsafe_final_choose,
+        unsafe_final_classify - unsafe_final_choose
+    );
+    auto unsafe_final_classify_ir = unsafe_final_return_ir.substr(
+        unsafe_final_classify,
+        unsafe_final_main - unsafe_final_classify
+    );
+    assert(unsafe_final_direct_ir.find("ret i32 10") != std::string::npos);
+    assert(unsafe_final_choose_ir.find("ret i32 21") != std::string::npos);
+    assert(unsafe_final_choose_ir.find("ret i32 22") != std::string::npos);
+    assert(unsafe_final_classify_ir.find("ret i32 31") != std::string::npos);
+    assert(unsafe_final_classify_ir.find("ret i32 32") != std::string::npos);
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()

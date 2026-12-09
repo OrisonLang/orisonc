@@ -1,0 +1,31 @@
+package tests.unsafe_final_return
+
+function direct() -> UInt32
+    unsafe
+        return 10 as UInt32
+
+function choose(flag: Bool) -> UInt32
+    unsafe
+        if flag
+            return 21 as UInt32
+        else
+            return 22 as UInt32
+
+function classify(value: UInt32) -> UInt32
+    unsafe
+        switch value
+            0 =>
+                return 31 as UInt32
+            default =>
+                return 32 as UInt32
+
+function main() -> Int32
+    let first = direct()
+    let second = choose(true)
+    let third = choose(false)
+    let fourth = classify(0 as UInt32)
+    let fifth = classify(1 as UInt32)
+    if first == 10 as UInt32 and second == 21 as UInt32 and third == 22 as UInt32 and fourth == 31 as UInt32 and fifth == 32 as UInt32
+        return 0
+
+    1
