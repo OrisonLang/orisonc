@@ -160,7 +160,8 @@ analysis, and lowering components.
   cleaning branch-local owned scratch values before their merge. Choice values carrying DynamicArray payloads transfer
   as whole tagged aggregates; payload cleanup remains selected by the active tag after the caller consumes the result.
   Records carrying DynamicArray fields likewise transfer as whole aggregates while branch-local scratch fields clean
-  before the merge and returned fields remain owned by caller-side generated record cleanup.
+  before the merge and returned fields remain owned by caller-side generated record cleanup. Fixed arrays of those
+  records transfer through whole-array PHIs while recursive cleanup visits each nested descriptor at its owning scope.
 - Lowering failure rendering lives in a dedicated diagnostics component over the neutral failure records; expression,
   control-flow, and function emitters consume one stable text policy without owning diagnostic wording.
   Prefix/detail diagnostic composition now also lives in that diagnostics component so emitters do not duplicate

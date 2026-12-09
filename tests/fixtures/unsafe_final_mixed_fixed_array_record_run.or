@@ -1,0 +1,32 @@
+package tests.unsafe_final_mixed_fixed_array_record
+
+record BufferBox
+    values: DynamicArray<UInt32>
+    marker: UInt32
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_box(value: UInt32) -> BufferBox
+    BufferBox(make_values(value), value)
+
+function make_boxes(value: UInt32) -> Array<BufferBox, 2>
+    [make_box(value), make_box(value + 1 as UInt32)]
+
+function select_boxes(flag: Bool) -> Array<BufferBox, 2>
+    unsafe
+        if flag
+            var scratch: Array<BufferBox, 2> = make_boxes(70 as UInt32)
+            return make_boxes(51 as UInt32)
+        else
+            make_boxes(61 as UInt32)
+
+function main() -> Int32
+    var first: Array<BufferBox, 2> = select_boxes(true)
+    var second: Array<BufferBox, 2> = select_boxes(false)
+    if first[0].marker == 51 as UInt32 and first[1].values[0] == 52 as UInt32 and second[0].marker == 61 as UInt32 and second[1].values[0] == 62 as UInt32
+        return 0
+
+    1

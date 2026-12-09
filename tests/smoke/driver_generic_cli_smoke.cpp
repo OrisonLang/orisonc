@@ -8837,6 +8837,47 @@ auto main(int argc, char** argv) -> int {
         ) == 4
     );
 
+    auto unsafe_final_mixed_fixed_array_path =
+        fixtures / "unsafe_final_mixed_fixed_array_record_run.or";
+    assert_cli_run_fixture_success(executable, unsafe_final_mixed_fixed_array_path);
+    auto unsafe_final_mixed_fixed_array_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_mixed_fixed_array_path.string()
+    );
+    auto unsafe_final_fixed_array_select = unsafe_final_mixed_fixed_array_ir.find(
+        "define [2 x %record.BufferBox] @select_boxes"
+    );
+    auto unsafe_final_fixed_array_main = unsafe_final_mixed_fixed_array_ir.find(
+        "define i32 @main",
+        unsafe_final_fixed_array_select
+    );
+    assert(unsafe_final_fixed_array_select != std::string::npos);
+    assert(unsafe_final_fixed_array_main != std::string::npos);
+    auto unsafe_final_fixed_array_select_ir = unsafe_final_mixed_fixed_array_ir.substr(
+        unsafe_final_fixed_array_select,
+        unsafe_final_fixed_array_main - unsafe_final_fixed_array_select
+    );
+    auto unsafe_final_fixed_array_main_ir = unsafe_final_mixed_fixed_array_ir.substr(
+        unsafe_final_fixed_array_main
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_fixed_array_select_ir,
+            "phi [2 x %record.BufferBox]"
+        ) == 1
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_fixed_array_select_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_fixed_array_main_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 8
+    );
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()
