@@ -4721,5 +4721,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with an unsafe block when every path explicitly returns a correctly typed
-  value. Compile-link-run and IR coverage prove direct, all-return if, and all-return switch bodies. Unsafe remains a
-  statement boundary rather than an implicit value expression. No syntax or ABI changed.
+  value. Compile-link-run and IR coverage prove direct, all-return if, and all-return switch bodies. This explicit-
+  return path remains distinct from established value-producing unsafe bodies. No syntax or ABI changed.
+- 2026-12-08: Established final-value unsafe blocks now lower through the production backend. Direct and rebound
+  expressions plus all-value if and switch bodies compile, link, and run while explicit all-return bodies retain their
+  separate function-return flow path. No syntax or ABI changed.

@@ -8589,6 +8589,32 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_final_classify_ir.find("ret i32 31") != std::string::npos);
     assert(unsafe_final_classify_ir.find("ret i32 32") != std::string::npos);
 
+    auto unsafe_final_value_path = fixtures / "unsafe_final_value_run.or";
+    assert_cli_run_fixture_success(executable, unsafe_final_value_path);
+    auto unsafe_final_value_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_value_path.string()
+    );
+    assert(unsafe_final_value_ir.find("define i32 @direct") != std::string::npos);
+    assert(unsafe_final_value_ir.find("define i32 @rebound") != std::string::npos);
+    assert(unsafe_final_value_ir.find("define i32 @choose") != std::string::npos);
+    assert(unsafe_final_value_ir.find("define i32 @classify") != std::string::npos);
+    assert(unsafe_final_value_ir.find("ret i32 10") != std::string::npos);
+    assert(unsafe_final_value_ir.find("%value = add i32 0, 11") != std::string::npos);
+    assert(unsafe_final_value_ir.find("ret i32 %value") != std::string::npos);
+    assert(unsafe_final_value_ir.find("phi i32 [21") != std::string::npos);
+    assert(unsafe_final_value_ir.find("phi i32 [31") != std::string::npos);
+    auto unsafe_final_make_values = unsafe_final_value_ir.find("define { ptr, i64, i64 } @make_values");
+    auto unsafe_final_value_main = unsafe_final_value_ir.find("define i32 @main", unsafe_final_make_values);
+    assert(unsafe_final_make_values != std::string::npos);
+    assert(unsafe_final_value_main != std::string::npos);
+    auto unsafe_final_make_values_ir = unsafe_final_value_ir.substr(
+        unsafe_final_make_values,
+        unsafe_final_value_main - unsafe_final_make_values
+    );
+    auto unsafe_final_value_main_ir = unsafe_final_value_ir.substr(unsafe_final_value_main);
+    assert(unsafe_final_make_values_ir.find("@__orison_dynamic_array_deallocate") == std::string::npos);
+    assert(unsafe_final_value_main_ir.find("@__orison_dynamic_array_deallocate") != std::string::npos);
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()

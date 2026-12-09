@@ -195,6 +195,47 @@ auto lower_function_unsafe_statement(
     std::ostringstream& output
 ) -> StatementFlow;
 
+auto statement_returns_from_function_on_every_path(
+    syntax::StatementSyntax const& statement
+) -> bool;
+
+auto statement_block_returns_from_function_on_every_path(
+    std::vector<syntax::StatementSyntax> const& statements
+) -> bool {
+    return !statements.empty() && statement_returns_from_function_on_every_path(statements.back());
+}
+
+auto switch_case_returns_from_function_on_every_path(
+    syntax::SwitchCaseSyntax const& switch_case
+) -> bool {
+    return !switch_case.statements.empty() &&
+           statement_returns_from_function_on_every_path(*switch_case.statements.back());
+}
+
+auto statement_returns_from_function_on_every_path(
+    syntax::StatementSyntax const& statement
+) -> bool {
+    if (statement.kind == syntax::StatementKind::return_statement) {
+        return true;
+    }
+    if (statement.kind == syntax::StatementKind::unsafe_statement) {
+        return statement_block_returns_from_function_on_every_path(statement.nested_statements);
+    }
+    if (statement.kind == syntax::StatementKind::if_statement) {
+        return !statement.alternate_statements.empty() &&
+               statement_block_returns_from_function_on_every_path(statement.nested_statements) &&
+               statement_block_returns_from_function_on_every_path(statement.alternate_statements);
+    }
+    if (statement.kind == syntax::StatementKind::switch_statement) {
+        return !statement.switch_cases.empty() &&
+               std::ranges::all_of(
+                   statement.switch_cases,
+                   switch_case_returns_from_function_on_every_path
+               );
+    }
+    return false;
+}
+
 auto lower_guard_statement(
     syntax::StatementSyntax const& statement,
     std::string_view return_llvm_type,
@@ -3525,25 +3566,75 @@ void emit_function_body(
                 return;
             }
             if (statement.kind == syntax::StatementKind::unsafe_statement) {
-                auto flow = lower_function_unsafe_statement(
-                    statement,
+                if (statement_block_returns_from_function_on_every_path(statement.nested_statements)) {
+                    auto flow = lower_function_unsafe_statement(
+                        statement,
+                        context,
+                        session,
+                        diagnostics,
+                        output
+                    );
+                    if (flow == StatementFlow::failed) {
+                        return;
+                    }
+                    if (flow != StatementFlow::returns_from_function) {
+                        diagnostics.error(
+                            statement.line,
+                            "final unsafe block in a non-Unit function must return from every path"
+                        );
+                        return;
+                    }
+                    finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
+                    return;
+                }
+
+                auto const diagnostic_count = diagnostics.entries().size();
+                auto const* final_unsafe_expression = statement.nested_statements.empty()
+                    ? nullptr
+                    : value_expression_for(statement.nested_statements.back());
+                auto binding_scope = BranchBindingScope(state);
+                lowered_final_statement = lower_value_statement_block(
+                    statement.nested_statements,
+                    signature.return_type,
+                    signature.return_signedness,
                     context,
                     session,
                     diagnostics,
-                    output
+                    output,
+                    lower_final_control_flow_statement,
+                    lower_unit_deferred_cleanup_block,
+                    return_source_type_name
                 );
-                if (flow == StatementFlow::failed) {
+                if (!lowered_final_statement.has_value()) {
+                    if (diagnostics.entries().size() == diagnostic_count) {
+                        diagnostics.error(
+                            statement.line,
+                            append_expression_lowering_failure(
+                                "lowering does not yet support this final unsafe block value",
+                                failures.expression
+                            )
+                        );
+                    }
                     return;
                 }
-                if (flow != StatementFlow::returns_from_function) {
-                    diagnostics.error(
-                        statement.line,
-                        "final unsafe block in a non-Unit function must return from every path"
+                if (final_unsafe_expression != nullptr) {
+                    release_returned_dynamic_array_local_cleanup(
+                        *final_unsafe_expression,
+                        return_source_type_name,
+                        session.semantics,
+                        context.lowering,
+                        context.options,
+                        state
                     );
-                    return;
+                    release_returned_choice_dynamic_array_payload_cleanup(
+                        *final_unsafe_expression,
+                        return_source_type_name,
+                        context.lowering,
+                        state
+                    );
                 }
-                finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
-                return;
+                binding_scope.commit_ownership_transfers(state.ownership_transfers);
+                break;
             }
             if (statement.kind == syntax::StatementKind::if_statement ||
                 statement.kind == syntax::StatementKind::switch_statement) {

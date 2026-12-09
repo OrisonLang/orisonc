@@ -1,0 +1,43 @@
+package tests.unsafe_final_value
+
+function direct() -> UInt32
+    unsafe
+        10 as UInt32
+
+function rebound() -> UInt32
+    unsafe
+        let value = 11 as UInt32
+        value
+
+function choose(flag: Bool) -> UInt32
+    unsafe
+        if flag
+            21 as UInt32
+        else
+            22 as UInt32
+
+function classify(value: UInt32) -> UInt32
+    unsafe
+        switch value
+            0 => 31 as UInt32
+            default => 32 as UInt32
+
+function make_values() -> DynamicArray<UInt32>
+    unsafe
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(41 as UInt32)
+        values.push(42 as UInt32)
+        values
+
+function main() -> Int32
+    let first = direct()
+    let second = rebound()
+    let third = choose(true)
+    let fourth = choose(false)
+    let fifth = classify(0 as UInt32)
+    let sixth = classify(1 as UInt32)
+    var values: DynamicArray<UInt32> = make_values()
+    if first == 10 as UInt32 and second == 11 as UInt32 and third == 21 as UInt32 and fourth == 22 as UInt32 and fifth == 31 as UInt32 and sixth == 32 as UInt32 and values.length() == 2
+        return 0
+
+    1

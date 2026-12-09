@@ -506,8 +506,9 @@ analysis, and lowering components.
   dispatch now receives the enclosing function return type.
 - Unsafe block bodies use the same return-aware function statement policy. The unsafe context and block-local binding
   scope remain unchanged; nested statement dispatch now receives the enclosing function return type.
-- A non-Unit function may end with an unsafe block when every path explicitly returns from the function. Final unsafe
-  lowering requires proven function-return flow; the unsafe statement is not treated as an implicit value expression.
+- A non-Unit function may end with an unsafe block when every path explicitly returns from the function or the block
+  has an established final value expression. Explicit-return bodies require proven function-return flow. Value bodies
+  use ordinary value-block lowering while retaining the unsafe binding scope and ownership-transfer state.
 - A function return from an unsafe block unwinds deferred cleanup registered in that block before emitting the return.
   Compile-link-run coverage observes the deferred call, and IR coverage pins cleanup-before-return ordering.
 - A while-body scope unwinds its deferred cleanup once per entered iteration, both before a function return and before
