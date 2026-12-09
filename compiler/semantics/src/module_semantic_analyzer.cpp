@@ -6771,6 +6771,10 @@ private:
             return;
         }
 
+        if (statement.kind == syntax::StatementKind::repeat_statement) {
+            return;
+        }
+
         diagnostics_.error(
             statement.line,
             "function body must end with an expression statement, value return, or total final-expression container"

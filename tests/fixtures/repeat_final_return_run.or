@@ -1,0 +1,28 @@
+package tests.repeat_final_return
+
+function choose(flag: Bool) -> UInt32
+    repeat
+        if flag
+            return 11 as UInt32
+        else
+            return 12 as UInt32
+    while flag
+
+function classify(value: UInt32) -> UInt32
+    repeat
+        switch value
+            0 =>
+                return 21 as UInt32
+            default =>
+                return 22 as UInt32
+    while value == 0 as UInt32
+
+function main() -> Int32
+    let first = choose(true)
+    let second = choose(false)
+    let third = classify(0 as UInt32)
+    let fourth = classify(1 as UInt32)
+    if first == 11 as UInt32 and second == 12 as UInt32 and third == 21 as UInt32 and fourth == 22 as UInt32
+        return 0
+
+    1

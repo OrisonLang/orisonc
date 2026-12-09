@@ -498,6 +498,9 @@ analysis, and lowering components.
   function return from loop-local or mixed termination. All-return if and switch bodies propagate the stronger flow,
   allowing repeat lowering to omit unreachable condition and exit blocks. Loop-local `break` and `continue` retain
   their required targets, and condition-reaching bodies retain their existing ownership-state commit.
+- A non-Unit function may end with a repeat statement when every mandatory first-iteration path returns from the
+  function. Semantic analysis admits repeat as a final candidate while preserving return-expression type checks;
+  lowering requires the proven function-return flow and rejects condition-reaching or loop-local termination paths.
 - Sequence, fixed-array, and array-literal for bodies use the same return-aware function statement policy. The existing
   iterable-specific iteration, cleanup, and loop-target implementations remain unchanged; only nested statement
   dispatch now receives the enclosing function return type.

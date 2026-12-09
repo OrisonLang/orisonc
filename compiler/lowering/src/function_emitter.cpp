@@ -3503,6 +3503,27 @@ void emit_function_body(
                 finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
                 return;
             }
+            if (statement.kind == syntax::StatementKind::repeat_statement) {
+                auto flow = lower_function_repeat_statement(
+                    statement,
+                    context,
+                    session,
+                    diagnostics,
+                    output
+                );
+                if (flow == StatementFlow::failed) {
+                    return;
+                }
+                if (flow != StatementFlow::returns_from_function) {
+                    diagnostics.error(
+                        statement.line,
+                        "final repeat statement in a non-Unit function must return from every path"
+                    );
+                    return;
+                }
+                finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
+                return;
+            }
             if (statement.kind == syntax::StatementKind::if_statement ||
                 statement.kind == syntax::StatementKind::switch_statement) {
                 attempted_final_control_flow = true;

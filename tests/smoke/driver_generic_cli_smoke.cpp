@@ -8490,6 +8490,45 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_full_return_switch_ir.find("repeat.condition.") == std::string::npos);
     assert(repeat_full_return_switch_ir.find("repeat.exit.") == std::string::npos);
 
+    auto repeat_final_return_path = fixtures / "repeat_final_return_run.or";
+    assert_cli_run_fixture_success(executable, repeat_final_return_path);
+    auto repeat_final_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_final_return_path.string()
+    );
+    auto repeat_final_choose = repeat_final_return_ir.find("define i32 @choose");
+    auto repeat_final_classify = repeat_final_return_ir.find(
+        "define i32 @classify",
+        repeat_final_choose
+    );
+    assert(repeat_final_choose != std::string::npos);
+    assert(repeat_final_classify != std::string::npos);
+    auto repeat_final_choose_ir = repeat_final_return_ir.substr(
+        repeat_final_choose,
+        repeat_final_classify - repeat_final_choose
+    );
+    assert(repeat_final_choose_ir.find("ret i32 11") != std::string::npos);
+    assert(repeat_final_choose_ir.find("ret i32 12") != std::string::npos);
+    assert(repeat_final_choose_ir.find("repeat.condition.") == std::string::npos);
+    assert(repeat_final_choose_ir.find("repeat.exit.") == std::string::npos);
+    auto repeat_final_main = repeat_final_return_ir.find(
+        "define i32 @main",
+        repeat_final_classify
+    );
+    assert(repeat_final_main != std::string::npos);
+    auto repeat_final_classify_ir = repeat_final_return_ir.substr(
+        repeat_final_classify,
+        repeat_final_main - repeat_final_classify
+    );
+    assert(repeat_final_classify_ir.find("ret i32 21") != std::string::npos);
+    assert(repeat_final_classify_ir.find("ret i32 22") != std::string::npos);
+    assert(repeat_final_classify_ir.find("repeat.condition.") == std::string::npos);
+    assert(repeat_final_classify_ir.find("repeat.exit.") == std::string::npos);
+    assert_cli_emit_llvm_existing_fixture_short_failure(
+        executable,
+        fixtures / "repeat_final_fallthrough_rejected.or",
+        "final repeat statement in a non-Unit function must return from every path"
+    );
+
     auto for_early_return_path = fixtures / "for_early_return_run.or";
     assert_cli_run_fixture_success(executable, for_early_return_path);
     auto for_early_return_ir = read_command_output(

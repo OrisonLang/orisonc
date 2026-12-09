@@ -288,5 +288,7 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Function-return termination is now distinct from loop-local and mixed termination in internal statement flow.
   All-return if and switch bodies propagate this proof through repeat lowering, which omits unreachable condition and
   exit blocks while preserving loop-control and recurrent backedge targets.
-- Accept a final fully-returning repeat statement in a non-Unit function now that repeat lowering can prove every path
-  returns a value without requiring a trailing final expression.
+- A final repeat statement in a non-Unit function is accepted when lowering proves every mandatory first-iteration
+  path returns a correctly typed value. No trailing expression is required; condition-reaching bodies are rejected.
+- Audit final non-Unit unsafe blocks whose bodies explicitly return on every path, using the same function-return flow
+  proof without treating unsafe blocks as implicit value expressions.

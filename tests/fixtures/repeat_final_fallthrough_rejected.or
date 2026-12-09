@@ -1,0 +1,7 @@
+package tests.repeat_final_fallthrough_rejected
+
+function incomplete(flag: Bool) -> UInt32
+    repeat
+        if flag
+            return 1 as UInt32
+    while flag
