@@ -4728,6 +4728,10 @@ This file tracks which source-language frontend slices are reflected in the curr
   `DynamicArray<UInt32>` payload. Payload-to-payload and payload-to-empty joins emit whole-choice PHIs without premature
   selector cleanup; caller consumption selects the active payload and deallocates it once. No compiler, syntax, or ABI
   change was needed.
+- 2026-12-09: Final `unsafe` mixed-return/value joins now have production coverage for records carrying an owned
+  `DynamicArray<UInt32>` field. Existing lowering emits a whole-record PHI, cleans the explicit-return branch's scratch
+  field before merge, preserves both returned fields, and runs generated record cleanup for each caller-owned result.
+  No compiler, syntax, or ABI change was needed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

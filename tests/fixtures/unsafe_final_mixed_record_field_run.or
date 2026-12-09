@@ -1,0 +1,29 @@
+package tests.unsafe_final_mixed_record_field
+
+record BufferBox
+    values: DynamicArray<UInt32>
+    marker: UInt32
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_box(value: UInt32) -> BufferBox
+    BufferBox(make_values(value), value)
+
+function select_box(flag: Bool) -> BufferBox
+    unsafe
+        if flag
+            var scratch: BufferBox = make_box(70 as UInt32)
+            return make_box(51 as UInt32)
+        else
+            make_box(52 as UInt32)
+
+function main() -> Int32
+    var first: BufferBox = select_box(true)
+    var second: BufferBox = select_box(false)
+    if first.marker == 51 as UInt32 and second.marker == 52 as UInt32 and first.values[0] == 51 as UInt32 and second.values[0] == 52 as UInt32
+        return 0
+
+    1

@@ -8795,6 +8795,48 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto unsafe_final_mixed_record_path = fixtures / "unsafe_final_mixed_record_field_run.or";
+    assert_cli_run_fixture_success(executable, unsafe_final_mixed_record_path);
+    auto unsafe_final_mixed_record_ir = read_command_output(
+        executable.string() + " --emit-llvm " + unsafe_final_mixed_record_path.string()
+    );
+    auto unsafe_final_record_select = unsafe_final_mixed_record_ir.find(
+        "define %record.BufferBox @select_box"
+    );
+    auto unsafe_final_record_main = unsafe_final_mixed_record_ir.find(
+        "define i32 @main",
+        unsafe_final_record_select
+    );
+    assert(
+        unsafe_final_mixed_record_ir.find(
+            "define void @__orison_owned_cleanup.BufferBox(ptr %value)"
+        ) != std::string::npos
+    );
+    assert(unsafe_final_record_select != std::string::npos);
+    assert(unsafe_final_record_main != std::string::npos);
+    auto unsafe_final_record_select_ir = unsafe_final_mixed_record_ir.substr(
+        unsafe_final_record_select,
+        unsafe_final_record_main - unsafe_final_record_select
+    );
+    auto unsafe_final_record_main_ir = unsafe_final_mixed_record_ir.substr(unsafe_final_record_main);
+    assert(occurrence_count(unsafe_final_record_select_ir, "phi %record.BufferBox") == 1);
+    assert(
+        occurrence_count(
+            unsafe_final_record_select_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+    assert(
+        unsafe_final_record_select_ir.find("call void @__orison_owned_cleanup.BufferBox") ==
+        std::string::npos
+    );
+    assert(
+        occurrence_count(
+            unsafe_final_record_main_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 4
+    );
+
     auto unsafe_defer_early_return_path = fixtures / "unsafe_defer_early_return_run.or";
     auto unsafe_defer_early_return_output = read_command_output(
         executable.string() + " run " + unsafe_defer_early_return_path.string()

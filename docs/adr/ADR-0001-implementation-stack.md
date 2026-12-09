@@ -159,6 +159,8 @@ analysis, and lowering components.
   through aggregate PHIs to caller-side automatic cleanup. Nested mixed joins retain that policy at each level while
   cleaning branch-local owned scratch values before their merge. Choice values carrying DynamicArray payloads transfer
   as whole tagged aggregates; payload cleanup remains selected by the active tag after the caller consumes the result.
+  Records carrying DynamicArray fields likewise transfer as whole aggregates while branch-local scratch fields clean
+  before the merge and returned fields remain owned by caller-side generated record cleanup.
 - Lowering failure rendering lives in a dedicated diagnostics component over the neutral failure records; expression,
   control-flow, and function emitters consume one stable text policy without owning diagnostic wording.
   Prefix/detail diagnostic composition now also lives in that diagnostics component so emitters do not duplicate
