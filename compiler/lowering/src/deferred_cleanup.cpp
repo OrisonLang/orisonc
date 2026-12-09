@@ -48,7 +48,7 @@ auto emit_deferred_cleanup_to_depth(
             if (flow == StatementFlow::failed) {
                 return false;
             }
-            if (flow == StatementFlow::terminated) {
+            if (terminates_current_block(flow)) {
                 diagnostics.error(
                     block.line,
                     "lowering defer cleanup blocks currently requires them to fall through"

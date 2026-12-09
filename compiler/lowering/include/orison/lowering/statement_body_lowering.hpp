@@ -110,7 +110,7 @@ auto lower_nonvalue_statement_block(
         if (statement == nullptr) {
             return StatementFlow::failed;
         }
-        if (flow == StatementFlow::terminated) {
+        if (terminates_current_block(flow)) {
             diagnostics.error(statement->line, std::string(terminated_statement_diagnostic));
             return StatementFlow::failed;
         }

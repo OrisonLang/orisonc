@@ -9,8 +9,13 @@ namespace orison::lowering {
 enum class StatementFlow {
     falls_through,
     terminated,
+    returns_from_function,
     failed,
 };
+
+constexpr auto terminates_current_block(StatementFlow flow) -> bool {
+    return flow == StatementFlow::terminated || flow == StatementFlow::returns_from_function;
+}
 
 class LoopTargetScope {
 public:

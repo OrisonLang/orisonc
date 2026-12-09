@@ -4713,3 +4713,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Deferred cleanup registered in a nested if scope inside a repeat loop already runs before explicit
   `break`. Compile-link-run coverage proves exactly one cleanup and confirms the remaining body is bypassed, while IR
   pins the cleanup call before the repeat-exit edge. No compiler, syntax, or ABI changed.
+- 2026-12-08: Internal statement flow now distinguishes proven function return from loop-local or mixed termination.
+  All-return if and switch bodies propagate the stronger flow through mandatory-first-iteration repeat loops, allowing
+  lowering to omit unreachable repeat condition and exit blocks while preserving `break`, `continue`, and recurrent
+  backedge targets. Compile-link-run and IR coverage exercise both branch forms. No syntax or ABI changed.

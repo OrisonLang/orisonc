@@ -8455,6 +8455,41 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_early_return_ir.find("repeat.condition.") != std::string::npos);
     assert(repeat_early_return_ir.find("ret i32 %tmp") != std::string::npos);
 
+    auto repeat_full_return_path = fixtures / "repeat_full_return_run.or";
+    assert_cli_run_fixture_success(executable, repeat_full_return_path);
+    auto repeat_full_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_full_return_path.string()
+    );
+    auto repeat_full_return_function =
+        repeat_full_return_ir.find("define void @return_from_repeat");
+    auto repeat_full_return_switch = repeat_full_return_ir.find(
+        "define void @return_from_repeat_switch",
+        repeat_full_return_function
+    );
+    assert(repeat_full_return_function != std::string::npos);
+    assert(repeat_full_return_switch != std::string::npos);
+    auto repeat_full_return_function_ir = repeat_full_return_ir.substr(
+        repeat_full_return_function,
+        repeat_full_return_switch - repeat_full_return_function
+    );
+    assert(repeat_full_return_function_ir.find("repeat.body.") != std::string::npos);
+    assert(repeat_full_return_function_ir.find("ret void") != std::string::npos);
+    assert(repeat_full_return_function_ir.find("repeat.condition.") == std::string::npos);
+    assert(repeat_full_return_function_ir.find("repeat.exit.") == std::string::npos);
+    auto repeat_full_return_main = repeat_full_return_ir.find(
+        "define i32 @main",
+        repeat_full_return_switch
+    );
+    assert(repeat_full_return_main != std::string::npos);
+    auto repeat_full_return_switch_ir = repeat_full_return_ir.substr(
+        repeat_full_return_switch,
+        repeat_full_return_main - repeat_full_return_switch
+    );
+    assert(repeat_full_return_switch_ir.find("repeat.body.") != std::string::npos);
+    assert(repeat_full_return_switch_ir.find("ret void") != std::string::npos);
+    assert(repeat_full_return_switch_ir.find("repeat.condition.") == std::string::npos);
+    assert(repeat_full_return_switch_ir.find("repeat.exit.") == std::string::npos);
+
     auto for_early_return_path = fixtures / "for_early_return_run.or";
     assert_cli_run_fixture_success(executable, for_early_return_path);
     auto for_early_return_ir = read_command_output(

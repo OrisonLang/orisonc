@@ -494,9 +494,10 @@ analysis, and lowering components.
 - Direct returns inside while bodies reuse the enclosing function's established return lowering, including type
   checking and automatic cleanup. A fully terminating body leaves the loop exit with its pre-body ownership state,
   preserving the condition-false path.
-- Repeat bodies use the same return-aware function statement policy. A fully terminating body's flow remains
-  conservative: the current `terminated` classification also represents loop-local `break` and `continue`.
-  Condition-reaching bodies retain their existing ownership-state commit.
+- Repeat bodies use the same return-aware function statement policy. Internal statement flow distinguishes proven
+  function return from loop-local or mixed termination. All-return if and switch bodies propagate the stronger flow,
+  allowing repeat lowering to omit unreachable condition and exit blocks. Loop-local `break` and `continue` retain
+  their required targets, and condition-reaching bodies retain their existing ownership-state commit.
 - Sequence, fixed-array, and array-literal for bodies use the same return-aware function statement policy. The existing
   iterable-specific iteration, cleanup, and loop-target implementations remain unchanged; only nested statement
   dispatch now receives the enclosing function return type.

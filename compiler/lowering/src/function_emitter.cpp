@@ -1811,7 +1811,7 @@ auto lower_guard_return_statement(
             return StatementFlow::failed;
         }
         output << "  ret void\n";
-        return StatementFlow::terminated;
+        return StatementFlow::returns_from_function;
     }
 
     if (is_empty_expression(statement.expression)) {
@@ -1869,7 +1869,7 @@ auto lower_guard_return_statement(
         return StatementFlow::failed;
     }
     output << "  ret " << lowered->type << " " << lowered->value << "\n";
-    return StatementFlow::terminated;
+    return StatementFlow::returns_from_function;
 }
 
 auto lower_guard_statement_block(
@@ -2193,7 +2193,7 @@ auto lower_unit_statement(
             return StatementFlow::failed;
         }
         output << "  ret void\n";
-        return StatementFlow::terminated;
+        return StatementFlow::returns_from_function;
     }
     if (statement.kind == syntax::StatementKind::switch_statement) {
         return lower_unit_switch_statement(statement, context, session, diagnostics, output);
@@ -2690,7 +2690,7 @@ auto lower_final_recur_value_statement(
         return StatementFlow::failed;
     }
     output << "  ret " << lowered->type << " " << lowered->value << "\n";
-    return StatementFlow::terminated;
+    return StatementFlow::returns_from_function;
 }
 
 auto lower_final_recur_if_statement(
@@ -2756,7 +2756,7 @@ auto lower_final_recur_arm(
         if (flow == StatementFlow::failed) {
             return StatementFlow::failed;
         }
-        if (flow == StatementFlow::terminated) {
+        if (terminates_current_block(flow)) {
             diagnostics.error(
                 prefix_statement->line,
                 "scalar recur lowering requires prefix statements to fall through"
@@ -3196,8 +3196,8 @@ void emit_function_body(
         if (flow == StatementFlow::failed) {
             return false;
         }
-        if (flow == StatementFlow::terminated) {
-            leading_statement_flow = StatementFlow::terminated;
+        if (terminates_current_block(flow)) {
+            leading_statement_flow = flow;
         }
         return true;
     };
@@ -3215,7 +3215,7 @@ void emit_function_body(
             statement_pointer_span(body_statement_pointers),
             index,
         };
-        if (leading_statement_flow == StatementFlow::terminated) {
+        if (terminates_current_block(leading_statement_flow)) {
             diagnostics.error(
                 statement.line,
                 "lowering does not yet support statements after a terminating non-Unit statement"

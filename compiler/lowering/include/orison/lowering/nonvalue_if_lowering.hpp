@@ -91,9 +91,14 @@ auto lower_nonvalue_if_statement(
     }
 
     auto const fully_terminated =
-        then_flow == StatementFlow::terminated && has_else && else_flow == StatementFlow::terminated;
+        terminates_current_block(then_flow) && has_else && terminates_current_block(else_flow);
+    auto const terminated_flow =
+        then_flow == StatementFlow::returns_from_function &&
+            else_flow == StatementFlow::returns_from_function
+        ? StatementFlow::returns_from_function
+        : StatementFlow::terminated;
     if (fully_terminated && !emit_merge_for_fully_terminated) {
-        return StatementFlow::terminated;
+        return terminated_flow;
     }
 
     auto merged_transfers = merge_ownership_transfer_states(fallthrough_ownership_transfers);
@@ -107,7 +112,11 @@ auto lower_nonvalue_if_statement(
     binding_scope.commit_ownership_transfers(std::move(*merged_transfers));
     emit_llvm_block_label(output, plan.merge_block);
     session.state.current_block = plan.merge_block;
-    return fully_terminated ? StatementFlow::terminated : StatementFlow::falls_through;
+    if (fully_terminated) {
+        emit_llvm_unreachable(output);
+        return terminated_flow;
+    }
+    return StatementFlow::falls_through;
 }
 
 }  // namespace orison::lowering

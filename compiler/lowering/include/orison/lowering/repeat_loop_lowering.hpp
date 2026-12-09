@@ -57,6 +57,9 @@ auto lower_repeat_statement(
     if (body_flow == StatementFlow::failed) {
         return StatementFlow::failed;
     }
+    if (body_flow == StatementFlow::returns_from_function) {
+        return StatementFlow::returns_from_function;
+    }
     if (body_flow == StatementFlow::falls_through) {
         emit_llvm_branch(output, block_plan.condition_block);
     }

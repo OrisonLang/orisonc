@@ -100,6 +100,7 @@ auto lower_nonvalue_switch_statement(
     emit_llvm_switch(output, switch_subject.type, switch_subject.value, plan.default_block, switch_targets);
 
     auto all_cases_terminated = true;
+    auto all_cases_return_from_function = true;
     auto fallthrough_ownership_transfers = std::vector<OwnershipTransferState> {};
     for (auto const& planned_case : plan.cases) {
         binding_scope.reset();
@@ -124,6 +125,9 @@ auto lower_nonvalue_switch_statement(
             emit_llvm_branch(output, plan.merge_block);
             all_cases_terminated = false;
         }
+        if (case_flow != StatementFlow::returns_from_function) {
+            all_cases_return_from_function = false;
+        }
     }
 
     if (!plan.has_default) {
@@ -132,7 +136,9 @@ auto lower_nonvalue_switch_statement(
     }
 
     if (all_cases_terminated) {
-        return StatementFlow::terminated;
+        return all_cases_return_from_function
+            ? StatementFlow::returns_from_function
+            : StatementFlow::terminated;
     }
 
     if (statement.expression.kind == syntax::ExpressionKind::name) {

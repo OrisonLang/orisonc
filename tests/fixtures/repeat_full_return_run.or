@@ -1,0 +1,25 @@
+package tests.repeat_full_return
+
+function return_from_repeat(flag: Bool) -> Unit
+    repeat
+        if flag
+            return
+        else
+            return
+    while flag
+
+function return_from_repeat_switch(value: UInt32) -> Unit
+    repeat
+        switch value
+            0 =>
+                return
+            default =>
+                return
+    while value == 0 as UInt32
+
+function main() -> Int32
+    return_from_repeat(true)
+    return_from_repeat(false)
+    return_from_repeat_switch(0 as UInt32)
+    return_from_repeat_switch(1 as UInt32)
+    0
