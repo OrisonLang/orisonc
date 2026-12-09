@@ -4742,6 +4742,9 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-09: Nested `unsafe` blocks in while bodies and guard failure paths already preserve return-aware lowering.
   Compile-link-run and IR coverage prove loop early return versus exhaustion and guard failure return versus successful
   continuation. No compiler, syntax, or ABI change was needed.
+- 2026-12-09: Scalar early returns already compose across mixed nested loop families. Compile-link-run and IR coverage
+  now prove `while` containing `repeat` and fixed-array `for`, plus `repeat` and fixed-array `for` containing `while`,
+  through both inner-loop return and full-exhaustion outcomes. No compiler, syntax, or ABI change was needed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

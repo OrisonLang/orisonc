@@ -8540,6 +8540,23 @@ auto main(int argc, char** argv) -> int {
     assert(for_early_return_ir.find("for.exit.") != std::string::npos);
     assert(for_early_return_ir.find("ret i32 %tmp") != std::string::npos);
 
+    auto nested_loop_early_return_path = fixtures / "nested_loop_early_return_run.or";
+    assert_cli_run_fixture_success(executable, nested_loop_early_return_path);
+    auto nested_loop_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + nested_loop_early_return_path.string()
+    );
+    assert(nested_loop_early_return_ir.find("define i32 @while_repeat") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("define i32 @while_for") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("define i32 @repeat_while") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("define i32 @for_while") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("while.condition.") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("repeat.body.") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("for.iteration.") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("ret i32 12") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("ret i32 21") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("ret i32 31") != std::string::npos);
+    assert(nested_loop_early_return_ir.find("ret i32 41") != std::string::npos);
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

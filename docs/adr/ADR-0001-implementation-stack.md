@@ -561,6 +561,9 @@ analysis, and lowering components.
 - Nested if scopes inside fixed-array and DynamicArray for loops unwind deferred cleanup before explicit `break`.
   Fixed arrays and array literals share the unrolled loop-exit target; DynamicArray uses a distinct runtime exit before
   automatic descriptor cleanup. Production compile-link-run and IR coverage verify both unique control-flow paths.
+- Scalar function returns compose across mixed nested loop families through the shared return-aware body policy.
+  Production compile-link-run and IR coverage exercise `while` containing `repeat` and fixed-array `for`, plus
+  `repeat` and fixed-array `for` containing `while`, with both early-return and loop-exhaustion outcomes.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
