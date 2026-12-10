@@ -573,6 +573,10 @@ analysis, and lowering components.
 - Guard failure returns nested in while, repeat, and fixed-array for body scopes replay deferred cleanup in lexical
   LIFO order: guard-local cleanup first, then loop-body cleanup, then the return. Successful guard paths never register
   failure cleanup and retain one loop-body cleanup per completed iteration.
+- Direct local `DynamicArray<T>` cleanup plans now follow non-value lexical block scopes. Normal loop iterations clean
+  body-local descriptors before continuing; guard failure returns clean guard-local descriptors before enclosing body
+  descriptors while transferring the returned descriptor to the caller. Stable descriptor-storage identities keep
+  this ordering valid when aggregate cleanup removes descendant plans first.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

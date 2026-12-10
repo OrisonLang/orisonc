@@ -88,6 +88,7 @@ struct FunctionLoweringState {
     std::vector<syntax::StatementSyntax const*> function_statements_after_current;
     std::unordered_map<std::string, std::size_t> local_name_counts;
     std::vector<DeferredCleanupScopeState> defer_cleanup_scopes;
+    std::vector<std::vector<std::string>> local_dynamic_array_cleanup_scope_baseline_storages;
     std::vector<std::string> pending_function_definitions;
     std::vector<GeneratedModuleSymbol> pending_generated_module_symbols;
     std::size_t next_temporary_index = 0;

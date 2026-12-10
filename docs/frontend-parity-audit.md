@@ -4754,6 +4754,10 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-09: Guard-local and loop-body deferred cleanup already compose in while, repeat, and fixed-array for bodies.
   Runtime and IR coverage prove guard cleanup precedes body cleanup exactly once before failure returns, while success
   paths schedule only one body cleanup per completed iteration. No compiler, syntax, or ABI change was needed.
+- 2026-12-10: Direct local `DynamicArray<UInt32>` ownership cleanup now composes with guard failure returns in while,
+  repeat, and fixed-array for bodies. Production runtime and IR coverage prove inner-before-outer failure cleanup,
+  per-iteration success cleanup, returned-descriptor transfer, and caller cleanup of all six results. No syntax or ABI
+  changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

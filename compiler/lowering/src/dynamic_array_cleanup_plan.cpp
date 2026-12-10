@@ -1562,6 +1562,31 @@ auto emit_local_dynamic_array_cleanups(
     return true;
 }
 
+auto emit_local_dynamic_array_cleanups_for_storages(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::vector<std::string> const& descriptor_storages
+) -> bool {
+    if (descriptor_storages.empty()) {
+        return true;
+    }
+
+    auto saved_cleanup_plans = session.state.dynamic_array_local_cleanup_plans;
+    auto selected_cleanup_plans = std::vector<DynamicArrayDescriptorCleanupPlan> {};
+    selected_cleanup_plans.reserve(descriptor_storages.size());
+    for (auto const& cleanup_plan : saved_cleanup_plans) {
+        if (std::ranges::find(descriptor_storages, cleanup_plan.descriptor_storage_name) !=
+            descriptor_storages.end()) {
+            selected_cleanup_plans.push_back(cleanup_plan);
+        }
+    }
+    session.state.dynamic_array_local_cleanup_plans = std::move(selected_cleanup_plans);
+    auto emitted = emit_local_dynamic_array_cleanups(context, session, output);
+    session.state.dynamic_array_local_cleanup_plans = std::move(saved_cleanup_plans);
+    return emitted;
+}
+
 auto emit_local_dynamic_array_cleanups_for_names(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,

@@ -2,12 +2,14 @@
 
 #include "orison/diagnostics/diagnostic_bag.hpp"
 #include "orison/lowering/deferred_cleanup.hpp"
+#include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
 #include "orison/lowering/lowered_value.hpp"
 #include "orison/lowering/loop_lowering_support.hpp"
 #include "orison/lowering/lowering_emission_context.hpp"
 #include "orison/syntax/module_parser.hpp"
 
+#include <algorithm>
 #include <optional>
 #include <span>
 #include <sstream>
@@ -16,6 +18,61 @@
 #include <utility>
 
 namespace orison::lowering {
+
+class LocalDynamicArrayCleanupScope {
+  public:
+    explicit LocalDynamicArrayCleanupScope(FunctionLoweringState& state)
+        : state_(&state) {
+        for (auto const& cleanup_plan : state.dynamic_array_local_cleanup_plans) {
+            auto const source_type = state.source_type_names.find(cleanup_plan.owner_name);
+            if (source_type != state.source_type_names.end() &&
+                source_type->second == cleanup_plan.source_type_name) {
+                baseline_storages_.push_back(cleanup_plan.descriptor_storage_name);
+            }
+        }
+        state.local_dynamic_array_cleanup_scope_baseline_storages.push_back(baseline_storages_);
+    }
+
+    LocalDynamicArrayCleanupScope(LocalDynamicArrayCleanupScope const&) = delete;
+    auto operator=(LocalDynamicArrayCleanupScope const&) -> LocalDynamicArrayCleanupScope& = delete;
+
+    ~LocalDynamicArrayCleanupScope() {
+        if (state_ == nullptr) {
+            return;
+        }
+        std::erase_if(
+            state_->dynamic_array_local_cleanup_plans,
+            [&](DynamicArrayDescriptorCleanupPlan const& cleanup_plan) {
+                auto const source_type = state_->source_type_names.find(cleanup_plan.owner_name);
+                auto const direct_local = source_type != state_->source_type_names.end() &&
+                    source_type->second == cleanup_plan.source_type_name;
+                return direct_local &&
+                    std::ranges::find(baseline_storages_, cleanup_plan.descriptor_storage_name) ==
+                        baseline_storages_.end();
+            }
+        );
+        state_->local_dynamic_array_cleanup_scope_baseline_storages.pop_back();
+    }
+
+    auto new_direct_local_storages() const -> std::vector<std::string> {
+        auto storages = std::vector<std::string> {};
+        for (auto const& cleanup_plan : state_->dynamic_array_local_cleanup_plans) {
+            auto const source_type = state_->source_type_names.find(cleanup_plan.owner_name);
+            auto const direct_local = source_type != state_->source_type_names.end() &&
+                source_type->second == cleanup_plan.source_type_name;
+            if (direct_local &&
+                std::ranges::find(baseline_storages_, cleanup_plan.descriptor_storage_name) ==
+                    baseline_storages_.end()) {
+                storages.push_back(cleanup_plan.descriptor_storage_name);
+            }
+        }
+        return storages;
+    }
+
+  private:
+    FunctionLoweringState* state_;
+    std::vector<std::string> baseline_storages_;
+};
 
 class SiblingStatementTailScope {
   public:
@@ -105,6 +162,7 @@ auto lower_nonvalue_statement_block(
 ) -> StatementFlow {
     auto flow = StatementFlow::falls_through;
     DeferredCleanupScope defer_scope(session.state);
+    LocalDynamicArrayCleanupScope local_cleanup_scope(session.state);
     for (auto index = std::size_t {0}; index < statements.size(); ++index) {
         auto const* statement = statements[index];
         if (statement == nullptr) {
@@ -130,6 +188,15 @@ auto lower_nonvalue_statement_block(
             diagnostics,
             output,
             lower_cleanup_block
+        )) {
+        return StatementFlow::failed;
+    }
+    if (flow == StatementFlow::falls_through &&
+        !emit_local_dynamic_array_cleanups_for_storages(
+            context,
+            session,
+            output,
+            local_cleanup_scope.new_direct_local_storages()
         )) {
         return StatementFlow::failed;
     }

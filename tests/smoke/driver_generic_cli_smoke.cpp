@@ -8764,6 +8764,82 @@ auto main(int argc, char** argv) -> int {
     assert(for_guard_defer_inner < for_guard_defer_outer);
     assert(for_guard_defer_outer < for_guard_defer_return);
 
+    auto loop_guard_dynamic_array_path = fixtures / "loop_guard_dynamic_array_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_dynamic_array_path);
+    auto loop_guard_dynamic_array_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_dynamic_array_path.string()
+    );
+    auto while_guard_array_function = loop_guard_dynamic_array_ir.find(
+        "define { ptr, i64, i64 } @from_while"
+    );
+    auto repeat_guard_array_function = loop_guard_dynamic_array_ir.find(
+        "define { ptr, i64, i64 } @from_repeat",
+        while_guard_array_function
+    );
+    auto for_guard_array_function = loop_guard_dynamic_array_ir.find(
+        "define { ptr, i64, i64 } @from_for",
+        repeat_guard_array_function
+    );
+    auto loop_guard_array_main = loop_guard_dynamic_array_ir.find(
+        "define i32 @main",
+        for_guard_array_function
+    );
+    assert(while_guard_array_function != std::string::npos);
+    assert(repeat_guard_array_function != std::string::npos);
+    assert(for_guard_array_function != std::string::npos);
+    assert(loop_guard_array_main != std::string::npos);
+    auto while_guard_array_ir = loop_guard_dynamic_array_ir.substr(
+        while_guard_array_function,
+        repeat_guard_array_function - while_guard_array_function
+    );
+    auto repeat_guard_array_ir = loop_guard_dynamic_array_ir.substr(
+        repeat_guard_array_function,
+        for_guard_array_function - repeat_guard_array_function
+    );
+    auto for_guard_array_ir = loop_guard_dynamic_array_ir.substr(
+        for_guard_array_function,
+        loop_guard_array_main - for_guard_array_function
+    );
+    for (auto const* function_ir : {&while_guard_array_ir, &repeat_guard_array_ir, &for_guard_array_ir}) {
+        auto guard_cleanup = function_ir->find(
+            "call void @__orison_dynamic_array_deallocate(ptr %guard_scratch.dynamic_array_cleanup"
+        );
+        auto failure_body_cleanup = function_ir->find(
+            "call void @__orison_dynamic_array_deallocate(ptr %body_scratch.dynamic_array_cleanup",
+            guard_cleanup
+        );
+        auto returned_descriptor = function_ir->find(
+            "ret { ptr, i64, i64 }",
+            failure_body_cleanup
+        );
+        auto success_body_cleanup = function_ir->find(
+            "call void @__orison_dynamic_array_deallocate(ptr %body_scratch.dynamic_array_cleanup",
+            returned_descriptor
+        );
+        assert(guard_cleanup != std::string::npos);
+        assert(failure_body_cleanup != std::string::npos);
+        assert(returned_descriptor != std::string::npos);
+        assert(success_body_cleanup != std::string::npos);
+        assert(guard_cleanup < failure_body_cleanup);
+        assert(failure_body_cleanup < returned_descriptor);
+        assert(function_ir->find("ptr %result.dynamic_array_cleanup") == std::string::npos);
+    }
+    auto loop_guard_array_main_ir = loop_guard_dynamic_array_ir.substr(loop_guard_array_main);
+    for (auto const* owner : {
+             "while_failed",
+             "while_succeeded",
+             "repeat_failed",
+             "repeat_succeeded",
+             "for_failed",
+             "for_succeeded",
+         }) {
+        assert(
+            loop_guard_array_main_ir.find(
+                std::string {"ptr %"} + owner + ".dynamic_array_cleanup"
+            ) != std::string::npos
+        );
+    }
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

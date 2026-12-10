@@ -4303,3 +4303,7 @@ representation.
 - 2026-12-05 Shared record methods now borrow a checked DynamicArray element pointer rather than copying the record
   value. Ownership-bearing fields remain owned and cleaned by the outer descriptor; shared method bodies retain
   read-only access. Invalid outer indices trap before dispatch. No source syntax changed.
+- 2026-12-10 Direct local DynamicArray descriptors now clean at non-value lexical block exit rather than remaining
+  pending until function exit. Loop-body locals clean on each successful iteration, nested guard locals clean before
+  enclosing loop-body locals on failure returns, and returned descriptors remain caller-owned. Scope membership uses
+  descriptor storage identity so aggregate descendant-plan removal cannot invalidate cleanup selection.

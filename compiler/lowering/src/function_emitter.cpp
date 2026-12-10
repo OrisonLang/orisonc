@@ -1042,7 +1042,49 @@ auto emit_function_return_cleanup(
         return false;
     }
     remove_runtime_indexed_owner_local_dynamic_array_cleanup_plans(session);
-    if (!emit_local_dynamic_array_cleanups(context, session, output)) {
+    auto emitted_storages = std::vector<std::string> {};
+    for (auto scope = session.state.local_dynamic_array_cleanup_scope_baseline_storages.rbegin();
+         scope != session.state.local_dynamic_array_cleanup_scope_baseline_storages.rend();
+         ++scope) {
+        auto scoped_storages = std::vector<std::string> {};
+        for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
+            auto const source_type = session.state.source_type_names.find(cleanup_plan.owner_name);
+            auto const direct_local = source_type != session.state.source_type_names.end() &&
+                source_type->second == cleanup_plan.source_type_name;
+            if (direct_local &&
+                std::ranges::find(*scope, cleanup_plan.descriptor_storage_name) == scope->end() &&
+                std::ranges::find(emitted_storages, cleanup_plan.descriptor_storage_name) ==
+                    emitted_storages.end()) {
+                scoped_storages.push_back(cleanup_plan.descriptor_storage_name);
+            }
+        }
+        if (!emit_local_dynamic_array_cleanups_for_storages(
+                context,
+                session,
+                output,
+                scoped_storages
+            )) {
+            return false;
+        }
+        emitted_storages.insert(
+            emitted_storages.end(),
+            scoped_storages.begin(),
+            scoped_storages.end()
+        );
+    }
+    auto remaining_storages = std::vector<std::string> {};
+    for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
+        if (std::ranges::find(emitted_storages, cleanup_plan.descriptor_storage_name) ==
+            emitted_storages.end()) {
+            remaining_storages.push_back(cleanup_plan.descriptor_storage_name);
+        }
+    }
+    if (!emit_local_dynamic_array_cleanups_for_storages(
+            context,
+            session,
+            output,
+            remaining_storages
+        )) {
         return false;
     }
     if (!emit_choice_dynamic_array_payload_cleanups(context, session, output)) {

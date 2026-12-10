@@ -319,3 +319,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   path returns a correctly typed value. No trailing expression is required; condition-reaching bodies are rejected.
 - Audit final non-Unit unsafe blocks whose bodies explicitly return on every path, using the same function-return flow
   proof without treating unsafe blocks as implicit value expressions.
+- Direct local `DynamicArray<T>` values now clean at non-value lexical block exit. Guard failure returns in while,
+  repeat, and fixed-array for bodies clean nested locals before body locals and transfer result descriptors to callers.
+- Next, audit the same guard-failure ownership paths in runtime DynamicArray iteration, whose indexed loop CFG and
+  iterable cleanup path are distinct from fixed-array unrolling.

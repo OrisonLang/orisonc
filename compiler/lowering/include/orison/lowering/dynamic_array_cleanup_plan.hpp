@@ -142,6 +142,13 @@ auto emit_local_dynamic_array_cleanups(
     std::ostream& output
 ) -> bool;
 
+auto emit_local_dynamic_array_cleanups_for_storages(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::vector<std::string> const& descriptor_storages
+) -> bool;
+
 auto emit_local_dynamic_array_cleanups_for_names(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
