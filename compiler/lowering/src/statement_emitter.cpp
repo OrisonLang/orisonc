@@ -783,20 +783,35 @@ auto seed_local_cleanup_plans(
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> bool {
-    return seed_dynamic_array_local_cleanup_plan(
+    auto const cleanup_plan_count = session.state.dynamic_array_local_cleanup_plans.size();
+    if (!seed_dynamic_array_local_cleanup_plan(
         owner_name,
         source_line,
         context,
         session,
         diagnostics
-    ) && seed_record_field_dynamic_array_local_cleanup_plans(
-        owner_name,
-        source_line,
-        context,
-        session,
-        diagnostics,
-        output
-    );
+    ) || !seed_record_field_dynamic_array_local_cleanup_plans(
+            owner_name,
+            source_line,
+            context,
+            session,
+            diagnostics,
+            output
+        )) {
+        return false;
+    }
+
+    auto const source_type = session.state.source_type_names.find(std::string(owner_name));
+    auto const storage = aggregate_storage_for_name(owner_name, session.state);
+    if (session.state.dynamic_array_local_cleanup_plans.size() > cleanup_plan_count &&
+        source_type != session.state.source_type_names.end() &&
+        context.lowering.records.contains(source_type->second) && storage.has_value()) {
+        session.state.active_owned_aggregate_locals.push_back(ActiveOwnedAggregateLocal {
+            .owner_name = std::string(owner_name),
+            .storage = *storage,
+        });
+    }
+    return true;
 }
 
 auto binary_instruction_for_assignment_operator(

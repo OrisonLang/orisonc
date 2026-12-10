@@ -56,6 +56,11 @@ struct LoopTargets {
     std::size_t defer_cleanup_depth = 0;
 };
 
+struct ActiveOwnedAggregateLocal {
+    std::string owner_name;
+    std::string storage;
+};
+
 struct FunctionLoweringState {
     std::unordered_map<std::string, LoweredExpression> immutable_bindings;
     std::unordered_map<std::string, std::string> immutable_integer_constant_values;
@@ -89,6 +94,8 @@ struct FunctionLoweringState {
     std::unordered_map<std::string, std::size_t> local_name_counts;
     std::vector<DeferredCleanupScopeState> defer_cleanup_scopes;
     std::vector<std::vector<std::string>> local_dynamic_array_cleanup_scope_baseline_storages;
+    std::vector<ActiveOwnedAggregateLocal> active_owned_aggregate_locals;
+    std::vector<std::size_t> local_owned_aggregate_scope_baselines;
     std::vector<std::string> pending_function_definitions;
     std::vector<GeneratedModuleSymbol> pending_generated_module_symbols;
     std::size_t next_temporary_index = 0;

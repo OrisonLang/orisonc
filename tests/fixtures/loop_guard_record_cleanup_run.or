@@ -1,0 +1,31 @@
+package tests.loop_guard_record_cleanup
+
+record BufferBox
+    values: DynamicArray<UInt32>
+    marker: UInt32
+
+function make_box(value: UInt32) -> BufferBox
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    BufferBox(values, value)
+
+function inspect(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    while current < 2 as UInt32
+        var body_scratch: BufferBox = make_box(current)
+
+        guard current != rejected else
+            var guard_scratch: BufferBox = make_box(100 as UInt32)
+            return body_scratch.marker + guard_scratch.marker
+
+        current += 1 as UInt32
+
+    current
+
+function main() -> Int32
+    let failed = inspect(1 as UInt32)
+    let succeeded = inspect(9 as UInt32)
+    if failed == 101 as UInt32 and succeeded == 2 as UInt32
+        return 0
+
+    1

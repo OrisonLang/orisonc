@@ -4,6 +4,7 @@
 #include "orison/lowering/deferred_cleanup.hpp"
 #include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
+#include "orison/lowering/function_return_lowering.hpp"
 #include "orison/lowering/lowered_value.hpp"
 #include "orison/lowering/loop_lowering_support.hpp"
 #include "orison/lowering/lowering_emission_context.hpp"
@@ -19,10 +20,11 @@
 
 namespace orison::lowering {
 
-class LocalDynamicArrayCleanupScope {
+class LocalOwnedCleanupScope {
   public:
-    explicit LocalDynamicArrayCleanupScope(FunctionLoweringState& state)
-        : state_(&state) {
+    explicit LocalOwnedCleanupScope(FunctionLoweringState& state)
+        : state_(&state),
+          aggregate_baseline_(state.active_owned_aggregate_locals.size()) {
         for (auto const& cleanup_plan : state.dynamic_array_local_cleanup_plans) {
             auto const source_type = state.source_type_names.find(cleanup_plan.owner_name);
             if (source_type != state.source_type_names.end() &&
@@ -31,12 +33,13 @@ class LocalDynamicArrayCleanupScope {
             }
         }
         state.local_dynamic_array_cleanup_scope_baseline_storages.push_back(baseline_storages_);
+        state.local_owned_aggregate_scope_baselines.push_back(aggregate_baseline_);
     }
 
-    LocalDynamicArrayCleanupScope(LocalDynamicArrayCleanupScope const&) = delete;
-    auto operator=(LocalDynamicArrayCleanupScope const&) -> LocalDynamicArrayCleanupScope& = delete;
+    LocalOwnedCleanupScope(LocalOwnedCleanupScope const&) = delete;
+    auto operator=(LocalOwnedCleanupScope const&) -> LocalOwnedCleanupScope& = delete;
 
-    ~LocalDynamicArrayCleanupScope() {
+    ~LocalOwnedCleanupScope() {
         if (state_ == nullptr) {
             return;
         }
@@ -51,7 +54,21 @@ class LocalDynamicArrayCleanupScope {
                         baseline_storages_.end();
             }
         );
+        for (auto index = aggregate_baseline_;
+             index < state_->active_owned_aggregate_locals.size();
+             ++index) {
+            auto const& owner_name = state_->active_owned_aggregate_locals[index].owner_name;
+            auto const descendant_prefix = owner_name + ".";
+            std::erase_if(
+                state_->ownership_transfers.consumed_owned_bindings,
+                [&](std::string const& consumed_name) {
+                    return consumed_name == owner_name || consumed_name.starts_with(descendant_prefix);
+                }
+            );
+        }
+        state_->active_owned_aggregate_locals.resize(aggregate_baseline_);
         state_->local_dynamic_array_cleanup_scope_baseline_storages.pop_back();
+        state_->local_owned_aggregate_scope_baselines.pop_back();
     }
 
     auto new_direct_local_storages() const -> std::vector<std::string> {
@@ -69,9 +86,20 @@ class LocalDynamicArrayCleanupScope {
         return storages;
     }
 
+    auto new_local_owner_names() const -> std::vector<std::string> {
+        auto names = std::vector<std::string> {};
+        for (auto index = state_->active_owned_aggregate_locals.size();
+             index > aggregate_baseline_;
+             --index) {
+            names.push_back(state_->active_owned_aggregate_locals[index - 1].owner_name);
+        }
+        return names;
+    }
+
   private:
     FunctionLoweringState* state_;
     std::vector<std::string> baseline_storages_;
+    std::size_t aggregate_baseline_;
 };
 
 class SiblingStatementTailScope {
@@ -162,7 +190,7 @@ auto lower_nonvalue_statement_block(
 ) -> StatementFlow {
     auto flow = StatementFlow::falls_through;
     DeferredCleanupScope defer_scope(session.state);
-    LocalDynamicArrayCleanupScope local_cleanup_scope(session.state);
+    LocalOwnedCleanupScope local_cleanup_scope(session.state);
     for (auto index = std::size_t {0}; index < statements.size(); ++index) {
         auto const* statement = statements[index];
         if (statement == nullptr) {
@@ -188,6 +216,15 @@ auto lower_nonvalue_statement_block(
             diagnostics,
             output,
             lower_cleanup_block
+        )) {
+        return StatementFlow::failed;
+    }
+    if (flow == StatementFlow::falls_through &&
+        !emit_owned_cleanup_record_local_cleanups_for_names(
+            context,
+            session,
+            output,
+            local_cleanup_scope.new_local_owner_names()
         )) {
         return StatementFlow::failed;
     }

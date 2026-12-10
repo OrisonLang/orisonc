@@ -580,6 +580,9 @@ analysis, and lowering components.
 - Runtime DynamicArray iteration now has production proof for the same lexical ownership rules. Guard failure cleans
   guard-local and body-local descriptors before the function-local iterable, while ordinary iterations clean the body
   descriptor before the indexed continue edge. Returned descriptors remain caller-owned on both outcomes.
+- Loop-local records with owned DynamicArray descendants now clean at lexical scope exit through their generated
+  aggregate cleanup functions. Active aggregate lifetime entries are registered when local cleanup plans are seeded,
+  restored with branch state, and consumed in reverse lexical order on returns and loop backedges.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

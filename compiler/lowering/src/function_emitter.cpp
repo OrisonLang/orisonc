@@ -720,14 +720,30 @@ void remove_runtime_indexed_owner_local_dynamic_array_cleanup_plans(FunctionLowe
     }
 }
 
-auto emit_owned_cleanup_record_local_cleanups(
+auto emit_owned_cleanup_record_local_cleanups_impl(
     EmissionContext const& context,
     FunctionLoweringSession& session,
-    std::ostringstream& output
+    std::ostringstream& output,
+    std::vector<std::string> const* owner_filter
 ) -> bool {
+    auto candidates = owner_filter == nullptr
+        ? std::vector<std::string> {}
+        : *owner_filter;
+    if (owner_filter == nullptr) {
+        candidates.reserve(session.state.source_type_names.size());
+        for (auto const& [name, _] : session.state.source_type_names) {
+            candidates.push_back(name);
+        }
+        std::ranges::sort(candidates);
+    }
+
     auto names = std::vector<std::string> {};
-    names.reserve(session.state.source_type_names.size());
-    for (auto const& [name, source_type_name] : session.state.source_type_names) {
+    names.reserve(candidates.size());
+    for (auto const& name : candidates) {
+        auto const source_type = session.state.source_type_names.find(name);
+        if (source_type == session.state.source_type_names.end()) {
+            continue;
+        }
         auto const is_parameter =
             std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end();
         if (is_parameter && !session.state.owned_recur_record_parameter_names.contains(name)) {
@@ -739,18 +755,19 @@ auto emit_owned_cleanup_record_local_cleanups(
         if (owner_contains_runtime_indexed_cleanup_plan(name, session.state)) {
             continue;
         }
-        auto const record = context.lowering.records.find(source_type_name);
+        auto const record = context.lowering.records.find(source_type->second);
         if (record == context.lowering.records.end()) {
             continue;
         }
-        if (!source_type_has_dynamic_array_cleanup_descendant(source_type_name, context.lowering)) {
+        if (!source_type_has_dynamic_array_cleanup_descendant(source_type->second, context.lowering)) {
             continue;
         }
-        if (!is_parameter && !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
+        if (owner_filter == nullptr && !is_parameter &&
+            !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
         if (!owned_cleanup_symbol_available(
-                source_type_name,
+                source_type->second,
                 context.lowering.package_name,
                 context.options
             ).has_value()) {
@@ -761,7 +778,6 @@ auto emit_owned_cleanup_record_local_cleanups(
         }
         names.push_back(name);
     }
-    std::ranges::sort(names);
 
     for (auto const& name : names) {
         auto const source_type = session.state.source_type_names.find(name);
@@ -1017,8 +1033,39 @@ auto emit_owned_cleanup_local_cleanups(
     FunctionLoweringSession& session,
     std::ostringstream& output
 ) -> bool {
-    return emit_owned_cleanup_record_local_cleanups(context, session, output) &&
+    return emit_owned_cleanup_record_local_cleanups_impl(context, session, output, nullptr) &&
         emit_owned_cleanup_fixed_array_local_cleanups(context, session, output);
+}
+
+auto emit_scoped_owned_cleanup_record_local_cleanups(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> bool {
+    auto emitted_storages = std::vector<std::string> {};
+    for (auto scope = session.state.local_owned_aggregate_scope_baselines.rbegin();
+         scope != session.state.local_owned_aggregate_scope_baselines.rend();
+         ++scope) {
+        auto scoped_names = std::vector<std::string> {};
+        for (auto index = session.state.active_owned_aggregate_locals.size();
+             index > *scope;
+             --index) {
+            auto const& local = session.state.active_owned_aggregate_locals[index - 1];
+            if (std::ranges::find(emitted_storages, local.storage) == emitted_storages.end()) {
+                scoped_names.push_back(local.owner_name);
+                emitted_storages.push_back(local.storage);
+            }
+        }
+        if (!emit_owned_cleanup_record_local_cleanups_impl(
+                context,
+                session,
+                output,
+                &scoped_names
+            )) {
+            return false;
+        }
+    }
+    return true;
 }
 
 auto emit_function_return_cleanup(
@@ -1036,6 +1083,9 @@ auto emit_function_return_cleanup(
         output,
         lower_unit_deferred_cleanup_block
     )) {
+        return false;
+    }
+    if (!emit_scoped_owned_cleanup_record_local_cleanups(context, session, output)) {
         return false;
     }
     if (!emit_owned_cleanup_local_cleanups(context, session, output)) {
@@ -3908,6 +3958,20 @@ void emit_function_body(
 }
 
 }  // namespace
+
+auto emit_owned_cleanup_record_local_cleanups_for_names(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::vector<std::string> const& owner_names
+) -> bool {
+    return emit_owned_cleanup_record_local_cleanups_impl(
+        context,
+        session,
+        output,
+        &owner_names
+    );
+}
 
 auto lower_enclosing_function_return_statement(
     syntax::StatementSyntax const& statement,

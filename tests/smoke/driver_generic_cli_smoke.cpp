@@ -8840,6 +8840,63 @@ auto main(int argc, char** argv) -> int {
         );
     }
 
+    auto loop_guard_record_cleanup_path = fixtures / "loop_guard_record_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_record_cleanup_path);
+    auto loop_guard_record_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_record_cleanup_path.string()
+    );
+    auto loop_guard_record_function = loop_guard_record_cleanup_ir.find("define i32 @inspect");
+    auto loop_guard_record_main = loop_guard_record_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_record_function
+    );
+    assert(loop_guard_record_function != std::string::npos);
+    assert(loop_guard_record_main != std::string::npos);
+    auto loop_guard_record_function_ir = loop_guard_record_cleanup_ir.substr(
+        loop_guard_record_function,
+        loop_guard_record_main - loop_guard_record_function
+    );
+    assert(
+        loop_guard_record_function_ir.find(
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) != std::string::npos
+    );
+    auto guard_record_cleanup = loop_guard_record_function_ir.find(
+        "(ptr %guard_scratch.addr)"
+    );
+    auto failure_body_record_cleanup = loop_guard_record_function_ir.find(
+        "(ptr %body_scratch.addr)",
+        guard_record_cleanup
+    );
+    auto failure_record_return = loop_guard_record_function_ir.find(
+        "ret i32",
+        failure_body_record_cleanup
+    );
+    auto success_body_record_cleanup = loop_guard_record_function_ir.find(
+        "(ptr %body_scratch.addr)",
+        failure_record_return
+    );
+    auto success_record_backedge = loop_guard_record_function_ir.find(
+        "br label %while.condition.",
+        success_body_record_cleanup
+    );
+    assert(guard_record_cleanup != std::string::npos);
+    assert(failure_body_record_cleanup != std::string::npos);
+    assert(failure_record_return != std::string::npos);
+    assert(success_body_record_cleanup != std::string::npos);
+    assert(success_record_backedge != std::string::npos);
+    assert(guard_record_cleanup < failure_body_record_cleanup);
+    assert(failure_body_record_cleanup < failure_record_return);
+    assert(success_body_record_cleanup < success_record_backedge);
+    assert(
+        loop_guard_record_function_ir.find("body_scratch.values.dynamic_array_cleanup") ==
+        std::string::npos
+    );
+    assert(
+        loop_guard_record_function_ir.find("guard_scratch.values.dynamic_array_cleanup") ==
+        std::string::npos
+    );
+
     auto dynamic_for_guard_cleanup_path =
         fixtures / "dynamic_array_for_guard_cleanup_run.or";
     assert_cli_run_fixture_success(executable, dynamic_for_guard_cleanup_path);

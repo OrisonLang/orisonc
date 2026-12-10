@@ -4310,3 +4310,7 @@ representation.
 - 2026-12-10 Named DynamicArray iteration now has compile-link-run and IR coverage for guard failure ownership cleanup.
   Failure cleans guard-local scratch, body-local scratch, and the function-local iterable before returning a transferred
   result. Exhaustion cleans body scratch before each runtime continue edge and the iterable before fallback return.
+- 2026-12-10 Loop-local records containing owned DynamicArray fields now use generated record cleanup at lexical scope
+  exit. Explicit active-owner tracking orders guard-local cleanup before body-local cleanup on failure returns and emits
+  body cleanup before successful while backedges. Direct descendant deallocation is not emitted. No syntax or ABI
+  changed.

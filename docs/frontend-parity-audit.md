@@ -4761,6 +4761,9 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-10: The same ownership cleanup composes through named DynamicArray iteration's runtime indexed CFG. Failure
   cleanup orders guard scratch, body scratch, and iterable before return; success cleanup precedes each continue edge,
   and both returned descriptors clean in the caller. No compiler, syntax, or ABI change was needed.
+- 2026-12-10: Loop-local records containing owned DynamicArray fields now clean through generated record cleanup at
+  lexical scope exit. Runtime and IR coverage prove inner-before-outer failure cleanup, body cleanup before the while
+  backedge, and no direct descendant deallocation. No source syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.
