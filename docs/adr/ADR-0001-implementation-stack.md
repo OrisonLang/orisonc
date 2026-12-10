@@ -564,6 +564,9 @@ analysis, and lowering components.
 - Scalar function returns compose across mixed nested loop families through the shared return-aware body policy.
   Production compile-link-run and IR coverage exercise `while` containing `repeat` and fixed-array `for`, plus
   `repeat` and fixed-array `for` containing `while`, with both early-return and loop-exhaustion outcomes.
+- Nearest-loop target-stack routing is proven across all six ordered mixed pairs of `while`, `repeat`, and fixed-array
+  `for`. Each inner loop executes both `continue` and `break`; runtime scoring proves the outer loop remains active,
+  while IR checks pin each transfer to the inner condition, next iteration, or exit block.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -8557,6 +8557,80 @@ auto main(int argc, char** argv) -> int {
     assert(nested_loop_early_return_ir.find("ret i32 31") != std::string::npos);
     assert(nested_loop_early_return_ir.find("ret i32 41") != std::string::npos);
 
+    auto nested_loop_control_targets_path = fixtures / "nested_loop_control_targets_run.or";
+    assert_cli_run_fixture_success(executable, nested_loop_control_targets_path);
+    auto nested_loop_control_targets_ir = read_command_output(
+        executable.string() + " --emit-llvm " + nested_loop_control_targets_path.string()
+    );
+    auto while_repeat_control = nested_loop_control_targets_ir.find("define i32 @while_repeat");
+    auto while_for_control = nested_loop_control_targets_ir.find(
+        "define i32 @while_for",
+        while_repeat_control
+    );
+    auto repeat_while_control = nested_loop_control_targets_ir.find(
+        "define i32 @repeat_while",
+        while_for_control
+    );
+    auto repeat_for_control = nested_loop_control_targets_ir.find(
+        "define i32 @repeat_for",
+        repeat_while_control
+    );
+    auto for_while_control = nested_loop_control_targets_ir.find(
+        "define i32 @for_while",
+        repeat_for_control
+    );
+    auto for_repeat_control = nested_loop_control_targets_ir.find(
+        "define i32 @for_repeat",
+        for_while_control
+    );
+    auto nested_loop_control_main = nested_loop_control_targets_ir.find(
+        "define i32 @main",
+        for_repeat_control
+    );
+    assert(while_repeat_control != std::string::npos);
+    assert(while_for_control != std::string::npos);
+    assert(repeat_while_control != std::string::npos);
+    assert(repeat_for_control != std::string::npos);
+    assert(for_while_control != std::string::npos);
+    assert(for_repeat_control != std::string::npos);
+    assert(nested_loop_control_main != std::string::npos);
+    auto while_repeat_control_ir = nested_loop_control_targets_ir.substr(
+        while_repeat_control,
+        while_for_control - while_repeat_control
+    );
+    auto while_for_control_ir = nested_loop_control_targets_ir.substr(
+        while_for_control,
+        repeat_while_control - while_for_control
+    );
+    auto repeat_while_control_ir = nested_loop_control_targets_ir.substr(
+        repeat_while_control,
+        repeat_for_control - repeat_while_control
+    );
+    auto repeat_for_control_ir = nested_loop_control_targets_ir.substr(
+        repeat_for_control,
+        for_while_control - repeat_for_control
+    );
+    auto for_while_control_ir = nested_loop_control_targets_ir.substr(
+        for_while_control,
+        for_repeat_control - for_while_control
+    );
+    auto for_repeat_control_ir = nested_loop_control_targets_ir.substr(
+        for_repeat_control,
+        nested_loop_control_main - for_repeat_control
+    );
+    assert(while_repeat_control_ir.find("br label %repeat.condition.1") != std::string::npos);
+    assert(while_repeat_control_ir.find("br label %repeat.exit.1") != std::string::npos);
+    assert(while_for_control_ir.find("br label %for.iteration.1.1") != std::string::npos);
+    assert(while_for_control_ir.find("br label %for.exit.1") != std::string::npos);
+    assert(repeat_while_control_ir.find("br label %while.condition.1") != std::string::npos);
+    assert(repeat_while_control_ir.find("br label %while.exit.1") != std::string::npos);
+    assert(repeat_for_control_ir.find("br label %for.iteration.1.1") != std::string::npos);
+    assert(repeat_for_control_ir.find("br label %for.exit.1") != std::string::npos);
+    assert(for_while_control_ir.find("br label %while.condition.1") != std::string::npos);
+    assert(for_while_control_ir.find("br label %while.exit.1") != std::string::npos);
+    assert(for_repeat_control_ir.find("br label %repeat.condition.1") != std::string::npos);
+    assert(for_repeat_control_ir.find("br label %repeat.exit.1") != std::string::npos);
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

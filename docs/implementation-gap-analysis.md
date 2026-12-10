@@ -17,6 +17,8 @@ Date: 2026-12-09
   distinguishes early returns from loop exhaustion and guard-success continuation; no compiler change was needed.
 - Scalar early returns already compose across mixed nested loop families. Production coverage now exercises
   `while`/`repeat`, `while`/`for`, `repeat`/`while`, and `for`/`while` paths through both return and exhaustion.
+- Nearest-loop `break` and `continue` routing is complete across all six ordered mixed `while`, `repeat`, and
+  fixed-array `for` pairs. Runtime scoring and IR target checks prove that outer loops remain active.
 - Production interface values remain blocked on approved source semantics, not internal dispatch infrastructure.
 - Broad remaining projects are general C binding discovery, cross-target linking, source-span diagnostics, complete
   async cancellation/executor semantics, and systematic coverage of valid feature compositions.

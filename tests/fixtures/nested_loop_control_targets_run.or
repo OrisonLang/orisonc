@@ -1,0 +1,109 @@
+package tests.nested_loop_control_targets
+
+function while_repeat() -> UInt32
+    var outer = 2 as UInt32
+    var score = 0 as UInt32
+    while outer > 0 as UInt32
+        outer -= 1 as UInt32
+        var inner = 0 as UInt32
+        repeat
+            inner += 1 as UInt32
+            if inner == 1 as UInt32
+                continue
+
+            score += 1 as UInt32
+            break
+        while inner < 3 as UInt32
+        score += 10 as UInt32
+
+    score
+
+function while_for() -> UInt32
+    var outer = 2 as UInt32
+    var score = 0 as UInt32
+    while outer > 0 as UInt32
+        outer -= 1 as UInt32
+        for item in [1 as UInt32, 2 as UInt32, 3 as UInt32]
+            if item == 1 as UInt32
+                continue
+
+            score += 1 as UInt32
+            break
+
+        score += 10 as UInt32
+
+    score
+
+function repeat_while() -> UInt32
+    var outer = 0 as UInt32
+    var score = 0 as UInt32
+    repeat
+        outer += 1 as UInt32
+        var inner = 2 as UInt32
+        while inner > 0 as UInt32
+            inner -= 1 as UInt32
+            if inner == 1 as UInt32
+                continue
+
+            score += 1 as UInt32
+            break
+
+        score += 10 as UInt32
+    while outer < 2 as UInt32
+
+    score
+
+function repeat_for() -> UInt32
+    var outer = 0 as UInt32
+    var score = 0 as UInt32
+    repeat
+        outer += 1 as UInt32
+        for item in [1 as UInt32, 2 as UInt32, 3 as UInt32]
+            if item == 1 as UInt32
+                continue
+
+            score += 1 as UInt32
+            break
+
+        score += 10 as UInt32
+    while outer < 2 as UInt32
+
+    score
+
+function for_while() -> UInt32
+    var score = 0 as UInt32
+    for outer in [1 as UInt32, 2 as UInt32]
+        var inner = 2 as UInt32
+        while inner > 0 as UInt32
+            inner -= 1 as UInt32
+            if inner == 1 as UInt32
+                continue
+
+            score += outer - outer + 1 as UInt32
+            break
+
+        score += 10 as UInt32
+
+    score
+
+function for_repeat() -> UInt32
+    var score = 0 as UInt32
+    for outer in [1 as UInt32, 2 as UInt32]
+        var inner = 0 as UInt32
+        repeat
+            inner += 1 as UInt32
+            if inner == 1 as UInt32
+                continue
+
+            score += outer - outer + 1 as UInt32
+            break
+        while inner < 3 as UInt32
+        score += 10 as UInt32
+
+    score
+
+function main() -> Int32
+    if while_repeat() == 22 as UInt32 and while_for() == 22 as UInt32 and repeat_while() == 22 as UInt32 and repeat_for() == 22 as UInt32 and for_while() == 22 as UInt32 and for_repeat() == 22 as UInt32
+        return 0
+
+    1
