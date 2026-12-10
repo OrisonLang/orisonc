@@ -4859,7 +4859,7 @@ void test_reject_unsupported_while_body_statement() {
     assert(
         result.diagnostics.entries().front().message ==
         "lowering while body only supports local bindings, mutable-local assignments, "
-        "call statements, returns, loop control, nested if/switch statements, nested while/repeat/for statements, and unsafe blocks"
+        "call statements, returns, loop control, nested guard/if/switch statements, nested while/repeat/for statements, and unsafe blocks"
     );
 }
 

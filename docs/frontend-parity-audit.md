@@ -4748,6 +4748,9 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-09: Nearest-loop `break` and `continue` routing already composes across all six ordered mixed pairs of
   `while`, `repeat`, and fixed-array `for`. Runtime scoring proves each outer loop survives both inner transfers, while
   IR checks pin the inner condition, next-iteration, and exit targets. No compiler, syntax, or ABI change was needed.
+- 2026-12-09: Direct `guard ... else` statements now lower inside specialized while bodies through the shared non-value
+  guard CFG helper already used by return-aware function dispatch. Compile-link-run and IR coverage prove failure-path
+  scalar returns and successful continuation in while, repeat, and fixed-array for bodies. No syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

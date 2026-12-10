@@ -8631,6 +8631,54 @@ auto main(int argc, char** argv) -> int {
     assert(for_repeat_control_ir.find("br label %repeat.condition.1") != std::string::npos);
     assert(for_repeat_control_ir.find("br label %repeat.exit.1") != std::string::npos);
 
+    auto loop_guard_early_return_path = fixtures / "loop_guard_early_return_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_early_return_path);
+    auto loop_guard_early_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_early_return_path.string()
+    );
+    auto while_guard_function = loop_guard_early_return_ir.find("define i32 @from_while");
+    auto repeat_guard_function = loop_guard_early_return_ir.find(
+        "define i32 @from_repeat",
+        while_guard_function
+    );
+    auto for_guard_function = loop_guard_early_return_ir.find(
+        "define i32 @from_for",
+        repeat_guard_function
+    );
+    auto loop_guard_main = loop_guard_early_return_ir.find(
+        "define i32 @main",
+        for_guard_function
+    );
+    assert(while_guard_function != std::string::npos);
+    assert(repeat_guard_function != std::string::npos);
+    assert(for_guard_function != std::string::npos);
+    assert(loop_guard_main != std::string::npos);
+    auto while_guard_ir = loop_guard_early_return_ir.substr(
+        while_guard_function,
+        repeat_guard_function - while_guard_function
+    );
+    auto repeat_guard_ir = loop_guard_early_return_ir.substr(
+        repeat_guard_function,
+        for_guard_function - repeat_guard_function
+    );
+    auto for_guard_ir = loop_guard_early_return_ir.substr(
+        for_guard_function,
+        loop_guard_main - for_guard_function
+    );
+    auto while_guard_failure = while_guard_ir.find("guard.failure.");
+    auto while_guard_return = while_guard_ir.find("ret i32 %tmp", while_guard_failure);
+    auto while_guard_merge = while_guard_ir.find("guard.merge.", while_guard_return);
+    assert(while_guard_failure != std::string::npos);
+    assert(while_guard_return != std::string::npos);
+    assert(while_guard_merge != std::string::npos);
+    assert(while_guard_return < while_guard_merge);
+    assert(repeat_guard_ir.find("guard.failure.") != std::string::npos);
+    assert(repeat_guard_ir.find("guard.merge.") != std::string::npos);
+    assert(repeat_guard_ir.find("br label %repeat.condition.") != std::string::npos);
+    assert(for_guard_ir.find("guard.failure.") != std::string::npos);
+    assert(for_guard_ir.find("guard.merge.") != std::string::npos);
+    assert(for_guard_ir.find("br label %for.iteration.") != std::string::npos);
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

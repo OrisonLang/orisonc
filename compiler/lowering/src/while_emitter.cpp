@@ -7,6 +7,7 @@
 #include "orison/lowering/loop_lowering_support.hpp"
 #include "orison/lowering/member_call_receiver.hpp"
 #include "orison/lowering/nonvalue_if_lowering.hpp"
+#include "orison/lowering/nonvalue_guard_lowering.hpp"
 #include "orison/lowering/nonvalue_switch_lowering.hpp"
 #include "orison/lowering/repeat_loop_lowering.hpp"
 #include "orison/lowering/source_type_queries.hpp"
@@ -128,6 +129,32 @@ auto lower_while_body_switch(
         [&](LoweredSwitchCasePlan const& planned_case) {
             return lower_while_body_block(
                 planned_case.syntax->statements,
+                context,
+                session,
+                diagnostics,
+                output
+            );
+        }
+    );
+}
+
+auto lower_while_body_guard(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> StatementFlow {
+    return lower_nonvalue_guard_statement(
+        statement,
+        context,
+        session,
+        diagnostics,
+        output,
+        "lowering does not yet support this while-body guard condition",
+        [&]() {
+            return lower_while_body_block(
+                statement.nested_statements,
                 context,
                 session,
                 diagnostics,
@@ -314,6 +341,9 @@ auto lower_while_body_statement(
     if (statement.kind == syntax::StatementKind::switch_statement) {
         return lower_while_body_switch(statement, context, session, diagnostics, output);
     }
+    if (statement.kind == syntax::StatementKind::guard_statement) {
+        return lower_while_body_guard(statement, context, session, diagnostics, output);
+    }
     if (statement.kind == syntax::StatementKind::return_statement) {
         return lower_enclosing_function_return_statement(
             statement,
@@ -326,7 +356,7 @@ auto lower_while_body_statement(
     diagnostics.error(
         statement.line,
         "lowering while body only supports local bindings, mutable-local assignments, "
-        "call statements, returns, loop control, nested if/switch statements, nested while/repeat/for statements, and unsafe blocks"
+        "call statements, returns, loop control, nested guard/if/switch statements, nested while/repeat/for statements, and unsafe blocks"
     );
     return StatementFlow::failed;
 }

@@ -22,6 +22,7 @@
 #include "orison/lowering/llvm_names.hpp"
 #include "orison/lowering/member_call_receiver.hpp"
 #include "orison/lowering/nonvalue_if_lowering.hpp"
+#include "orison/lowering/nonvalue_guard_lowering.hpp"
 #include "orison/lowering/nonvalue_switch_lowering.hpp"
 #include "orison/lowering/ownership_transfer.hpp"
 #include "orison/lowering/repeat_loop_lowering.hpp"
@@ -2041,54 +2042,26 @@ auto lower_guard_statement(
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> StatementFlow {
-    auto condition = lower_expression(
-        statement.expression,
-        "i1",
-        IntegerSignedness::not_integer,
-        context,
-        session,
-        output
-    );
-    if (!condition.has_value()) {
-        diagnostics.error(
-            statement.line,
-            append_expression_lowering_failure(
-                "lowering does not yet support this guard condition",
-                session.failures.expression
-            )
-        );
-        return StatementFlow::failed;
-    }
-
-    auto const block_index = next_llvm_block_index(session.state.next_block_index);
-    auto const failure_block = llvm_block_name("guard.failure", block_index);
-    auto const merge_block = llvm_block_name("guard.merge", block_index);
-    emit_llvm_conditional_branch(output, condition->value, merge_block, failure_block);
-
-    emit_llvm_block_label(output, failure_block);
-    session.state.current_block = failure_block;
-    [[maybe_unused]] auto failure_scope = BranchBindingScope(session.state);
-    auto failure_flow = lower_guard_statement_block(
-        statement.nested_statements,
-        return_llvm_type,
-        return_signedness,
-        return_source_type_name,
+    return lower_nonvalue_guard_statement(
+        statement,
         context,
         session,
         diagnostics,
-        output
+        output,
+        "lowering does not yet support this guard condition",
+        [&]() {
+            return lower_guard_statement_block(
+                statement.nested_statements,
+                return_llvm_type,
+                return_signedness,
+                return_source_type_name,
+                context,
+                session,
+                diagnostics,
+                output
+            );
+        }
     );
-    if (failure_flow == StatementFlow::failed) {
-        return StatementFlow::failed;
-    }
-    if (failure_flow == StatementFlow::falls_through) {
-        emit_llvm_branch(output, merge_block);
-    }
-
-    failure_scope.reset();
-    emit_llvm_block_label(output, merge_block);
-    session.state.current_block = merge_block;
-    return StatementFlow::falls_through;
 }
 
 auto lower_nonvoid_if_statement(

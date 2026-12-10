@@ -567,6 +567,9 @@ analysis, and lowering components.
 - Nearest-loop target-stack routing is proven across all six ordered mixed pairs of `while`, `repeat`, and fixed-array
   `for`. Each inner loop executes both `continue` and `break`; runtime scoring proves the outer loop remains active,
   while IR checks pin each transfer to the inner condition, next iteration, or exit block.
+- Non-value guard CFG construction now uses a shared callback-based lowering helper. Function bodies retain their
+  return-aware failure-block dispatcher, while specialized while bodies supply their own recursive dispatcher and now
+  accept guard failure returns. Repeat and for bodies retain their existing return-aware path through the same helper.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
