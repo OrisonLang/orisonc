@@ -8679,6 +8679,91 @@ auto main(int argc, char** argv) -> int {
     assert(for_guard_ir.find("guard.merge.") != std::string::npos);
     assert(for_guard_ir.find("br label %for.iteration.") != std::string::npos);
 
+    auto loop_guard_nested_defer_path = fixtures / "loop_guard_nested_defer_run.or";
+    auto loop_guard_nested_defer_output = read_command_output(
+        executable.string() + " run " + loop_guard_nested_defer_path.string()
+    );
+    assert(
+        loop_guard_nested_defer_output ==
+        "while body cleanup\n"
+        "while guard cleanup\n"
+        "while body cleanup\n"
+        "while body cleanup\n"
+        "while body cleanup\n"
+        "repeat body cleanup\n"
+        "repeat guard cleanup\n"
+        "repeat body cleanup\n"
+        "repeat body cleanup\n"
+        "repeat body cleanup\n"
+        "for body cleanup\n"
+        "for guard cleanup\n"
+        "for body cleanup\n"
+        "for body cleanup\n"
+        "for body cleanup\n"
+    );
+    auto loop_guard_nested_defer_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_nested_defer_path.string()
+    );
+    auto while_guard_defer_function = loop_guard_nested_defer_ir.find("define i32 @from_while");
+    auto repeat_guard_defer_function = loop_guard_nested_defer_ir.find(
+        "define i32 @from_repeat",
+        while_guard_defer_function
+    );
+    auto for_guard_defer_function = loop_guard_nested_defer_ir.find(
+        "define i32 @from_for",
+        repeat_guard_defer_function
+    );
+    auto loop_guard_defer_main = loop_guard_nested_defer_ir.find(
+        "define i32 @main",
+        for_guard_defer_function
+    );
+    assert(while_guard_defer_function != std::string::npos);
+    assert(repeat_guard_defer_function != std::string::npos);
+    assert(for_guard_defer_function != std::string::npos);
+    assert(loop_guard_defer_main != std::string::npos);
+    auto while_guard_defer_ir = loop_guard_nested_defer_ir.substr(
+        while_guard_defer_function,
+        repeat_guard_defer_function - while_guard_defer_function
+    );
+    auto repeat_guard_defer_ir = loop_guard_nested_defer_ir.substr(
+        repeat_guard_defer_function,
+        for_guard_defer_function - repeat_guard_defer_function
+    );
+    auto for_guard_defer_ir = loop_guard_nested_defer_ir.substr(
+        for_guard_defer_function,
+        loop_guard_defer_main - for_guard_defer_function
+    );
+    auto while_guard_defer_failure = while_guard_defer_ir.find("guard.failure.");
+    auto while_guard_defer_inner = while_guard_defer_ir.find("@printf(ptr @.str.1)", while_guard_defer_failure);
+    auto while_guard_defer_outer = while_guard_defer_ir.find("@printf(ptr @.str.0)", while_guard_defer_inner);
+    auto while_guard_defer_return = while_guard_defer_ir.find("ret i32 10", while_guard_defer_outer);
+    assert(while_guard_defer_failure != std::string::npos);
+    assert(while_guard_defer_inner != std::string::npos);
+    assert(while_guard_defer_outer != std::string::npos);
+    assert(while_guard_defer_return != std::string::npos);
+    assert(while_guard_defer_inner < while_guard_defer_outer);
+    assert(while_guard_defer_outer < while_guard_defer_return);
+    auto repeat_guard_defer_failure = repeat_guard_defer_ir.find("guard.failure.");
+    auto repeat_guard_defer_inner = repeat_guard_defer_ir.find("@printf(ptr @.str.3)", repeat_guard_defer_failure);
+    auto repeat_guard_defer_outer = repeat_guard_defer_ir.find("@printf(ptr @.str.2)", repeat_guard_defer_inner);
+    auto repeat_guard_defer_return = repeat_guard_defer_ir.find("ret i32 20", repeat_guard_defer_outer);
+    assert(repeat_guard_defer_failure != std::string::npos);
+    assert(repeat_guard_defer_inner != std::string::npos);
+    assert(repeat_guard_defer_outer != std::string::npos);
+    assert(repeat_guard_defer_return != std::string::npos);
+    assert(repeat_guard_defer_inner < repeat_guard_defer_outer);
+    assert(repeat_guard_defer_outer < repeat_guard_defer_return);
+    auto for_guard_defer_failure = for_guard_defer_ir.find("guard.failure.");
+    auto for_guard_defer_inner = for_guard_defer_ir.find("@printf(ptr @.str.5)", for_guard_defer_failure);
+    auto for_guard_defer_outer = for_guard_defer_ir.find("@printf(ptr @.str.4)", for_guard_defer_inner);
+    auto for_guard_defer_return = for_guard_defer_ir.find("ret i32 30", for_guard_defer_outer);
+    assert(for_guard_defer_failure != std::string::npos);
+    assert(for_guard_defer_inner != std::string::npos);
+    assert(for_guard_defer_outer != std::string::npos);
+    assert(for_guard_defer_return != std::string::npos);
+    assert(for_guard_defer_inner < for_guard_defer_outer);
+    assert(for_guard_defer_outer < for_guard_defer_return);
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

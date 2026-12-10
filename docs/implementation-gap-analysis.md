@@ -21,6 +21,8 @@ Date: 2026-12-09
   fixed-array `for` pairs. Runtime scoring and IR target checks prove that outer loops remain active.
 - Guard failure returns and successful continuation now lower uniformly inside `while`, `repeat`, and fixed-array
   `for` bodies. A shared callback-based guard CFG helper keeps function and while dispatch aligned.
+- Nested guard and loop-body deferred cleanup composes across all three loop families. Failure returns replay the
+  guard-local cleanup before the loop-body cleanup; successful iterations replay only the loop-body cleanup.
 - Production interface values remain blocked on approved source semantics, not internal dispatch infrastructure.
 - Broad remaining projects are general C binding discovery, cross-target linking, source-span diagnostics, complete
   async cancellation/executor semantics, and systematic coverage of valid feature compositions.

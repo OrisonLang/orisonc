@@ -1,0 +1,62 @@
+package tests.loop_guard_nested_defer
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function from_while(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    while current < 2 as UInt32
+        defer
+            printf("while body cleanup\n")
+
+        guard current != rejected else
+            defer
+                printf("while guard cleanup\n")
+
+            return 10 as UInt32
+
+        current += 1 as UInt32
+
+    0 as UInt32
+
+function from_repeat(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    repeat
+        defer
+            printf("repeat body cleanup\n")
+
+        guard current != rejected else
+            defer
+                printf("repeat guard cleanup\n")
+
+            return 20 as UInt32
+
+        current += 1 as UInt32
+    while current < 2 as UInt32
+
+    0 as UInt32
+
+function from_for(rejected: UInt32) -> UInt32
+    for item in [1 as UInt32, 2 as UInt32]
+        defer
+            printf("for body cleanup\n")
+
+        guard item != rejected else
+            defer
+                printf("for guard cleanup\n")
+
+            return 30 as UInt32
+
+    0 as UInt32
+
+function main() -> Int32
+    let while_failed = from_while(1 as UInt32)
+    let while_succeeded = from_while(9 as UInt32)
+    let repeat_failed = from_repeat(1 as UInt32)
+    let repeat_succeeded = from_repeat(9 as UInt32)
+    let for_failed = from_for(2 as UInt32)
+    let for_succeeded = from_for(9 as UInt32)
+    if while_failed == 10 as UInt32 and while_succeeded == 0 as UInt32 and repeat_failed == 20 as UInt32 and repeat_succeeded == 0 as UInt32 and for_failed == 30 as UInt32 and for_succeeded == 0 as UInt32
+        return 0
+
+    1

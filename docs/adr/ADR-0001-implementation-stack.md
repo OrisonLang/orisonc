@@ -570,6 +570,9 @@ analysis, and lowering components.
 - Non-value guard CFG construction now uses a shared callback-based lowering helper. Function bodies retain their
   return-aware failure-block dispatcher, while specialized while bodies supply their own recursive dispatcher and now
   accept guard failure returns. Repeat and for bodies retain their existing return-aware path through the same helper.
+- Guard failure returns nested in while, repeat, and fixed-array for body scopes replay deferred cleanup in lexical
+  LIFO order: guard-local cleanup first, then loop-body cleanup, then the return. Successful guard paths never register
+  failure cleanup and retain one loop-body cleanup per completed iteration.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
