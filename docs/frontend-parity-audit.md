@@ -4758,6 +4758,9 @@ This file tracks which source-language frontend slices are reflected in the curr
   repeat, and fixed-array for bodies. Production runtime and IR coverage prove inner-before-outer failure cleanup,
   per-iteration success cleanup, returned-descriptor transfer, and caller cleanup of all six results. No syntax or ABI
   changed.
+- 2026-12-10: The same ownership cleanup composes through named DynamicArray iteration's runtime indexed CFG. Failure
+  cleanup orders guard scratch, body scratch, and iterable before return; success cleanup precedes each continue edge,
+  and both returned descriptors clean in the caller. No compiler, syntax, or ABI change was needed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

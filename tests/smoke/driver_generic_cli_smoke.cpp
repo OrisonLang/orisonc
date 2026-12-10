@@ -8840,6 +8840,83 @@ auto main(int argc, char** argv) -> int {
         );
     }
 
+    auto dynamic_for_guard_cleanup_path =
+        fixtures / "dynamic_array_for_guard_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, dynamic_for_guard_cleanup_path);
+    auto dynamic_for_guard_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + dynamic_for_guard_cleanup_path.string()
+    );
+    auto dynamic_for_guard_function = dynamic_for_guard_cleanup_ir.find(
+        "define { ptr, i64, i64 } @find_or_finish"
+    );
+    auto dynamic_for_guard_main = dynamic_for_guard_cleanup_ir.find(
+        "define i32 @main",
+        dynamic_for_guard_function
+    );
+    assert(dynamic_for_guard_function != std::string::npos);
+    assert(dynamic_for_guard_main != std::string::npos);
+    auto dynamic_for_guard_function_ir = dynamic_for_guard_cleanup_ir.substr(
+        dynamic_for_guard_function,
+        dynamic_for_guard_main - dynamic_for_guard_function
+    );
+    auto dynamic_for_guard_local_cleanup = dynamic_for_guard_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %guard_scratch.dynamic_array_cleanup"
+    );
+    auto dynamic_for_guard_body_failure_cleanup = dynamic_for_guard_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %body_scratch.dynamic_array_cleanup",
+        dynamic_for_guard_local_cleanup
+    );
+    auto dynamic_for_guard_iterable_failure_cleanup = dynamic_for_guard_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %items.dynamic_array_cleanup",
+        dynamic_for_guard_body_failure_cleanup
+    );
+    auto dynamic_for_guard_failure_return = dynamic_for_guard_function_ir.find(
+        "ret { ptr, i64, i64 }",
+        dynamic_for_guard_iterable_failure_cleanup
+    );
+    auto dynamic_for_guard_body_success_cleanup = dynamic_for_guard_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %body_scratch.dynamic_array_cleanup",
+        dynamic_for_guard_failure_return
+    );
+    auto dynamic_for_guard_continue = dynamic_for_guard_function_ir.find(
+        "br label %for.continue.",
+        dynamic_for_guard_body_success_cleanup
+    );
+    auto dynamic_for_guard_iterable_success_cleanup = dynamic_for_guard_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %items.dynamic_array_cleanup",
+        dynamic_for_guard_continue
+    );
+    auto dynamic_for_guard_success_return = dynamic_for_guard_function_ir.find(
+        "ret { ptr, i64, i64 }",
+        dynamic_for_guard_iterable_success_cleanup
+    );
+    assert(dynamic_for_guard_local_cleanup != std::string::npos);
+    assert(dynamic_for_guard_body_failure_cleanup != std::string::npos);
+    assert(dynamic_for_guard_iterable_failure_cleanup != std::string::npos);
+    assert(dynamic_for_guard_failure_return != std::string::npos);
+    assert(dynamic_for_guard_body_success_cleanup != std::string::npos);
+    assert(dynamic_for_guard_continue != std::string::npos);
+    assert(dynamic_for_guard_iterable_success_cleanup != std::string::npos);
+    assert(dynamic_for_guard_success_return != std::string::npos);
+    assert(dynamic_for_guard_local_cleanup < dynamic_for_guard_body_failure_cleanup);
+    assert(dynamic_for_guard_body_failure_cleanup < dynamic_for_guard_iterable_failure_cleanup);
+    assert(dynamic_for_guard_iterable_failure_cleanup < dynamic_for_guard_failure_return);
+    assert(dynamic_for_guard_body_success_cleanup < dynamic_for_guard_continue);
+    assert(dynamic_for_guard_iterable_success_cleanup < dynamic_for_guard_success_return);
+    assert(
+        dynamic_for_guard_function_ir.find("ptr %result.dynamic_array_cleanup") ==
+        std::string::npos
+    );
+    auto dynamic_for_guard_main_ir = dynamic_for_guard_cleanup_ir.substr(dynamic_for_guard_main);
+    assert(
+        dynamic_for_guard_main_ir.find("ptr %failed.dynamic_array_cleanup") !=
+        std::string::npos
+    );
+    assert(
+        dynamic_for_guard_main_ir.find("ptr %succeeded.dynamic_array_cleanup") !=
+        std::string::npos
+    );
+
     auto unsafe_early_return_path = fixtures / "unsafe_early_return_run.or";
     assert_cli_run_fixture_success(executable, unsafe_early_return_path);
     auto unsafe_early_return_ir = read_command_output(

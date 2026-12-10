@@ -577,6 +577,9 @@ analysis, and lowering components.
   body-local descriptors before continuing; guard failure returns clean guard-local descriptors before enclosing body
   descriptors while transferring the returned descriptor to the caller. Stable descriptor-storage identities keep
   this ordering valid when aggregate cleanup removes descendant plans first.
+- Runtime DynamicArray iteration now has production proof for the same lexical ownership rules. Guard failure cleans
+  guard-local and body-local descriptors before the function-local iterable, while ordinary iterations clean the body
+  descriptor before the indexed continue edge. Returned descriptors remain caller-owned on both outcomes.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

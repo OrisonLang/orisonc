@@ -323,3 +323,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   repeat, and fixed-array for bodies clean nested locals before body locals and transfer result descriptors to callers.
 - Next, audit the same guard-failure ownership paths in runtime DynamicArray iteration, whose indexed loop CFG and
   iterable cleanup path are distinct from fixed-array unrolling.
+- Runtime DynamicArray iteration now passes that audit: direct body locals clean before indexed continuation, nested
+  guard locals clean before body locals and the iterable on failure, and result ownership transfers to the caller.
+- Next, extend lexical block cleanup beyond direct DynamicArray locals to loop-local records or choices containing
+  owned DynamicArray descendants, while preserving their generated aggregate cleanup path.

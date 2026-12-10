@@ -4307,3 +4307,6 @@ representation.
   pending until function exit. Loop-body locals clean on each successful iteration, nested guard locals clean before
   enclosing loop-body locals on failure returns, and returned descriptors remain caller-owned. Scope membership uses
   descriptor storage identity so aggregate descendant-plan removal cannot invalidate cleanup selection.
+- 2026-12-10 Named DynamicArray iteration now has compile-link-run and IR coverage for guard failure ownership cleanup.
+  Failure cleans guard-local scratch, body-local scratch, and the function-local iterable before returning a transferred
+  result. Exhaustion cleans body scratch before each runtime continue edge and the iterable before fallback return.

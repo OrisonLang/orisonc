@@ -1,0 +1,38 @@
+package tests.dynamic_array_for_guard_cleanup
+
+function make_items() -> DynamicArray<UInt32>
+    var items: DynamicArray<UInt32> = DynamicArray()
+    items.push(1 as UInt32)
+    items.push(2 as UInt32)
+    items
+
+function find_or_finish(rejected: UInt32) -> DynamicArray<UInt32>
+    var items: DynamicArray<UInt32> = make_items()
+    for item in items
+        var body_scratch: DynamicArray<UInt32> = DynamicArray()
+        body_scratch.push(item)
+
+        guard item != rejected else
+            var guard_scratch: DynamicArray<UInt32> = DynamicArray()
+            guard_scratch.push(100 as UInt32)
+            var result: DynamicArray<UInt32> = DynamicArray()
+            result.push(40 as UInt32)
+            return result
+
+    var result: DynamicArray<UInt32> = DynamicArray()
+    result.push(41 as UInt32)
+    result
+
+function main() -> Int32
+    let failed = find_or_finish(2 as UInt32)
+    let succeeded = find_or_finish(9 as UInt32)
+    var total = 0 as UInt32
+    for item in failed
+        total += item
+    for item in succeeded
+        total += item
+
+    if total == 81 as UInt32
+        return 0
+
+    1
