@@ -335,5 +335,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   retaining tag-gated payload cleanup and reverse lexical ordering.
 - Local `Maybe<T>` values with owned DynamicArray payloads now share explicit lexical lifetime tracking with records
   and choices while retaining presence-gated payload cleanup and reverse lexical ordering.
-- Next, audit lexical cleanup for local fixed arrays containing owned descendants and connect them to the same scoped
-  lifetime model where current cleanup remains function-wide.
+- Local fixed arrays of records with owned DynamicArray descendants now share explicit lexical lifetime tracking while
+  retaining their established per-element descendant descriptor cleanup representation.
+- Next, audit nested fixed arrays and fixed arrays whose immediate elements are other owning aggregate categories,
+  then generalize scoped fixed-array cleanup without changing Array syntax or ABI.

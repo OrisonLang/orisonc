@@ -946,14 +946,30 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
     return true;
 }
 
-auto emit_owned_cleanup_fixed_array_local_cleanups(
+auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
     EmissionContext const& context,
     FunctionLoweringSession& session,
-    std::ostringstream& output
+    std::ostringstream& output,
+    std::vector<std::string> const* owner_filter
 ) -> bool {
+    auto candidates = owner_filter == nullptr
+        ? std::vector<std::string> {}
+        : *owner_filter;
+    if (owner_filter == nullptr) {
+        candidates.reserve(session.state.source_type_names.size());
+        for (auto const& [name, _] : session.state.source_type_names) {
+            candidates.push_back(name);
+        }
+        std::ranges::sort(candidates);
+    }
+
     auto names = std::vector<std::string> {};
-    names.reserve(session.state.source_type_names.size());
-    for (auto const& [name, source_type_name] : session.state.source_type_names) {
+    names.reserve(candidates.size());
+    for (auto const& name : candidates) {
+        auto const source_type = session.state.source_type_names.find(name);
+        if (source_type == session.state.source_type_names.end()) {
+            continue;
+        }
         auto const is_parameter =
             std::ranges::find(session.state.parameter_names, name) != session.state.parameter_names.end();
         if (is_parameter && !session.state.owned_recur_fixed_array_parameter_names.contains(name)) {
@@ -965,7 +981,7 @@ auto emit_owned_cleanup_fixed_array_local_cleanups(
         if (owner_has_runtime_indexed_cleanup_plan(name, session.state)) {
             continue;
         }
-        auto element_source_type = array_element_source_type_name(source_type_name);
+        auto element_source_type = array_element_source_type_name(source_type->second);
         if (!element_source_type.has_value()) {
             continue;
         }
@@ -978,19 +994,11 @@ auto emit_owned_cleanup_fixed_array_local_cleanups(
         if (!is_parameter && !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
-        if (!owned_cleanup_symbol_available(
-                *element_source_type,
-                context.lowering.package_name,
-                context.options
-            ).has_value()) {
-            continue;
-        }
         if (!aggregate_storage_for_name(name, session.state).has_value()) {
             continue;
         }
         names.push_back(name);
     }
-    std::ranges::sort(names);
 
     for (auto const& name : names) {
         auto const source_type = session.state.source_type_names.find(name);
@@ -1009,23 +1017,55 @@ auto emit_owned_cleanup_fixed_array_local_cleanups(
             context.lowering.package_name,
             context.options
         );
-        if (!parsed_array_type.has_value() || !symbol.has_value()) {
+        if (!parsed_array_type.has_value()) {
             continue;
         }
 
-        for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
-            auto element_pointer = "%" + name + ".owned_cleanup.element" + std::to_string(index) + ".addr" +
-                std::to_string(session.state.next_temporary_index++);
-            output << "  " << element_pointer << " = getelementptr " << array_type->type
-                   << ", ptr " << *storage << ", i64 0, i64 " << index << "\n";
-            output << "  call void @" << *symbol << "(ptr " << element_pointer << ")\n";
-            output << "  store " << parsed_array_type->element_type << " zeroinitializer, ptr "
-                   << element_pointer << "\n";
+        if (symbol.has_value()) {
+            for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
+                auto element_pointer = "%" + name + ".owned_cleanup.element" +
+                    std::to_string(index) + ".addr" +
+                    std::to_string(session.state.next_temporary_index++);
+                output << "  " << element_pointer << " = getelementptr " << array_type->type
+                       << ", ptr " << *storage << ", i64 0, i64 " << index << "\n";
+                output << "  call void @" << *symbol << "(ptr " << element_pointer << ")\n";
+                output << "  store " << parsed_array_type->element_type
+                       << " zeroinitializer, ptr " << element_pointer << "\n";
+            }
+        } else {
+            auto descendant_owner_names = std::vector<std::string> {};
+            auto const descendant_prefix = name + ".";
+            for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
+                if (cleanup_plan.owner_name.starts_with(descendant_prefix)) {
+                    descendant_owner_names.push_back(cleanup_plan.owner_name);
+                }
+            }
+            if (!emit_local_dynamic_array_cleanups_for_names(
+                    context,
+                    session,
+                    output,
+                    descendant_owner_names
+                )) {
+                return false;
+            }
         }
         remove_local_dynamic_array_cleanup_plans_for_owner(name, session);
         mark_owned_binding_consumed(session.state.ownership_transfers, name);
     }
     return true;
+}
+
+auto emit_owned_cleanup_fixed_array_local_cleanups(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> bool {
+    return emit_owned_cleanup_fixed_array_local_cleanups_impl(
+        context,
+        session,
+        output,
+        nullptr
+    );
 }
 
 auto emit_owned_cleanup_local_cleanups(
@@ -3965,6 +4005,12 @@ auto emit_owned_aggregate_local_cleanups_for_names(
     for (auto const& owner_name : owner_names) {
         auto const filtered_owner = std::vector<std::string> {owner_name};
         if (!emit_owned_cleanup_record_local_cleanups_impl(
+                context,
+                session,
+                output,
+                &filtered_owner
+            ) ||
+            !emit_owned_cleanup_fixed_array_local_cleanups_impl(
                 context,
                 session,
                 output,

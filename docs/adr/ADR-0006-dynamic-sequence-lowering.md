@@ -4320,3 +4320,7 @@ representation.
 - 2026-12-10 Loop-local `Maybe<T>` values containing owned DynamicArray payloads now participate in the same active
   aggregate lifetime stack. Existing presence-gated cleanup runs guard-local before body-local cleanup on failure
   returns and body-local cleanup before successful while backedges. No syntax or ABI changed.
+- 2026-12-11 Loop-local fixed arrays of records containing owned DynamicArray fields now participate in the active
+  aggregate lifetime stack. Arrays without generated element cleanup symbols retain direct descendant descriptor
+  cleanup, grouped by lexical array owner. Failure returns clean guard-local before body-local arrays, and successful
+  iterations clean body arrays before while backedges. No syntax or ABI changed.

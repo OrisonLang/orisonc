@@ -589,6 +589,9 @@ analysis, and lowering components.
 - Loop-local `Maybe<T>` values whose payloads contain owned DynamicArray descendants use the same explicit lifetime
   entries. Cleanup remains presence-gated, runs in reverse lexical order on early returns, and runs before normal loop
   backedges without exposing cleanup operations in Orison source.
+- Loop-local fixed arrays of records with owned DynamicArray descendants also use explicit lifetime entries. Scoped
+  cleanup walks each array's established descendant descriptor plans when no generated element cleanup symbol exists,
+  preserving reverse lexical owner order on returns and cleanup before normal loop backedges.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
