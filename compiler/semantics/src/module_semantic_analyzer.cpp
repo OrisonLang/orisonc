@@ -8060,8 +8060,20 @@ private:
         auto parsed_record_type = parse_rendered_type_name(type_name);
         if (auto array = fixed_array_source_type(type_name)) {
             for (auto index = std::size_t {0}; index < array->length; ++index) {
+                auto element_owner_name = owner_name + ".element" + std::to_string(index);
+                if (is_source_declared_choice_type_name(array->element_type_name)) {
+                    add_owned_cleanup_obligation(OwnedCleanupSite {
+                        .source_type_name = array->element_type_name,
+                        .abi_symbol_name = owned_cleanup_abi_symbol_name(
+                            module_.package_name,
+                            array->element_type_name
+                        ),
+                        .owner_name = element_owner_name,
+                        .site_line = declaration_line,
+                    });
+                }
                 collect_record_type_dynamic_array_drop_sites(
-                    owner_name + ".element" + std::to_string(index),
+                    element_owner_name,
                     array->element_type_name,
                     declaration_line,
                     binding_kind,
@@ -8144,10 +8156,13 @@ private:
 
     void collect_owned_cleanup_obligations(std::vector<Binding> const& bindings) {
         for (auto const& binding : bindings) {
+            auto const fixed_array = fixed_array_source_type(binding.type_name);
+            auto const fixed_array_has_owned_element = fixed_array.has_value() &&
+                is_owned_drop_candidate_type_name(fixed_array->element_type_name);
             if (binding.module_constant || binding.receiver_binding ||
                 binding.value_origin == ValueOriginKind::task || binding.value_origin == ValueOriginKind::thread ||
                 binding.value_origin == ValueOriginKind::async_call ||
-                !is_owned_drop_candidate_type_name(binding.type_name)) {
+                (!is_owned_drop_candidate_type_name(binding.type_name) && !fixed_array_has_owned_element)) {
                 continue;
             }
 
@@ -8161,12 +8176,14 @@ private:
                     .binding_kind = dynamic_array_descriptor_binding_kind(binding),
                 });
             }
-            add_owned_cleanup_obligation(OwnedCleanupSite {
-                .source_type_name = binding.type_name,
-                .abi_symbol_name = owned_cleanup_abi_symbol_name(module_.package_name, binding.type_name),
-                .owner_name = binding.name,
-                .site_line = binding.declaration_line,
-            });
+            if (!fixed_array.has_value()) {
+                add_owned_cleanup_obligation(OwnedCleanupSite {
+                    .source_type_name = binding.type_name,
+                    .abi_symbol_name = owned_cleanup_abi_symbol_name(module_.package_name, binding.type_name),
+                    .owner_name = binding.name,
+                    .site_line = binding.declaration_line,
+                });
+            }
             auto element_type_name = dynamic_array_element_owned_drop_candidate_type_name(binding.type_name);
             if (!element_type_name.empty()) {
                 add_owned_cleanup_obligation(OwnedCleanupSite {

@@ -995,14 +995,20 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
             }
             record_element_source_type = std::move(nested_element_source_type);
         }
-        if (!record_element_source_type.has_value() ||
-            !context.lowering.records.contains(*record_element_source_type)) {
+        auto const direct_owned_choice_element =
+            context.lowering.choices.contains(*element_source_type) &&
+            !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
+        auto const record_element = record_element_source_type.has_value() &&
+            context.lowering.records.contains(*record_element_source_type);
+        if (!record_element && !direct_owned_choice_element) {
             continue;
         }
-        if (!source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {
+        if (!direct_owned_choice_element &&
+            !source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {
             continue;
         }
-        if (!is_parameter && !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
+        if (!is_parameter && !direct_owned_choice_element &&
+            !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
         if (!aggregate_storage_for_name(name, session.state).has_value()) {

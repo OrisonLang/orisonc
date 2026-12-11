@@ -4328,3 +4328,7 @@ representation.
   registering lexical ownership. Existing descendant descriptor plans clean every nested element under the outer
   array owner, retaining guard-before-body failure ordering and body cleanup before successful while backedges. No
   syntax or ABI changed.
+- 2026-12-11 Loop-local fixed arrays with direct choice elements carrying owned DynamicArray payloads now participate
+  in lexical aggregate cleanup. Semantic analysis authorizes each element choice, and the fixed-array walker invokes
+  the existing tag-sensitive generated choice cleanup before failure returns and successful while backedges. No
+  syntax or ABI changed.

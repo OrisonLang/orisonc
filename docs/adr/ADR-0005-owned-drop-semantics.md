@@ -373,6 +373,9 @@ inventing semantics outside the spec/tour.
   `__orison_owned_cleanup.<mangled-type>.<package>`. Semantic authorization and lowering plans retain the package
   identity so fixed-array, DynamicArray, aggregate, concurrency, and runtime-indexed cleanup calls use the same symbol
   as the generated definition. Package-neutral symbols remain available only to low-level fixtures without a module.
+- Fixed arrays with direct owned choice elements produce per-element semantic cleanup obligations rather than a
+  synthetic array-container obligation. Lexical lowering walks each element and calls the existing tag-sensitive
+  compiler-owned choice cleanup definition.
 
 ## Consequences
 

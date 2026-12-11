@@ -9103,6 +9103,91 @@ auto main(int argc, char** argv) -> int {
     assert(success_body_array_element0_cleanup < success_body_array_element1_cleanup);
     assert(success_body_array_element1_cleanup < success_fixed_array_backedge);
 
+    auto loop_guard_fixed_array_choice_cleanup_path =
+        fixtures / "loop_guard_fixed_array_choice_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_fixed_array_choice_cleanup_path);
+    auto loop_guard_fixed_array_choice_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        loop_guard_fixed_array_choice_cleanup_path.string()
+    );
+    assert(
+        loop_guard_fixed_array_choice_cleanup_ir.find(
+            "%BufferChoice.drop.Ready.is_active = icmp eq i32 %BufferChoice.drop.tag, 0"
+        ) != std::string::npos
+    );
+    auto loop_guard_fixed_array_choice_function =
+        loop_guard_fixed_array_choice_cleanup_ir.find("define i32 @inspect");
+    auto loop_guard_fixed_array_choice_main = loop_guard_fixed_array_choice_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_fixed_array_choice_function
+    );
+    assert(loop_guard_fixed_array_choice_function != std::string::npos);
+    assert(loop_guard_fixed_array_choice_main != std::string::npos);
+    auto loop_guard_fixed_array_choice_function_ir =
+        loop_guard_fixed_array_choice_cleanup_ir.substr(
+            loop_guard_fixed_array_choice_function,
+            loop_guard_fixed_array_choice_main - loop_guard_fixed_array_choice_function
+        );
+    auto guard_choice_element0_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %guard_choices.owned_cleanup.element0"
+    );
+    auto guard_choice_element1_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %guard_choices.owned_cleanup.element1",
+        guard_choice_element0_cleanup
+    );
+    auto failure_body_choice_element0_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %body_choices.owned_cleanup.element0",
+        guard_choice_element1_cleanup
+    );
+    auto failure_body_choice_element1_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %body_choices.owned_cleanup.element1",
+        failure_body_choice_element0_cleanup
+    );
+    auto failure_fixed_array_choice_return = loop_guard_fixed_array_choice_function_ir.find(
+        "ret i32",
+        failure_body_choice_element1_cleanup
+    );
+    auto success_body_choice_element0_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %body_choices.owned_cleanup.element0",
+        failure_fixed_array_choice_return
+    );
+    auto success_body_choice_element1_cleanup = loop_guard_fixed_array_choice_function_ir.find(
+        "call void @__orison_owned_cleanup.BufferChoice(ptr %body_choices.owned_cleanup.element1",
+        success_body_choice_element0_cleanup
+    );
+    auto success_fixed_array_choice_backedge = loop_guard_fixed_array_choice_function_ir.find(
+        "br label %while.condition.",
+        success_body_choice_element1_cleanup
+    );
+    assert(guard_choice_element0_cleanup != std::string::npos);
+    assert(guard_choice_element1_cleanup != std::string::npos);
+    assert(failure_body_choice_element0_cleanup != std::string::npos);
+    assert(failure_body_choice_element1_cleanup != std::string::npos);
+    assert(failure_fixed_array_choice_return != std::string::npos);
+    assert(success_body_choice_element0_cleanup != std::string::npos);
+    assert(success_body_choice_element1_cleanup != std::string::npos);
+    assert(success_fixed_array_choice_backedge != std::string::npos);
+    assert(guard_choice_element0_cleanup < guard_choice_element1_cleanup);
+    assert(guard_choice_element1_cleanup < failure_body_choice_element0_cleanup);
+    assert(failure_body_choice_element0_cleanup < failure_body_choice_element1_cleanup);
+    assert(failure_body_choice_element1_cleanup < failure_fixed_array_choice_return);
+    assert(success_body_choice_element0_cleanup < success_body_choice_element1_cleanup);
+    assert(success_body_choice_element1_cleanup < success_fixed_array_choice_backedge);
+    auto loop_guard_fixed_array_choice_semantics = read_command_output(
+        executable.string() + " --semantic-planned-drops " +
+        loop_guard_fixed_array_choice_cleanup_path.string()
+    );
+    assert(
+        loop_guard_fixed_array_choice_semantics.find(
+            "for BufferChoice owner body_choices.element0"
+        ) != std::string::npos
+    );
+    assert(
+        loop_guard_fixed_array_choice_semantics.find(
+            "for Array<BufferChoice, 2>"
+        ) == std::string::npos
+    );
+
     auto loop_guard_nested_array_cleanup_path =
         fixtures / "loop_guard_nested_fixed_array_record_cleanup_run.or";
     assert_cli_run_fixture_success(executable, loop_guard_nested_array_cleanup_path);

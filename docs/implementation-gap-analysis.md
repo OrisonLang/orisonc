@@ -339,5 +339,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   retaining their established per-element descendant descriptor cleanup representation.
 - Nested fixed arrays now peel Array layers to the cleanup-bearing record leaf and group all descendant plans under the
   outer lexical owner.
-- Next, audit fixed arrays whose immediate elements are choices or `Maybe<T>` values, preserving tag- or presence-
-  gated cleanup while extending the scoped fixed-array model without syntax or ABI changes.
+- Fixed arrays whose immediate elements are choices now use per-element semantic authorization and generated
+  tag-sensitive cleanup within the scoped fixed-array model.
+- Next, audit fixed arrays whose immediate elements are `Maybe<T>` values, preserving presence-gated cleanup without
+  syntax or ABI changes.

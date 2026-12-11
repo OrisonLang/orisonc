@@ -1,0 +1,31 @@
+package tests.loop_guard_fixed_array_choice_cleanup
+
+choice BufferChoice
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+function make_choices(value: UInt32) -> Array<BufferChoice, 2>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    [Ready(values), Empty]
+
+function inspect(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    while current < 2 as UInt32
+        var body_choices: Array<BufferChoice, 2> = make_choices(current)
+
+        guard current != rejected else
+            var guard_choices: Array<BufferChoice, 2> = make_choices(100 as UInt32)
+            return current + 100 as UInt32
+
+        current += 1 as UInt32
+
+    current
+
+function main() -> Int32
+    let failed = inspect(1 as UInt32)
+    let succeeded = inspect(9 as UInt32)
+    if failed == 101 as UInt32 and succeeded == 2 as UInt32
+        return 0
+
+    1
