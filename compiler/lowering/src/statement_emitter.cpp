@@ -810,9 +810,18 @@ auto seed_local_cleanup_plans(
     auto const fixed_array_element = source_type == session.state.source_type_names.end()
         ? std::optional<std::string> {}
         : array_element_source_type_name(source_type->second);
+    auto fixed_array_record_element = fixed_array_element;
+    while (fixed_array_record_element.has_value()) {
+        auto nested_element = array_element_source_type_name(*fixed_array_record_element);
+        if (!nested_element.has_value()) {
+            break;
+        }
+        fixed_array_record_element = std::move(nested_element);
+    }
     auto const fixed_array_has_new_cleanup_plan =
         session.state.dynamic_array_local_cleanup_plans.size() > cleanup_plan_count &&
-        fixed_array_element.has_value() && context.lowering.records.contains(*fixed_array_element);
+        fixed_array_record_element.has_value() &&
+        context.lowering.records.contains(*fixed_array_record_element);
     auto const owned_choice = source_type != session.state.source_type_names.end() &&
         context.lowering.choices.contains(source_type->second) &&
         !is_trivially_finalizable_source_type(source_type->second, context.lowering);

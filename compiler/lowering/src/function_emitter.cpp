@@ -985,7 +985,18 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
         if (!element_source_type.has_value()) {
             continue;
         }
-        if (!context.lowering.records.contains(*element_source_type)) {
+        auto record_element_source_type = element_source_type;
+        while (record_element_source_type.has_value()) {
+            auto nested_element_source_type = array_element_source_type_name(
+                *record_element_source_type
+            );
+            if (!nested_element_source_type.has_value()) {
+                break;
+            }
+            record_element_source_type = std::move(nested_element_source_type);
+        }
+        if (!record_element_source_type.has_value() ||
+            !context.lowering.records.contains(*record_element_source_type)) {
             continue;
         }
         if (!source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {

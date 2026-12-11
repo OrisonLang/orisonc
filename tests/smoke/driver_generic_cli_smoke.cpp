@@ -9103,6 +9103,91 @@ auto main(int argc, char** argv) -> int {
     assert(success_body_array_element0_cleanup < success_body_array_element1_cleanup);
     assert(success_body_array_element1_cleanup < success_fixed_array_backedge);
 
+    auto loop_guard_nested_array_cleanup_path =
+        fixtures / "loop_guard_nested_fixed_array_record_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_nested_array_cleanup_path);
+    auto loop_guard_nested_array_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_nested_array_cleanup_path.string()
+    );
+    auto loop_guard_nested_array_function = loop_guard_nested_array_cleanup_ir.find(
+        "define i32 @inspect"
+    );
+    auto loop_guard_nested_array_main = loop_guard_nested_array_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_nested_array_function
+    );
+    assert(loop_guard_nested_array_function != std::string::npos);
+    assert(loop_guard_nested_array_main != std::string::npos);
+    auto loop_guard_nested_array_function_ir = loop_guard_nested_array_cleanup_ir.substr(
+        loop_guard_nested_array_function,
+        loop_guard_nested_array_main - loop_guard_nested_array_function
+    );
+    auto guard_rows_00_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%guard_rows.element0.element0.values.dynamic_array_cleanup"
+    );
+    auto guard_rows_01_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%guard_rows.element0.element1.values.dynamic_array_cleanup",
+        guard_rows_00_cleanup
+    );
+    auto guard_rows_10_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%guard_rows.element1.element0.values.dynamic_array_cleanup",
+        guard_rows_01_cleanup
+    );
+    auto guard_rows_11_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%guard_rows.element1.element1.values.dynamic_array_cleanup",
+        guard_rows_10_cleanup
+    );
+    auto failure_body_rows_00_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_rows.element0.element0.values.dynamic_array_cleanup",
+        guard_rows_11_cleanup
+    );
+    auto failure_body_rows_11_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_rows.element1.element1.values.dynamic_array_cleanup",
+        failure_body_rows_00_cleanup
+    );
+    auto failure_nested_array_return = loop_guard_nested_array_function_ir.find(
+        "ret i32",
+        failure_body_rows_11_cleanup
+    );
+    auto success_body_rows_00_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_rows.element0.element0.values.dynamic_array_cleanup",
+        failure_nested_array_return
+    );
+    auto success_body_rows_11_cleanup = loop_guard_nested_array_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_rows.element1.element1.values.dynamic_array_cleanup",
+        success_body_rows_00_cleanup
+    );
+    auto success_nested_array_backedge = loop_guard_nested_array_function_ir.find(
+        "br label %while.condition.",
+        success_body_rows_11_cleanup
+    );
+    assert(guard_rows_00_cleanup != std::string::npos);
+    assert(guard_rows_01_cleanup != std::string::npos);
+    assert(guard_rows_10_cleanup != std::string::npos);
+    assert(guard_rows_11_cleanup != std::string::npos);
+    assert(failure_body_rows_00_cleanup != std::string::npos);
+    assert(failure_body_rows_11_cleanup != std::string::npos);
+    assert(failure_nested_array_return != std::string::npos);
+    assert(success_body_rows_00_cleanup != std::string::npos);
+    assert(success_body_rows_11_cleanup != std::string::npos);
+    assert(success_nested_array_backedge != std::string::npos);
+    assert(guard_rows_00_cleanup < guard_rows_01_cleanup);
+    assert(guard_rows_01_cleanup < guard_rows_10_cleanup);
+    assert(guard_rows_10_cleanup < guard_rows_11_cleanup);
+    assert(guard_rows_11_cleanup < failure_body_rows_00_cleanup);
+    assert(failure_body_rows_00_cleanup < failure_body_rows_11_cleanup);
+    assert(failure_body_rows_11_cleanup < failure_nested_array_return);
+    assert(success_body_rows_00_cleanup < success_body_rows_11_cleanup);
+    assert(success_body_rows_11_cleanup < success_nested_array_backedge);
+
     auto dynamic_for_guard_cleanup_path =
         fixtures / "dynamic_array_for_guard_cleanup_run.or";
     assert_cli_run_fixture_success(executable, dynamic_for_guard_cleanup_path);

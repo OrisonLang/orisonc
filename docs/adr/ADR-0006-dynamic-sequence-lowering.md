@@ -4324,3 +4324,7 @@ representation.
   aggregate lifetime stack. Arrays without generated element cleanup symbols retain direct descendant descriptor
   cleanup, grouped by lexical array owner. Failure returns clean guard-local before body-local arrays, and successful
   iterations clean body arrays before while backedges. No syntax or ABI changed.
+- 2026-12-11 Nested loop-local fixed arrays now peel nested Array layers to a cleanup-bearing record leaf when
+  registering lexical ownership. Existing descendant descriptor plans clean every nested element under the outer
+  array owner, retaining guard-before-body failure ordering and body cleanup before successful while backedges. No
+  syntax or ABI changed.

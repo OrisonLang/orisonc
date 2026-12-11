@@ -4775,6 +4775,10 @@ This file tracks which source-language frontend slices are reflected in the curr
   Runtime and IR coverage prove both guard-array elements clean before both body-array elements on failure, both body
   elements clean before the successful while backedge, and existing direct descendant descriptor cleanup remains in
   use when no element-record cleanup symbol is emitted. No source syntax or ABI changed.
+- 2026-12-11: Nested loop-local fixed arrays of records containing owned DynamicArray fields now clean at lexical
+  scope exit. Runtime and IR coverage prove all four guard descendants clean before body descendants on failure and
+  all four body descendants clean before the successful while backedge. Existing nested descriptor-plan naming and
+  cleanup emission remain unchanged. No source syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

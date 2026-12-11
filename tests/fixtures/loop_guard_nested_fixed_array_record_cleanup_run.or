@@ -1,0 +1,37 @@
+package tests.loop_guard_nested_fixed_array_record_cleanup
+
+record BufferBox
+    values: DynamicArray<UInt32>
+    marker: UInt32
+
+function make_box(value: UInt32) -> BufferBox
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    BufferBox(values, value)
+
+function make_boxes(value: UInt32) -> Array<BufferBox, 2>
+    [make_box(value), make_box(value + 1 as UInt32)]
+
+function make_rows(value: UInt32) -> Array<Array<BufferBox, 2>, 2>
+    [make_boxes(value), make_boxes(value + 10 as UInt32)]
+
+function inspect(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    while current < 2 as UInt32
+        var body_rows: Array<Array<BufferBox, 2>, 2> = make_rows(current)
+
+        guard current != rejected else
+            var guard_rows: Array<Array<BufferBox, 2>, 2> = make_rows(100 as UInt32)
+            return body_rows[0][0].marker + guard_rows[0][0].marker
+
+        current += 1 as UInt32
+
+    current
+
+function main() -> Int32
+    let failed = inspect(1 as UInt32)
+    let succeeded = inspect(9 as UInt32)
+    if failed == 101 as UInt32 and succeeded == 2 as UInt32
+        return 0
+
+    1

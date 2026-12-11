@@ -337,5 +337,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   and choices while retaining presence-gated payload cleanup and reverse lexical ordering.
 - Local fixed arrays of records with owned DynamicArray descendants now share explicit lexical lifetime tracking while
   retaining their established per-element descendant descriptor cleanup representation.
-- Next, audit nested fixed arrays and fixed arrays whose immediate elements are other owning aggregate categories,
-  then generalize scoped fixed-array cleanup without changing Array syntax or ABI.
+- Nested fixed arrays now peel Array layers to the cleanup-bearing record leaf and group all descendant plans under the
+  outer lexical owner.
+- Next, audit fixed arrays whose immediate elements are choices or `Maybe<T>` values, preserving tag- or presence-
+  gated cleanup while extending the scoped fixed-array model without syntax or ABI changes.

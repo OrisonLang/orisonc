@@ -592,6 +592,9 @@ analysis, and lowering components.
 - Loop-local fixed arrays of records with owned DynamicArray descendants also use explicit lifetime entries. Scoped
   cleanup walks each array's established descendant descriptor plans when no generated element cleanup symbol exists,
   preserving reverse lexical owner order on returns and cleanup before normal loop backedges.
+- Nested loop-local fixed arrays resolve through their nested Array layers to the cleanup-bearing record leaf. Their
+  existing descendant descriptor plans remain grouped under the outer lexical owner, so all nested guard descendants
+  clean before body descendants on failure and all body descendants clean before normal loop backedges.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
