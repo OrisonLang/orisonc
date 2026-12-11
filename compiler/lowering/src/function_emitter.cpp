@@ -1037,7 +1037,7 @@ auto emit_owned_cleanup_local_cleanups(
         emit_owned_cleanup_fixed_array_local_cleanups(context, session, output);
 }
 
-auto emit_scoped_owned_cleanup_record_local_cleanups(
+auto emit_scoped_owned_aggregate_local_cleanups(
     EmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output
@@ -1056,11 +1056,8 @@ auto emit_scoped_owned_cleanup_record_local_cleanups(
                 emitted_storages.push_back(local.storage);
             }
         }
-        if (!emit_owned_cleanup_record_local_cleanups_impl(
-                context,
-                session,
-                output,
-                &scoped_names
+        if (!emit_owned_aggregate_local_cleanups_for_names(
+                context, session, output, scoped_names
             )) {
             return false;
         }
@@ -1085,7 +1082,7 @@ auto emit_function_return_cleanup(
     )) {
         return false;
     }
-    if (!emit_scoped_owned_cleanup_record_local_cleanups(context, session, output)) {
+    if (!emit_scoped_owned_aggregate_local_cleanups(context, session, output)) {
         return false;
     }
     if (!emit_owned_cleanup_local_cleanups(context, session, output)) {
@@ -3959,18 +3956,30 @@ void emit_function_body(
 
 }  // namespace
 
-auto emit_owned_cleanup_record_local_cleanups_for_names(
+auto emit_owned_aggregate_local_cleanups_for_names(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,
     std::vector<std::string> const& owner_names
 ) -> bool {
-    return emit_owned_cleanup_record_local_cleanups_impl(
-        context,
-        session,
-        output,
-        &owner_names
-    );
+    for (auto const& owner_name : owner_names) {
+        auto const filtered_owner = std::vector<std::string> {owner_name};
+        if (!emit_owned_cleanup_record_local_cleanups_impl(
+                context,
+                session,
+                output,
+                &filtered_owner
+            ) ||
+            !emit_choice_dynamic_array_payload_cleanups_for_names(
+                context,
+                session,
+                output,
+                filtered_owner
+            )) {
+            return false;
+        }
+    }
+    return true;
 }
 
 auto lower_enclosing_function_return_statement(

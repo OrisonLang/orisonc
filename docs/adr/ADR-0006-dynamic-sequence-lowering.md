@@ -4314,3 +4314,6 @@ representation.
   exit. Explicit active-owner tracking orders guard-local cleanup before body-local cleanup on failure returns and emits
   body cleanup before successful while backedges. Direct descendant deallocation is not emitted. No syntax or ABI
   changed.
+- 2026-12-10 Loop-local choices containing owned DynamicArray payloads now participate in the same active aggregate
+  lifetime stack. Existing tag-gated choice cleanup runs guard-local before body-local cleanup on failure returns and
+  body-local cleanup before successful while backedges. No syntax or ABI changed.

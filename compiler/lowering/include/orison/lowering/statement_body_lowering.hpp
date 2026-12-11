@@ -220,7 +220,7 @@ auto lower_nonvalue_statement_block(
         return StatementFlow::failed;
     }
     if (flow == StatementFlow::falls_through &&
-        !emit_owned_cleanup_record_local_cleanups_for_names(
+        !emit_owned_aggregate_local_cleanups_for_names(
             context,
             session,
             output,

@@ -583,6 +583,9 @@ analysis, and lowering components.
 - Loop-local records with owned DynamicArray descendants now clean at lexical scope exit through their generated
   aggregate cleanup functions. Active aggregate lifetime entries are registered when local cleanup plans are seeded,
   restored with branch state, and consumed in reverse lexical order on returns and loop backedges.
+- Loop-local choices with owned DynamicArray payloads use the same explicit lifetime entries while retaining
+  tag-sensitive choice cleanup. Mixed aggregate scopes dispatch each live owner through its established cleanup path in
+  reverse lexical order rather than grouping cleanup by aggregate kind.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

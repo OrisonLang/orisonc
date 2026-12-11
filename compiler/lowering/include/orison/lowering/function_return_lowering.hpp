@@ -20,7 +20,7 @@ auto lower_enclosing_function_return_statement(
     std::ostringstream& output
 ) -> StatementFlow;
 
-auto emit_owned_cleanup_record_local_cleanups_for_names(
+auto emit_owned_aggregate_local_cleanups_for_names(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,

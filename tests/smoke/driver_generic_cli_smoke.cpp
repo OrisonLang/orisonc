@@ -8897,6 +8897,68 @@ auto main(int argc, char** argv) -> int {
         std::string::npos
     );
 
+    auto loop_guard_choice_cleanup_path = fixtures / "loop_guard_choice_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_choice_cleanup_path);
+    auto loop_guard_choice_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_guard_choice_cleanup_path.string()
+    );
+    auto loop_guard_choice_function = loop_guard_choice_cleanup_ir.find("define i32 @inspect");
+    auto loop_guard_choice_main = loop_guard_choice_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_choice_function
+    );
+    assert(loop_guard_choice_function != std::string::npos);
+    assert(loop_guard_choice_main != std::string::npos);
+    auto loop_guard_choice_function_ir = loop_guard_choice_cleanup_ir.substr(
+        loop_guard_choice_function,
+        loop_guard_choice_main - loop_guard_choice_function
+    );
+    auto guard_choice_cleanup = loop_guard_choice_function_ir.find(
+        "%guard_choice.choice_dynamic_array_cleanup"
+    );
+    auto guard_choice_deallocation = loop_guard_choice_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %guard_choice.Ready.values.choice_dynamic_array_cleanup",
+        guard_choice_cleanup
+    );
+    auto failure_body_choice_cleanup = loop_guard_choice_function_ir.find(
+        "%body_choice.choice_dynamic_array_cleanup",
+        guard_choice_deallocation
+    );
+    auto failure_body_choice_deallocation = loop_guard_choice_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %body_choice.Ready.values.choice_dynamic_array_cleanup",
+        failure_body_choice_cleanup
+    );
+    auto failure_choice_return = loop_guard_choice_function_ir.find(
+        "ret i32",
+        failure_body_choice_deallocation
+    );
+    auto success_body_choice_cleanup = loop_guard_choice_function_ir.find(
+        "%body_choice.choice_dynamic_array_cleanup",
+        failure_choice_return
+    );
+    auto success_body_choice_deallocation = loop_guard_choice_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %body_choice.Ready.values.choice_dynamic_array_cleanup",
+        success_body_choice_cleanup
+    );
+    auto success_choice_backedge = loop_guard_choice_function_ir.find(
+        "br label %while.condition.",
+        success_body_choice_deallocation
+    );
+    assert(guard_choice_cleanup != std::string::npos);
+    assert(guard_choice_deallocation != std::string::npos);
+    assert(failure_body_choice_cleanup != std::string::npos);
+    assert(failure_body_choice_deallocation != std::string::npos);
+    assert(failure_choice_return != std::string::npos);
+    assert(success_body_choice_cleanup != std::string::npos);
+    assert(success_body_choice_deallocation != std::string::npos);
+    assert(success_choice_backedge != std::string::npos);
+    assert(guard_choice_cleanup < guard_choice_deallocation);
+    assert(guard_choice_deallocation < failure_body_choice_cleanup);
+    assert(failure_body_choice_cleanup < failure_body_choice_deallocation);
+    assert(failure_body_choice_deallocation < failure_choice_return);
+    assert(success_body_choice_cleanup < success_body_choice_deallocation);
+    assert(success_body_choice_deallocation < success_choice_backedge);
+
     auto dynamic_for_guard_cleanup_path =
         fixtures / "dynamic_array_for_guard_cleanup_run.or";
     assert_cli_run_fixture_success(executable, dynamic_for_guard_cleanup_path);

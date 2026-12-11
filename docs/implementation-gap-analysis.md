@@ -331,3 +331,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   exit and on early returns. Active owner registration preserves reverse lexical order across branch restoration.
 - Next, extend the same explicit lexical lifetime model to local choice values with owned DynamicArray payloads while
   retaining tag-gated generated choice cleanup.
+- Local choices with owned DynamicArray payloads now share explicit lexical lifetime tracking with records while
+  retaining tag-gated payload cleanup and reverse lexical ordering.
+- Next, extend lexical aggregate lifetime tracking to local `Maybe<T>` values whose payloads contain owned
+  DynamicArray descendants.
