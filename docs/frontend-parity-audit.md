@@ -4767,6 +4767,10 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-10: Loop-local choices containing owned DynamicArray payloads now clean at lexical scope exit through the
   existing tag-sensitive choice path. Runtime and IR coverage prove active-variant deallocation, inner-before-outer
   failure cleanup, and body cleanup before the while backedge. No source syntax or ABI changed.
+- 2026-12-10: Loop-local `Maybe<T>` values containing owned DynamicArray payloads now clean at lexical scope exit
+  through the existing presence-sensitive path. Runtime and IR coverage prove present-payload deallocation,
+  inner-before-outer failure cleanup, body cleanup before the while backedge, and no duplicate direct cleanup after
+  payload ownership transfer. No source syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

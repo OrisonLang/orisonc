@@ -586,6 +586,9 @@ analysis, and lowering components.
 - Loop-local choices with owned DynamicArray payloads use the same explicit lifetime entries while retaining
   tag-sensitive choice cleanup. Mixed aggregate scopes dispatch each live owner through its established cleanup path in
   reverse lexical order rather than grouping cleanup by aggregate kind.
+- Loop-local `Maybe<T>` values whose payloads contain owned DynamicArray descendants use the same explicit lifetime
+  entries. Cleanup remains presence-gated, runs in reverse lexical order on early returns, and runs before normal loop
+  backedges without exposing cleanup operations in Orison source.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

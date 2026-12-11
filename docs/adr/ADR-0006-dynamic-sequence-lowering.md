@@ -4317,3 +4317,6 @@ representation.
 - 2026-12-10 Loop-local choices containing owned DynamicArray payloads now participate in the same active aggregate
   lifetime stack. Existing tag-gated choice cleanup runs guard-local before body-local cleanup on failure returns and
   body-local cleanup before successful while backedges. No syntax or ABI changed.
+- 2026-12-10 Loop-local `Maybe<T>` values containing owned DynamicArray payloads now participate in the same active
+  aggregate lifetime stack. Existing presence-gated cleanup runs guard-local before body-local cleanup on failure
+  returns and body-local cleanup before successful while backedges. No syntax or ABI changed.

@@ -3975,6 +3975,12 @@ auto emit_owned_aggregate_local_cleanups_for_names(
                 session,
                 output,
                 filtered_owner
+            ) ||
+            !emit_maybe_dynamic_array_payload_cleanups_for_names(
+                context,
+                session,
+                output,
+                filtered_owner
             )) {
             return false;
         }

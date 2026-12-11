@@ -810,11 +810,15 @@ auto seed_local_cleanup_plans(
     auto const owned_choice = source_type != session.state.source_type_names.end() &&
         context.lowering.choices.contains(source_type->second) &&
         !is_trivially_finalizable_source_type(source_type->second, context.lowering);
+    auto const owned_maybe = source_type != session.state.source_type_names.end() &&
+        maybe_payload_source_type_name(source_type->second).has_value() &&
+        !is_trivially_finalizable_source_type(source_type->second, context.lowering);
     auto const active_storage = storage.has_value() && std::ranges::any_of(
         session.state.active_owned_aggregate_locals,
         [&](ActiveOwnedAggregateLocal const& local) { return local.storage == *storage; }
     );
-    if ((record_has_new_cleanup_plan || owned_choice) && storage.has_value() && !active_storage) {
+    if ((record_has_new_cleanup_plan || owned_choice || owned_maybe) && storage.has_value() &&
+        !active_storage) {
         session.state.active_owned_aggregate_locals.push_back(ActiveOwnedAggregateLocal {
             .owner_name = std::string(owner_name),
             .storage = *storage,

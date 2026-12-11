@@ -1655,10 +1655,13 @@ auto emit_choice_dynamic_array_payload_cleanups(
     );
 }
 
-auto emit_maybe_dynamic_array_payload_cleanups(
+namespace {
+
+auto emit_maybe_dynamic_array_payload_cleanups_for_owner_filter(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
-    std::ostream& output
+    std::ostream& output,
+    std::unordered_set<std::string> const* owner_filter
 ) -> bool {
     if (!context.options.enable_dynamic_array_construction_lowering ||
         !dynamic_array_cleanup_emission_enabled(context.options)) {
@@ -1668,7 +1671,8 @@ auto emit_maybe_dynamic_array_payload_cleanups(
     auto names = std::vector<std::string> {};
     names.reserve(session.state.source_type_names.size());
     for (auto const& [name, source_type_name] : session.state.source_type_names) {
-        if (maybe_payload_source_type_name(source_type_name).has_value()) {
+        if ((owner_filter == nullptr || owner_filter->contains(name)) &&
+            maybe_payload_source_type_name(source_type_name).has_value()) {
             names.push_back(name);
         }
     }
@@ -1714,7 +1718,7 @@ auto emit_maybe_dynamic_array_payload_cleanups(
         auto tag_value = "%" + name + ".maybe_dynamic_array_cleanup" +
             std::to_string(session.state.next_temporary_index++) + ".is_some";
         output << "  " << tag_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 0\n";
-        auto payload_value = "%" + name + ".maybe_dynamic_array_cleanup.payload";
+        auto payload_value = maybe_value + ".payload";
         output << "  " << payload_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 1\n";
 
         for (auto& descriptor_cleanup : *descriptor_cleanups) {
@@ -1760,6 +1764,36 @@ auto emit_maybe_dynamic_array_payload_cleanups(
         mark_owned_binding_consumed(session.state.ownership_transfers, name);
     }
     return true;
+}
+
+}  // namespace
+
+auto emit_maybe_dynamic_array_payload_cleanups(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output
+) -> bool {
+    return emit_maybe_dynamic_array_payload_cleanups_for_owner_filter(
+        context,
+        session,
+        output,
+        nullptr
+    );
+}
+
+auto emit_maybe_dynamic_array_payload_cleanups_for_names(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::vector<std::string> const& owner_names
+) -> bool {
+    auto owner_filter = std::unordered_set<std::string> {owner_names.begin(), owner_names.end()};
+    return emit_maybe_dynamic_array_payload_cleanups_for_owner_filter(
+        context,
+        session,
+        output,
+        &owner_filter
+    );
 }
 
 auto emit_choice_dynamic_array_payload_cleanups_for_names(

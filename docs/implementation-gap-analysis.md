@@ -333,5 +333,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   retaining tag-gated generated choice cleanup.
 - Local choices with owned DynamicArray payloads now share explicit lexical lifetime tracking with records while
   retaining tag-gated payload cleanup and reverse lexical ordering.
-- Next, extend lexical aggregate lifetime tracking to local `Maybe<T>` values whose payloads contain owned
-  DynamicArray descendants.
+- Local `Maybe<T>` values with owned DynamicArray payloads now share explicit lexical lifetime tracking with records
+  and choices while retaining presence-gated payload cleanup and reverse lexical ordering.
+- Next, audit lexical cleanup for local fixed arrays containing owned descendants and connect them to the same scoped
+  lifetime model where current cleanup remains function-wide.

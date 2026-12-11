@@ -1,0 +1,26 @@
+package tests.loop_guard_maybe_cleanup
+
+function inspect(rejected: UInt32) -> UInt32
+    var current = 0 as UInt32
+    while current < 2 as UInt32
+        var body_values: DynamicArray<UInt32> = DynamicArray()
+        body_values.push(current)
+        var body_maybe: Maybe<DynamicArray<UInt32>> = Some(body_values)
+
+        guard current != rejected else
+            var guard_values: DynamicArray<UInt32> = DynamicArray()
+            guard_values.push(100 as UInt32)
+            var guard_maybe: Maybe<DynamicArray<UInt32>> = Some(guard_values)
+            return current + 100 as UInt32
+
+        current += 1 as UInt32
+
+    current
+
+function main() -> Int32
+    let failed = inspect(1 as UInt32)
+    let succeeded = inspect(9 as UInt32)
+    if failed == 101 as UInt32 and succeeded == 2 as UInt32
+        return 0
+
+    1
