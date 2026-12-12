@@ -9188,6 +9188,92 @@ auto main(int argc, char** argv) -> int {
         ) == std::string::npos
     );
 
+    auto loop_guard_fixed_array_maybe_cleanup_path =
+        fixtures / "loop_guard_fixed_array_maybe_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_fixed_array_maybe_cleanup_path);
+    auto loop_guard_fixed_array_maybe_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        loop_guard_fixed_array_maybe_cleanup_path.string()
+    );
+    auto loop_guard_fixed_array_maybe_function =
+        loop_guard_fixed_array_maybe_cleanup_ir.find("define i32 @inspect");
+    auto loop_guard_fixed_array_maybe_main = loop_guard_fixed_array_maybe_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_fixed_array_maybe_function
+    );
+    assert(loop_guard_fixed_array_maybe_function != std::string::npos);
+    assert(loop_guard_fixed_array_maybe_main != std::string::npos);
+    auto loop_guard_fixed_array_maybe_function_ir = loop_guard_fixed_array_maybe_cleanup_ir.substr(
+        loop_guard_fixed_array_maybe_function,
+        loop_guard_fixed_array_maybe_main - loop_guard_fixed_array_maybe_function
+    );
+    auto guard_maybe_element0_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%guard_values.element0.maybe_dynamic_array_cleanup"
+    );
+    auto guard_maybe_element0_cleanup = loop_guard_fixed_array_maybe_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%guard_values.element0.Some.value.maybe_dynamic_array_cleanup",
+        guard_maybe_element0_presence
+    );
+    auto guard_maybe_element1_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%guard_values.element1.maybe_dynamic_array_cleanup",
+        guard_maybe_element0_cleanup
+    );
+    auto failure_body_maybe_element0_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%body_values.element0.maybe_dynamic_array_cleanup",
+        guard_maybe_element1_presence
+    );
+    auto failure_body_maybe_element0_cleanup = loop_guard_fixed_array_maybe_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_values.element0.Some.value.maybe_dynamic_array_cleanup",
+        failure_body_maybe_element0_presence
+    );
+    auto failure_body_maybe_element1_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%body_values.element1.maybe_dynamic_array_cleanup",
+        failure_body_maybe_element0_cleanup
+    );
+    auto failure_fixed_array_maybe_return = loop_guard_fixed_array_maybe_function_ir.find(
+        "ret i32",
+        failure_body_maybe_element1_presence
+    );
+    auto success_body_maybe_element0_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%body_values.element0.maybe_dynamic_array_cleanup",
+        failure_fixed_array_maybe_return
+    );
+    auto success_body_maybe_element0_cleanup = loop_guard_fixed_array_maybe_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%body_values.element0.Some.value.maybe_dynamic_array_cleanup",
+        success_body_maybe_element0_presence
+    );
+    auto success_body_maybe_element1_presence = loop_guard_fixed_array_maybe_function_ir.find(
+        "%body_values.element1.maybe_dynamic_array_cleanup",
+        success_body_maybe_element0_cleanup
+    );
+    auto success_fixed_array_maybe_backedge = loop_guard_fixed_array_maybe_function_ir.find(
+        "br label %while.condition.",
+        success_body_maybe_element1_presence
+    );
+    assert(guard_maybe_element0_presence != std::string::npos);
+    assert(guard_maybe_element0_cleanup != std::string::npos);
+    assert(guard_maybe_element1_presence != std::string::npos);
+    assert(failure_body_maybe_element0_presence != std::string::npos);
+    assert(failure_body_maybe_element0_cleanup != std::string::npos);
+    assert(failure_body_maybe_element1_presence != std::string::npos);
+    assert(failure_fixed_array_maybe_return != std::string::npos);
+    assert(success_body_maybe_element0_presence != std::string::npos);
+    assert(success_body_maybe_element0_cleanup != std::string::npos);
+    assert(success_body_maybe_element1_presence != std::string::npos);
+    assert(success_fixed_array_maybe_backedge != std::string::npos);
+    assert(guard_maybe_element0_presence < guard_maybe_element0_cleanup);
+    assert(guard_maybe_element0_cleanup < guard_maybe_element1_presence);
+    assert(guard_maybe_element1_presence < failure_body_maybe_element0_presence);
+    assert(failure_body_maybe_element0_presence < failure_body_maybe_element0_cleanup);
+    assert(failure_body_maybe_element0_cleanup < failure_body_maybe_element1_presence);
+    assert(failure_body_maybe_element1_presence < failure_fixed_array_maybe_return);
+    assert(success_body_maybe_element0_presence < success_body_maybe_element0_cleanup);
+    assert(success_body_maybe_element0_cleanup < success_body_maybe_element1_presence);
+    assert(success_body_maybe_element1_presence < success_fixed_array_maybe_backedge);
+
     auto loop_guard_nested_array_cleanup_path =
         fixtures / "loop_guard_nested_fixed_array_record_cleanup_run.or";
     assert_cli_run_fixture_success(executable, loop_guard_nested_array_cleanup_path);

@@ -1657,6 +1657,89 @@ auto emit_choice_dynamic_array_payload_cleanups(
 
 namespace {
 
+auto emit_maybe_dynamic_array_payload_cleanup_at_storage_impl(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::string_view owner_name,
+    std::string_view source_type_name,
+    std::string_view storage_name
+) -> bool {
+    auto payload_source_type = maybe_payload_source_type_name(source_type_name);
+    auto maybe_type = llvm_type_for_source_type_name(source_type_name, context.lowering);
+    auto payload_type = payload_source_type.has_value()
+        ? llvm_type_for_source_type_name(*payload_source_type, context.lowering)
+        : std::optional<std::string> {};
+    if (!payload_source_type.has_value() || !maybe_type.has_value() || !payload_type.has_value() ||
+        *maybe_type == "void" || *payload_type == "void") {
+        return true;
+    }
+    auto descriptor_cleanups = collect_maybe_payload_descriptor_cleanups(
+        std::string {owner_name} + ".Some.value",
+        *payload_source_type,
+        *payload_type,
+        context.lowering
+    );
+    if (!descriptor_cleanups.has_value()) {
+        return false;
+    }
+    if (descriptor_cleanups->empty()) {
+        return true;
+    }
+
+    auto maybe_value = "%" + std::string {owner_name} + ".maybe_dynamic_array_cleanup" +
+        std::to_string(session.state.next_temporary_index++);
+    output << "  " << maybe_value << " = load " << *maybe_type << ", ptr " << storage_name << "\n";
+    auto tag_value = "%" + std::string {owner_name} + ".maybe_dynamic_array_cleanup" +
+        std::to_string(session.state.next_temporary_index++) + ".is_some";
+    output << "  " << tag_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 0\n";
+    auto payload_value = maybe_value + ".payload";
+    output << "  " << payload_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 1\n";
+
+    for (auto& descriptor_cleanup : *descriptor_cleanups) {
+        auto const descriptor_owner_name = descriptor_cleanup.descriptor_cleanup.owner_name;
+        if (is_owned_binding_consumed(session.state.ownership_transfers, descriptor_owner_name)) {
+            continue;
+        }
+        auto prepared_cleanup = prepare_payload_descriptor_cleanup_emission(
+            descriptor_cleanup.descriptor_cleanup,
+            storage_name,
+            context,
+            session
+        );
+        if (!prepared_cleanup.has_value()) {
+            return false;
+        }
+
+        auto block_prefix = descriptor_owner_name + ".maybe_dynamic_array_cleanup" +
+            std::to_string(next_llvm_block_index(session.state.next_block_index));
+        auto cleanup_block = block_prefix + ".cleanup.entry";
+        auto after_block = block_prefix + ".after";
+        output << "  br i1 " << tag_value << ", label %" << cleanup_block
+               << ", label %" << after_block << "\n";
+        output << cleanup_block << ":\n";
+        auto descriptor_value = emit_aggregate_extraction_chain(
+            payload_value,
+            descriptor_cleanup.extraction_steps,
+            "%" + descriptor_owner_name + ".maybe_dynamic_array_cleanup.descriptor",
+            session,
+            output
+        );
+        auto cleanup_prefix = "%" + block_prefix;
+        output << emit_dynamic_array_descriptor_cleanup_sequence_with_optional_owned_cleanup_calls(
+            descriptor_cleanup.descriptor_cleanup,
+            descriptor_value,
+            cleanup_prefix,
+            prepared_cleanup->owned_cleanup_symbol_name
+        );
+        output << "  br label %" << after_block << "\n";
+        output << after_block << ":\n";
+        session.state.current_block = after_block;
+    }
+    mark_owned_binding_consumed(session.state.ownership_transfers, std::string {owner_name});
+    return true;
+}
+
 auto emit_maybe_dynamic_array_payload_cleanups_for_owner_filter(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
@@ -1686,82 +1769,20 @@ auto emit_maybe_dynamic_array_payload_cleanups_for_owner_filter(
         if (source_type == session.state.source_type_names.end()) {
             continue;
         }
-        auto payload_source_type = maybe_payload_source_type_name(source_type->second);
-        auto maybe_type = llvm_type_for_source_type_name(source_type->second, context.lowering);
-        auto payload_type = payload_source_type.has_value()
-            ? llvm_type_for_source_type_name(*payload_source_type, context.lowering)
-            : std::optional<std::string> {};
-        if (!payload_source_type.has_value() || !maybe_type.has_value() || !payload_type.has_value() ||
-            *maybe_type == "void" || *payload_type == "void") {
-            continue;
-        }
         auto storage = aggregate_storage_for_name(name, session.state);
         if (!storage.has_value()) {
             continue;
         }
-        auto descriptor_cleanups = collect_maybe_payload_descriptor_cleanups(
-            name + ".Some.value",
-            *payload_source_type,
-            *payload_type,
-            context.lowering
-        );
-        if (!descriptor_cleanups.has_value()) {
+        if (!emit_maybe_dynamic_array_payload_cleanup_at_storage_impl(
+                context,
+                session,
+                output,
+                name,
+                source_type->second,
+                *storage
+            )) {
             return false;
         }
-        if (descriptor_cleanups->empty()) {
-            continue;
-        }
-
-        auto maybe_value = "%" + name + ".maybe_dynamic_array_cleanup" +
-            std::to_string(session.state.next_temporary_index++);
-        output << "  " << maybe_value << " = load " << *maybe_type << ", ptr " << *storage << "\n";
-        auto tag_value = "%" + name + ".maybe_dynamic_array_cleanup" +
-            std::to_string(session.state.next_temporary_index++) + ".is_some";
-        output << "  " << tag_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 0\n";
-        auto payload_value = maybe_value + ".payload";
-        output << "  " << payload_value << " = extractvalue " << *maybe_type << " " << maybe_value << ", 1\n";
-
-        for (auto& descriptor_cleanup : *descriptor_cleanups) {
-            auto const descriptor_owner_name = descriptor_cleanup.descriptor_cleanup.owner_name;
-            if (is_owned_binding_consumed(session.state.ownership_transfers, descriptor_owner_name)) {
-                continue;
-            }
-            auto prepared_cleanup = prepare_payload_descriptor_cleanup_emission(
-                descriptor_cleanup.descriptor_cleanup,
-                *storage,
-                context,
-                session
-            );
-            if (!prepared_cleanup.has_value()) {
-                return false;
-            }
-
-            auto block_prefix = descriptor_owner_name + ".maybe_dynamic_array_cleanup" +
-                std::to_string(next_llvm_block_index(session.state.next_block_index));
-            auto cleanup_block = block_prefix + ".cleanup.entry";
-            auto after_block = block_prefix + ".after";
-            output << "  br i1 " << tag_value << ", label %" << cleanup_block
-                   << ", label %" << after_block << "\n";
-            output << cleanup_block << ":\n";
-            auto descriptor_value = emit_aggregate_extraction_chain(
-                payload_value,
-                descriptor_cleanup.extraction_steps,
-                "%" + descriptor_owner_name + ".maybe_dynamic_array_cleanup.descriptor",
-                session,
-                output
-            );
-            auto cleanup_prefix = "%" + block_prefix;
-            output << emit_dynamic_array_descriptor_cleanup_sequence_with_optional_owned_cleanup_calls(
-                descriptor_cleanup.descriptor_cleanup,
-                descriptor_value,
-                cleanup_prefix,
-                prepared_cleanup->owned_cleanup_symbol_name
-            );
-            output << "  br label %" << after_block << "\n";
-            output << after_block << ":\n";
-            session.state.current_block = after_block;
-        }
-        mark_owned_binding_consumed(session.state.ownership_transfers, name);
     }
     return true;
 }
@@ -1778,6 +1799,29 @@ auto emit_maybe_dynamic_array_payload_cleanups(
         session,
         output,
         nullptr
+    );
+}
+
+auto emit_maybe_dynamic_array_payload_cleanup_at_storage(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::string_view owner_name,
+    std::string_view source_type_name,
+    std::string_view storage_name
+) -> bool {
+    if (!context.options.enable_dynamic_array_construction_lowering ||
+        !dynamic_array_cleanup_emission_enabled(context.options) ||
+        is_owned_binding_consumed(session.state.ownership_transfers, owner_name)) {
+        return true;
+    }
+    return emit_maybe_dynamic_array_payload_cleanup_at_storage_impl(
+        context,
+        session,
+        output,
+        owner_name,
+        source_type_name,
+        storage_name
     );
 }
 

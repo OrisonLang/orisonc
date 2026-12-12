@@ -341,5 +341,9 @@ This note is an implementation snapshot. It does not define language syntax or s
   outer lexical owner.
 - Fixed arrays whose immediate elements are choices now use per-element semantic authorization and generated
   tag-sensitive cleanup within the scoped fixed-array model.
-- Next, audit fixed arrays whose immediate elements are `Maybe<T>` values, preserving presence-gated cleanup without
-  syntax or ABI changes.
+- Fixed arrays whose immediate elements are `Maybe<T>` values now reuse storage-aware presence-gated cleanup within
+  the scoped fixed-array model.
+- Direct function return lowering for `Array<Maybe<DynamicArray<T>>, N>` remains unsupported; current coverage builds
+  the fixed array in the consuming function.
+- Next, support helper-returned fixed arrays with Maybe elements while preserving caller ownership and presence-gated
+  cleanup without syntax or ABI changes.

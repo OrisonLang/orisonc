@@ -998,16 +998,19 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
         auto const direct_owned_choice_element =
             context.lowering.choices.contains(*element_source_type) &&
             !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
+        auto const direct_owned_maybe_element =
+            maybe_payload_source_type_name(*element_source_type).has_value() &&
+            !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
         auto const record_element = record_element_source_type.has_value() &&
             context.lowering.records.contains(*record_element_source_type);
-        if (!record_element && !direct_owned_choice_element) {
+        if (!record_element && !direct_owned_choice_element && !direct_owned_maybe_element) {
             continue;
         }
-        if (!direct_owned_choice_element &&
+        if (!direct_owned_choice_element && !direct_owned_maybe_element &&
             !source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {
             continue;
         }
-        if (!is_parameter && !direct_owned_choice_element &&
+        if (!is_parameter && !direct_owned_choice_element && !direct_owned_maybe_element &&
             !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
@@ -1038,7 +1041,31 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
             continue;
         }
 
-        if (symbol.has_value()) {
+        auto const direct_owned_maybe_element =
+            maybe_payload_source_type_name(*element_source_type).has_value() &&
+            !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
+        if (direct_owned_maybe_element) {
+            for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
+                auto const element_owner_name = name + ".element" + std::to_string(index);
+                auto element_pointer = "%" + name + ".owned_cleanup.element" +
+                    std::to_string(index) + ".addr" +
+                    std::to_string(session.state.next_temporary_index++);
+                output << "  " << element_pointer << " = getelementptr " << array_type->type
+                       << ", ptr " << *storage << ", i64 0, i64 " << index << "\n";
+                if (!emit_maybe_dynamic_array_payload_cleanup_at_storage(
+                        context,
+                        session,
+                        output,
+                        element_owner_name,
+                        *element_source_type,
+                        element_pointer
+                    )) {
+                    return false;
+                }
+                output << "  store " << parsed_array_type->element_type
+                       << " zeroinitializer, ptr " << element_pointer << "\n";
+            }
+        } else if (symbol.has_value()) {
             for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
                 auto element_pointer = "%" + name + ".owned_cleanup.element" +
                     std::to_string(index) + ".addr" +

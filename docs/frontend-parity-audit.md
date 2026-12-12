@@ -4783,6 +4783,10 @@ This file tracks which source-language frontend slices are reflected in the curr
   lexical scope exit. Runtime and IR coverage prove per-element tag-sensitive cleanup, guard-array cleanup before
   body-array cleanup on failure, and body-array cleanup before successful while backedges. No source syntax or ABI
   changed.
+- 2026-12-11: Loop-local fixed arrays with direct `Maybe<T>` elements carrying owned DynamicArray payloads now clean
+  at lexical scope exit. Runtime and IR coverage prove per-element presence-gated cleanup, guard-array cleanup before
+  body-array cleanup on failure, and body-array cleanup before successful while backedges. No source syntax or ABI
+  changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

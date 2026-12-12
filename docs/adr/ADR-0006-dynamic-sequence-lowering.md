@@ -4332,3 +4332,7 @@ representation.
   in lexical aggregate cleanup. Semantic analysis authorizes each element choice, and the fixed-array walker invokes
   the existing tag-sensitive generated choice cleanup before failure returns and successful while backedges. No
   syntax or ABI changed.
+- 2026-12-11 Loop-local fixed arrays with direct `Maybe<T>` elements carrying owned DynamicArray payloads now
+  participate in lexical aggregate cleanup. The existing presence-gated Maybe cleanup accepts explicit element
+  storage, allowing the fixed-array walker to clean each present payload before failure returns and successful while
+  backedges while empty elements remain inactive. No syntax or ABI changed.
