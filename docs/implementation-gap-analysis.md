@@ -345,5 +345,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   the scoped fixed-array model.
 - Function return signatures now preserve owned DynamicArray descendants nested under `Maybe<T>` and fixed arrays;
   helper-returned `Array<Maybe<DynamicArray<T>>, N>` values transfer into caller-owned lexical cleanup.
-- Next, extend conditional aggregate cleanup through nested fixed-array layers while preserving choice tags and Maybe
-  presence bits without syntax or ABI changes.
+- Nested fixed-array layers now recursively reach owned choice and `Maybe<T>` leaves while preserving tag- and
+  presence-gated cleanup.
+- Next, audit recurrent fixed-array parameters whose nested leaves are choices or `Maybe<T>` values, preserving
+  replacement cleanup and ownership transfer without syntax or ABI changes.

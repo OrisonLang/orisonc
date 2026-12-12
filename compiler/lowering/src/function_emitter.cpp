@@ -946,6 +946,70 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
     return true;
 }
 
+auto emit_nested_fixed_array_conditional_cleanups(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::string const& owner_name,
+    std::string_view source_type_name,
+    std::string_view llvm_type_name,
+    std::string_view storage_name
+) -> bool {
+    auto const element_source_type = array_element_source_type_name(source_type_name);
+    auto const parsed_array_type = parse_llvm_array_type(llvm_type_name);
+    if (!element_source_type.has_value() || !parsed_array_type.has_value()) {
+        return false;
+    }
+
+    for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
+        auto const element_owner_name = owner_name + ".element" + std::to_string(index);
+        auto const element_pointer = "%" + owner_name + ".nested_owned_cleanup.element" +
+            std::to_string(index) + ".addr" +
+            std::to_string(session.state.next_temporary_index++);
+        output << "  " << element_pointer << " = getelementptr " << llvm_type_name
+               << ", ptr " << storage_name << ", i64 0, i64 " << index << "\n";
+
+        if (array_element_source_type_name(*element_source_type).has_value()) {
+            if (!emit_nested_fixed_array_conditional_cleanups(
+                    context,
+                    session,
+                    output,
+                    element_owner_name,
+                    *element_source_type,
+                    parsed_array_type->element_type,
+                    element_pointer
+                )) {
+                return false;
+            }
+            continue;
+        } else if (maybe_payload_source_type_name(*element_source_type).has_value()) {
+            if (!emit_maybe_dynamic_array_payload_cleanup_at_storage(
+                    context,
+                    session,
+                    output,
+                    element_owner_name,
+                    *element_source_type,
+                    element_pointer
+                )) {
+                return false;
+            }
+        } else {
+            auto const symbol = owned_cleanup_symbol_available(
+                *element_source_type,
+                context.lowering.package_name,
+                context.options
+            );
+            if (!context.lowering.choices.contains(*element_source_type) || !symbol.has_value()) {
+                return false;
+            }
+            output << "  call void @" << *symbol << "(ptr " << element_pointer << ")\n";
+        }
+        output << "  store " << parsed_array_type->element_type
+               << " zeroinitializer, ptr " << element_pointer << "\n";
+    }
+    return true;
+}
+
 auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
     EmissionContext const& context,
     FunctionLoweringSession& session,
@@ -985,15 +1049,15 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
         if (!element_source_type.has_value()) {
             continue;
         }
-        auto record_element_source_type = element_source_type;
-        while (record_element_source_type.has_value()) {
+        auto leaf_element_source_type = element_source_type;
+        while (leaf_element_source_type.has_value()) {
             auto nested_element_source_type = array_element_source_type_name(
-                *record_element_source_type
+                *leaf_element_source_type
             );
             if (!nested_element_source_type.has_value()) {
                 break;
             }
-            record_element_source_type = std::move(nested_element_source_type);
+            leaf_element_source_type = std::move(nested_element_source_type);
         }
         auto const direct_owned_choice_element =
             context.lowering.choices.contains(*element_source_type) &&
@@ -1001,16 +1065,29 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
         auto const direct_owned_maybe_element =
             maybe_payload_source_type_name(*element_source_type).has_value() &&
             !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
-        auto const record_element = record_element_source_type.has_value() &&
-            context.lowering.records.contains(*record_element_source_type);
-        if (!record_element && !direct_owned_choice_element && !direct_owned_maybe_element) {
+        auto const nested_owned_choice_element =
+            array_element_source_type_name(*element_source_type).has_value() &&
+            leaf_element_source_type.has_value() &&
+            context.lowering.choices.contains(*leaf_element_source_type) &&
+            !is_trivially_finalizable_source_type(*leaf_element_source_type, context.lowering);
+        auto const nested_owned_maybe_element =
+            array_element_source_type_name(*element_source_type).has_value() &&
+            leaf_element_source_type.has_value() &&
+            maybe_payload_source_type_name(*leaf_element_source_type).has_value() &&
+            !is_trivially_finalizable_source_type(*leaf_element_source_type, context.lowering);
+        auto const record_element = leaf_element_source_type.has_value() &&
+            context.lowering.records.contains(*leaf_element_source_type);
+        if (!record_element && !direct_owned_choice_element && !direct_owned_maybe_element &&
+            !nested_owned_choice_element && !nested_owned_maybe_element) {
             continue;
         }
         if (!direct_owned_choice_element && !direct_owned_maybe_element &&
+            !nested_owned_choice_element && !nested_owned_maybe_element &&
             !source_type_has_dynamic_array_cleanup_descendant(*element_source_type, context.lowering)) {
             continue;
         }
         if (!is_parameter && !direct_owned_choice_element && !direct_owned_maybe_element &&
+            !nested_owned_choice_element && !nested_owned_maybe_element &&
             !owner_has_local_dynamic_array_cleanup_plan(name, session)) {
             continue;
         }
@@ -1041,10 +1118,45 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
             continue;
         }
 
+        auto conditional_leaf_source_type = element_source_type;
+        while (conditional_leaf_source_type.has_value()) {
+            auto nested_element_source_type = array_element_source_type_name(
+                *conditional_leaf_source_type
+            );
+            if (!nested_element_source_type.has_value()) {
+                break;
+            }
+            conditional_leaf_source_type = std::move(nested_element_source_type);
+        }
+        auto const nested_owned_conditional_element =
+            array_element_source_type_name(*element_source_type).has_value() &&
+            conditional_leaf_source_type.has_value() &&
+            ((context.lowering.choices.contains(*conditional_leaf_source_type) &&
+              !is_trivially_finalizable_source_type(
+                  *conditional_leaf_source_type,
+                  context.lowering
+              )) ||
+             (maybe_payload_source_type_name(*conditional_leaf_source_type).has_value() &&
+              !is_trivially_finalizable_source_type(
+                  *conditional_leaf_source_type,
+                  context.lowering
+              )));
         auto const direct_owned_maybe_element =
             maybe_payload_source_type_name(*element_source_type).has_value() &&
             !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
-        if (direct_owned_maybe_element) {
+        if (nested_owned_conditional_element) {
+            if (!emit_nested_fixed_array_conditional_cleanups(
+                    context,
+                    session,
+                    output,
+                    name,
+                    source_type->second,
+                    array_type->type,
+                    *storage
+                )) {
+                return false;
+            }
+        } else if (direct_owned_maybe_element) {
             for (auto index = std::size_t {0}; index < parsed_array_type->length; ++index) {
                 auto const element_owner_name = name + ".element" + std::to_string(index);
                 auto element_pointer = "%" + name + ".owned_cleanup.element" +

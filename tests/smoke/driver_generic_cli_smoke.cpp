@@ -9303,6 +9303,111 @@ auto main(int argc, char** argv) -> int {
     assert(success_body_maybe_element0_cleanup < success_body_maybe_element1_presence);
     assert(success_body_maybe_element1_presence < success_fixed_array_maybe_backedge);
 
+    auto loop_guard_nested_conditional_cleanup_path =
+        fixtures / "loop_guard_nested_fixed_array_conditional_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, loop_guard_nested_conditional_cleanup_path);
+    auto loop_guard_nested_conditional_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        loop_guard_nested_conditional_cleanup_path.string()
+    );
+    auto loop_guard_nested_conditional_function =
+        loop_guard_nested_conditional_cleanup_ir.find("define i32 @inspect");
+    auto loop_guard_nested_conditional_main = loop_guard_nested_conditional_cleanup_ir.find(
+        "define i32 @main",
+        loop_guard_nested_conditional_function
+    );
+    assert(loop_guard_nested_conditional_function != std::string::npos);
+    assert(loop_guard_nested_conditional_main != std::string::npos);
+    auto loop_guard_nested_conditional_function_ir =
+        loop_guard_nested_conditional_cleanup_ir.substr(
+            loop_guard_nested_conditional_function,
+            loop_guard_nested_conditional_main - loop_guard_nested_conditional_function
+        );
+    auto guard_nested_maybe_first = loop_guard_nested_conditional_function_ir.find(
+        "%guard_maybes.element0.element0.maybe_dynamic_array_cleanup"
+    );
+    auto guard_nested_maybe_last = loop_guard_nested_conditional_function_ir.find(
+        "%guard_maybes.element1.element1.maybe_dynamic_array_cleanup",
+        guard_nested_maybe_first
+    );
+    auto guard_nested_choice_first = loop_guard_nested_conditional_function_ir.find(
+        "@__orison_owned_cleanup.BufferChoice",
+        guard_nested_maybe_last
+    );
+    auto guard_nested_choice_last = loop_guard_nested_conditional_function_ir.find(
+        "%guard_choices.element1.nested_owned_cleanup.element1",
+        guard_nested_choice_first
+    );
+    auto failure_body_nested_maybe_first = loop_guard_nested_conditional_function_ir.find(
+        "%body_maybes.element0.element0.maybe_dynamic_array_cleanup",
+        guard_nested_choice_last
+    );
+    auto failure_body_nested_maybe_last = loop_guard_nested_conditional_function_ir.find(
+        "%body_maybes.element1.element1.maybe_dynamic_array_cleanup",
+        failure_body_nested_maybe_first
+    );
+    auto failure_body_nested_choice_first = loop_guard_nested_conditional_function_ir.find(
+        "@__orison_owned_cleanup.BufferChoice",
+        failure_body_nested_maybe_last
+    );
+    auto failure_body_nested_choice_last = loop_guard_nested_conditional_function_ir.find(
+        "%body_choices.element1.nested_owned_cleanup.element1",
+        failure_body_nested_choice_first
+    );
+    auto failure_nested_conditional_return = loop_guard_nested_conditional_function_ir.find(
+        "ret i32",
+        failure_body_nested_choice_last
+    );
+    auto success_body_nested_maybe_first = loop_guard_nested_conditional_function_ir.find(
+        "%body_maybes.element0.element0.maybe_dynamic_array_cleanup",
+        failure_nested_conditional_return
+    );
+    auto success_body_nested_maybe_last = loop_guard_nested_conditional_function_ir.find(
+        "%body_maybes.element1.element1.maybe_dynamic_array_cleanup",
+        success_body_nested_maybe_first
+    );
+    auto success_body_nested_choice_first = loop_guard_nested_conditional_function_ir.find(
+        "@__orison_owned_cleanup.BufferChoice",
+        success_body_nested_maybe_last
+    );
+    auto success_body_nested_choice_last = loop_guard_nested_conditional_function_ir.find(
+        "%body_choices.element1.nested_owned_cleanup.element1",
+        success_body_nested_choice_first
+    );
+    auto success_nested_conditional_backedge = loop_guard_nested_conditional_function_ir.find(
+        "br label %while.condition.",
+        success_body_nested_choice_last
+    );
+    assert(guard_nested_maybe_first != std::string::npos);
+    assert(guard_nested_maybe_last != std::string::npos);
+    assert(guard_nested_choice_first != std::string::npos);
+    assert(guard_nested_choice_last != std::string::npos);
+    assert(failure_body_nested_maybe_first != std::string::npos);
+    assert(failure_body_nested_maybe_last != std::string::npos);
+    assert(failure_body_nested_choice_first != std::string::npos);
+    assert(failure_body_nested_choice_last != std::string::npos);
+    assert(failure_nested_conditional_return != std::string::npos);
+    assert(success_body_nested_maybe_first != std::string::npos);
+    assert(success_body_nested_maybe_last != std::string::npos);
+    assert(success_body_nested_choice_first != std::string::npos);
+    assert(success_body_nested_choice_last != std::string::npos);
+    assert(success_nested_conditional_backedge != std::string::npos);
+    assert(guard_nested_maybe_last < guard_nested_choice_first);
+    assert(guard_nested_choice_last < failure_body_nested_maybe_first);
+    assert(failure_body_nested_maybe_last < failure_body_nested_choice_first);
+    assert(failure_body_nested_choice_last < failure_nested_conditional_return);
+    assert(success_body_nested_maybe_last < success_body_nested_choice_first);
+    assert(success_body_nested_choice_last < success_nested_conditional_backedge);
+    auto loop_guard_nested_conditional_semantics = read_command_output(
+        executable.string() + " --semantic-planned-drops " +
+        loop_guard_nested_conditional_cleanup_path.string()
+    );
+    assert(
+        loop_guard_nested_conditional_semantics.find(
+            "for BufferChoice owner body_choices.element0.element0"
+        ) != std::string::npos
+    );
+
     auto loop_guard_nested_array_cleanup_path =
         fixtures / "loop_guard_nested_fixed_array_record_cleanup_run.or";
     assert_cli_run_fixture_success(executable, loop_guard_nested_array_cleanup_path);

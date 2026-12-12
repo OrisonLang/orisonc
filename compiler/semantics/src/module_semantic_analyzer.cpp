@@ -8157,8 +8157,15 @@ private:
     void collect_owned_cleanup_obligations(std::vector<Binding> const& bindings) {
         for (auto const& binding : bindings) {
             auto const fixed_array = fixed_array_source_type(binding.type_name);
-            auto const fixed_array_has_owned_element = fixed_array.has_value() &&
-                is_owned_drop_candidate_type_name(fixed_array->element_type_name);
+            auto fixed_array_element = fixed_array;
+            auto fixed_array_has_owned_element = false;
+            while (fixed_array_element.has_value()) {
+                if (is_owned_drop_candidate_type_name(fixed_array_element->element_type_name)) {
+                    fixed_array_has_owned_element = true;
+                    break;
+                }
+                fixed_array_element = fixed_array_source_type(fixed_array_element->element_type_name);
+            }
             if (binding.module_constant || binding.receiver_binding ||
                 binding.value_origin == ValueOriginKind::task || binding.value_origin == ValueOriginKind::thread ||
                 binding.value_origin == ValueOriginKind::async_call ||

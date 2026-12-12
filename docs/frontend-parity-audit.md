@@ -4790,6 +4790,10 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-11: Helpers may now return fixed arrays of `Maybe<T>` elements carrying owned DynamicArray payloads. Runtime
   and IR coverage prove the concrete aggregate return ABI, ownership transfer without callee deallocation, and
   presence-gated caller cleanup before failure returns and successful while backedges. No source syntax or ABI changed.
+- 2026-12-12: Nested fixed arrays with choice or `Maybe<T>` leaves carrying owned DynamicArray payloads now clean at
+  lexical scope exit. Runtime, semantic-obligation, and IR coverage prove recursive element storage traversal,
+  tag-/presence-gated cleanup, guard-before-body failure ordering, and cleanup before successful while backedges.
+  No source syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

@@ -4340,3 +4340,7 @@ representation.
   in return positions. A helper can return `Array<Maybe<DynamicArray<T>>, N>` by value without callee cleanup; caller
   materialization transfers ownership into the existing presence-gated lexical cleanup path. Parameter restrictions,
   source syntax, and the established concrete ABI remain unchanged.
+- 2026-12-12 Nested fixed arrays with owned choice or `Maybe<T>` leaves now participate in lexical aggregate cleanup.
+  Semantic eligibility follows array layers to authorize each choice leaf, and lowering recursively derives element
+  storage before invoking existing tag- or presence-gated cleanup. Guard failure and successful loop continuation
+  preserve reverse lexical ordering. No syntax or ABI changed.
