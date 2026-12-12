@@ -1,16 +1,17 @@
 package tests.loop_guard_fixed_array_maybe_cleanup
 
+function make_values(value: UInt32) -> Array<Maybe<DynamicArray<UInt32>>, 2>
+    var payload: DynamicArray<UInt32> = DynamicArray()
+    payload.push(value)
+    [Some(payload), Empty]
+
 function inspect(rejected: UInt32) -> UInt32
     var current = 0 as UInt32
     while current < 2 as UInt32
-        var body_payload: DynamicArray<UInt32> = DynamicArray()
-        body_payload.push(current)
-        var body_values: Array<Maybe<DynamicArray<UInt32>>, 2> = [Some(body_payload), Empty]
+        var body_values: Array<Maybe<DynamicArray<UInt32>>, 2> = make_values(current)
 
         guard current != rejected else
-            var guard_payload: DynamicArray<UInt32> = DynamicArray()
-            guard_payload.push(100 as UInt32)
-            var guard_values: Array<Maybe<DynamicArray<UInt32>>, 2> = [Some(guard_payload), Empty]
+            var guard_values: Array<Maybe<DynamicArray<UInt32>>, 2> = make_values(100 as UInt32)
             return current + 100 as UInt32
 
         current += 1 as UInt32

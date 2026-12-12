@@ -343,7 +343,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   tag-sensitive cleanup within the scoped fixed-array model.
 - Fixed arrays whose immediate elements are `Maybe<T>` values now reuse storage-aware presence-gated cleanup within
   the scoped fixed-array model.
-- Direct function return lowering for `Array<Maybe<DynamicArray<T>>, N>` remains unsupported; current coverage builds
-  the fixed array in the consuming function.
-- Next, support helper-returned fixed arrays with Maybe elements while preserving caller ownership and presence-gated
-  cleanup without syntax or ABI changes.
+- Function return signatures now preserve owned DynamicArray descendants nested under `Maybe<T>` and fixed arrays;
+  helper-returned `Array<Maybe<DynamicArray<T>>, N>` values transfer into caller-owned lexical cleanup.
+- Next, extend conditional aggregate cleanup through nested fixed-array layers while preserving choice tags and Maybe
+  presence bits without syntax or ABI changes.

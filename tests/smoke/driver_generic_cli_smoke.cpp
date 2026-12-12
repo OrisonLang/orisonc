@@ -9195,17 +9195,44 @@ auto main(int argc, char** argv) -> int {
         executable.string() + " --emit-llvm " +
         loop_guard_fixed_array_maybe_cleanup_path.string()
     );
+    auto loop_guard_fixed_array_maybe_helper = loop_guard_fixed_array_maybe_cleanup_ir.find(
+        "define [2 x { i1, { ptr, i64, i64 } }] @make_values"
+    );
     auto loop_guard_fixed_array_maybe_function =
         loop_guard_fixed_array_maybe_cleanup_ir.find("define i32 @inspect");
     auto loop_guard_fixed_array_maybe_main = loop_guard_fixed_array_maybe_cleanup_ir.find(
         "define i32 @main",
         loop_guard_fixed_array_maybe_function
     );
+    assert(loop_guard_fixed_array_maybe_helper != std::string::npos);
     assert(loop_guard_fixed_array_maybe_function != std::string::npos);
     assert(loop_guard_fixed_array_maybe_main != std::string::npos);
+    assert(loop_guard_fixed_array_maybe_helper < loop_guard_fixed_array_maybe_function);
+    auto loop_guard_fixed_array_maybe_helper_ir = loop_guard_fixed_array_maybe_cleanup_ir.substr(
+        loop_guard_fixed_array_maybe_helper,
+        loop_guard_fixed_array_maybe_function - loop_guard_fixed_array_maybe_helper
+    );
+    assert(
+        loop_guard_fixed_array_maybe_helper_ir.find(
+            "ret [2 x { i1, { ptr, i64, i64 } }]"
+        ) != std::string::npos
+    );
+    assert(
+        loop_guard_fixed_array_maybe_helper_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
     auto loop_guard_fixed_array_maybe_function_ir = loop_guard_fixed_array_maybe_cleanup_ir.substr(
         loop_guard_fixed_array_maybe_function,
         loop_guard_fixed_array_maybe_main - loop_guard_fixed_array_maybe_function
+    );
+    auto body_maybe_helper_call = loop_guard_fixed_array_maybe_function_ir.find(
+        "call [2 x { i1, { ptr, i64, i64 } }] @make_values"
+    );
+    assert(body_maybe_helper_call != std::string::npos);
+    auto guard_maybe_helper_call = loop_guard_fixed_array_maybe_function_ir.find(
+        "call [2 x { i1, { ptr, i64, i64 } }] @make_values",
+        body_maybe_helper_call + 1
     );
     auto guard_maybe_element0_presence = loop_guard_fixed_array_maybe_function_ir.find(
         "%guard_values.element0.maybe_dynamic_array_cleanup"
@@ -9253,6 +9280,8 @@ auto main(int argc, char** argv) -> int {
         "br label %while.condition.",
         success_body_maybe_element1_presence
     );
+    assert(guard_maybe_helper_call != std::string::npos);
+    assert(guard_maybe_helper_call < guard_maybe_element0_presence);
     assert(guard_maybe_element0_presence != std::string::npos);
     assert(guard_maybe_element0_cleanup != std::string::npos);
     assert(guard_maybe_element1_presence != std::string::npos);

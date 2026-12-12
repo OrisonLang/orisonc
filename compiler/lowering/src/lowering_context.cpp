@@ -4173,6 +4173,7 @@ auto contextual_type_for(
     std::unordered_set<std::string> const& record_names,
     std::unordered_map<std::string, LoweredChoiceLayout> const& choices,
     std::unordered_map<std::string, std::string> const& type_aliases,
+    bool allow_owned_dynamic_array,
     std::unordered_set<std::string> alias_path = {}
 ) -> std::optional<std::string> {
     auto alias = type_aliases.find(render_source_type_name(type));
@@ -4185,6 +4186,7 @@ auto contextual_type_for(
             record_names,
             choices,
             type_aliases,
+            allow_owned_dynamic_array,
             std::move(alias_path)
         );
     }
@@ -4197,9 +4199,19 @@ auto contextual_type_for(
     if (auto choice_type = contextual_choice_type_for(type, choices)) {
         return choice_type;
     }
+    if (type.name == "DynamicArray" && type.generic_arguments.size() == 1) {
+        auto const element_source_type = render_source_type_name(type.generic_arguments.front());
+        if (allow_owned_dynamic_array || is_scalar_or_nonowning_source_type(element_source_type)) {
+            return std::string {dynamic_array_descriptor_llvm_type()};
+        }
+    }
     if (type.name == "Maybe" && type.generic_arguments.size() == 1) {
         auto payload_type = contextual_type_for(
-            type.generic_arguments.front(), record_names, choices, type_aliases
+            type.generic_arguments.front(),
+            record_names,
+            choices,
+            type_aliases,
+            allow_owned_dynamic_array
         );
         if (payload_type == "void") {
             return "i1";
@@ -4211,7 +4223,11 @@ auto contextual_type_for(
     if (type.name == "Array" && type.generic_arguments.size() == 2 &&
         is_decimal_integer_text(type.generic_arguments[1].name)) {
         auto element_type = contextual_type_for(
-            type.generic_arguments[0], record_names, choices, type_aliases
+            type.generic_arguments[0],
+            record_names,
+            choices,
+            type_aliases,
+            allow_owned_dynamic_array
         );
         if (element_type.has_value() && *element_type != "void") {
             return "[" + type.generic_arguments[1].name + " x " + *element_type + "]";
@@ -4259,7 +4275,7 @@ auto lower_contextual_function_signature(
     }
     if (signature.return_type.empty()) {
         if (auto contextual_type = contextual_type_for(
-                resolved_return_type, record_names, choices, type_aliases
+                resolved_return_type, record_names, choices, type_aliases, true
             )) {
             signature.return_type = std::move(*contextual_type);
             signature.return_signedness = IntegerSignedness::not_integer;
@@ -4271,7 +4287,7 @@ auto lower_contextual_function_signature(
             continue;
         }
         if (auto contextual_type = contextual_type_for(
-                resolved_parameters[index].type, record_names, choices, type_aliases
+                resolved_parameters[index].type, record_names, choices, type_aliases, false
             )) {
             signature.parameter_types[index] = std::move(*contextual_type);
             signature.parameter_signedness[index] = IntegerSignedness::not_integer;

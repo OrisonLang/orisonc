@@ -4336,3 +4336,7 @@ representation.
   participate in lexical aggregate cleanup. The existing presence-gated Maybe cleanup accepts explicit element
   storage, allowing the fixed-array walker to clean each present payload before failure returns and successful while
   backedges while empty elements remain inactive. No syntax or ABI changed.
+- 2026-12-11 Function signatures now resolve owned DynamicArray descendants nested under `Maybe<T>` and fixed arrays
+  in return positions. A helper can return `Array<Maybe<DynamicArray<T>>, N>` by value without callee cleanup; caller
+  materialization transfers ownership into the existing presence-gated lexical cleanup path. Parameter restrictions,
+  source syntax, and the established concrete ABI remain unchanged.
