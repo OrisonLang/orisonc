@@ -603,8 +603,25 @@ auto is_supported_owned_recur_fixed_array_parameter(
     LoweringContext const& context
 ) -> bool {
     auto element_source_type = array_element_source_type_name(source_type_name);
-    return element_source_type.has_value() &&
-        is_supported_owned_recur_record_parameter(*element_source_type, context);
+    if (!element_source_type.has_value()) {
+        return false;
+    }
+
+    auto has_nested_array = false;
+    while (auto nested_element_source_type = array_element_source_type_name(*element_source_type)) {
+        has_nested_array = true;
+        element_source_type = std::move(nested_element_source_type);
+    }
+
+    if (!has_nested_array &&
+        is_supported_owned_recur_record_parameter(*element_source_type, context)) {
+        return true;
+    }
+    if (context.choices.contains(*element_source_type)) {
+        return is_supported_owned_recur_choice_parameter(*element_source_type, context, 0);
+    }
+    return maybe_payload_source_type_name(*element_source_type).has_value() &&
+        !is_trivially_finalizable_source_type(*element_source_type, context);
 }
 
 auto is_supported_owned_recur_choice_parameter(
@@ -886,6 +903,16 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
     return true;
 }
 
+auto emit_fixed_array_conditional_cleanups(
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::string const& owner_name,
+    std::string_view source_type_name,
+    std::string_view llvm_type_name,
+    std::string_view storage_name
+) -> bool;
+
 auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
     EmissionContext const& context,
     FunctionLoweringSession& session,
@@ -903,6 +930,29 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
         auto const storage = aggregate_storage_for_name(name, session.state);
         if (!element_source_type.has_value() || !array_type.has_value() || !storage.has_value()) {
             return false;
+        }
+        auto leaf_source_type = element_source_type;
+        while (auto nested_element_source_type = array_element_source_type_name(*leaf_source_type)) {
+            leaf_source_type = std::move(nested_element_source_type);
+        }
+        auto const conditional_leaf =
+            context.lowering.choices.contains(*leaf_source_type) ||
+            maybe_payload_source_type_name(*leaf_source_type).has_value();
+        if (conditional_leaf) {
+            if (!emit_fixed_array_conditional_cleanups(
+                    context,
+                    session,
+                    output,
+                    name,
+                    source_type->second,
+                    array_type->type,
+                    *storage
+                )) {
+                return false;
+            }
+            remove_local_dynamic_array_cleanup_plans_for_owner(name, session);
+            mark_owned_binding_consumed(session.state.ownership_transfers, name);
+            continue;
         }
         auto const parsed_array_type = parse_llvm_array_type(array_type->type);
         auto const element_record = context.lowering.records.find(*element_source_type);
@@ -946,7 +996,7 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
     return true;
 }
 
-auto emit_nested_fixed_array_conditional_cleanups(
+auto emit_fixed_array_conditional_cleanups(
     EmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,
@@ -969,8 +1019,14 @@ auto emit_nested_fixed_array_conditional_cleanups(
         output << "  " << element_pointer << " = getelementptr " << llvm_type_name
                << ", ptr " << storage_name << ", i64 0, i64 " << index << "\n";
 
+        if (is_owned_binding_consumed(session.state.ownership_transfers, element_owner_name)) {
+            output << "  store " << parsed_array_type->element_type
+                   << " zeroinitializer, ptr " << element_pointer << "\n";
+            continue;
+        }
+
         if (array_element_source_type_name(*element_source_type).has_value()) {
-            if (!emit_nested_fixed_array_conditional_cleanups(
+            if (!emit_fixed_array_conditional_cleanups(
                     context,
                     session,
                     output,
@@ -1145,7 +1201,7 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
             maybe_payload_source_type_name(*element_source_type).has_value() &&
             !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
         if (nested_owned_conditional_element) {
-            if (!emit_nested_fixed_array_conditional_cleanups(
+            if (!emit_fixed_array_conditional_cleanups(
                     context,
                     session,
                     output,

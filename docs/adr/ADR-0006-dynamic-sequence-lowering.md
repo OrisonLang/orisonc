@@ -4344,3 +4344,7 @@ representation.
   Semantic eligibility follows array layers to authorize each choice leaf, and lowering recursively derives element
   storage before invoking existing tag- or presence-gated cleanup. Guard failure and successful loop continuation
   preserve reverse lexical ordering. No syntax or ABI changed.
+- 2026-12-12 Recurrent fixed-array parameters may now end in owned choice or `Maybe<T>` leaves. Replacement edges
+  recursively finalize retained leaves, clear transferred subarrays, and preserve whole-parameter forwarding without
+  cleanup. Terminal paths finalize every active leaf through the existing tag- or presence-gated cleanup. No syntax
+  or ABI changed.

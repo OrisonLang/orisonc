@@ -4794,6 +4794,9 @@ This file tracks which source-language frontend slices are reflected in the curr
   lexical scope exit. Runtime, semantic-obligation, and IR coverage prove recursive element storage traversal,
   tag-/presence-gated cleanup, guard-before-body failure ordering, and cleanup before successful while backedges.
   No source syntax or ABI changed.
+- 2026-12-12: Recurrent nested fixed arrays with owned choice or `Maybe<T>` leaves now compile, link, and run.
+  Replacement cleanup finalizes only retained leaves, transferred rows are cleared, forwarding edges skip cleanup,
+  and terminal paths finalize all active leaves. No source syntax or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

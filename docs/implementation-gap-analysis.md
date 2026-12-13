@@ -349,3 +349,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   presence-gated cleanup.
 - Next, audit recurrent fixed-array parameters whose nested leaves are choices or `Maybe<T>` values, preserving
   replacement cleanup and ownership transfer without syntax or ABI changes.
+- Recurrent fixed-array parameters with nested choice or `Maybe<T>` leaves now preserve replacement cleanup,
+  subarray ownership transfer, whole-parameter forwarding, and terminal cleanup.
+- Next, audit recurrent nested fixed arrays whose leaves are cleanup-bearing records, extending the established
+  immediate-record path without weakening ownership-transfer suppression.

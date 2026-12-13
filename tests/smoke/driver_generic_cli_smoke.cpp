@@ -10372,6 +10372,108 @@ auto main(int argc, char** argv) -> int {
     assert(fixed_for_defer_break_call < fixed_for_defer_break_edge);
     assert(dynamic_for_defer_break_call < dynamic_for_defer_break_edge);
 
+    auto recur_nested_conditional_path =
+        fixtures / "recur_nested_fixed_array_conditional_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, recur_nested_conditional_path);
+    auto recur_nested_conditional_ir = read_command_output(
+        executable.string() + " --emit-llvm " + recur_nested_conditional_path.string()
+    );
+    auto recur_choice_function = recur_nested_conditional_ir.find("define i32 @cycle_choices");
+    auto recur_maybe_function = recur_nested_conditional_ir.find(
+        "define i32 @cycle_maybes",
+        recur_choice_function
+    );
+    auto recur_helper_function = recur_nested_conditional_ir.find(
+        "define { ptr, i64, i64 } @make_values",
+        recur_maybe_function
+    );
+    assert(recur_choice_function != std::string::npos);
+    assert(recur_maybe_function != std::string::npos);
+    assert(recur_helper_function != std::string::npos);
+
+    auto recur_choice_ir = recur_nested_conditional_ir.substr(
+        recur_choice_function,
+        recur_maybe_function - recur_choice_function
+    );
+    auto recur_choice_default = recur_choice_ir.find("\nswitch.default.");
+    auto recur_choice_then = recur_choice_ir.find("\nif.then.", recur_choice_default);
+    auto recur_choice_else = recur_choice_ir.find("\nif.else.", recur_choice_then);
+    auto recur_choice_backedge = recur_choice_ir.find("recur.backedge:", recur_choice_else);
+    assert(
+        recur_choice_ir.find(
+            "%rows.recur.current = phi [2 x [2 x { i32, { ptr, i64, i64 } }]]"
+        ) != std::string::npos
+    );
+    assert(recur_choice_default != std::string::npos);
+    assert(recur_choice_then != std::string::npos);
+    assert(recur_choice_else != std::string::npos);
+    assert(recur_choice_backedge != std::string::npos);
+    assert(
+        occurrence_count(
+            recur_choice_ir.substr(0, recur_choice_default),
+            "call void @__orison_owned_cleanup.BufferChoice"
+        ) == 4
+    );
+    auto recur_choice_replacement = recur_choice_ir.substr(
+        recur_choice_then,
+        recur_choice_else - recur_choice_then
+    );
+    assert(
+        occurrence_count(
+            recur_choice_replacement,
+            "call void @__orison_owned_cleanup.BufferChoice"
+        ) == 2
+    );
+    assert(
+        recur_choice_replacement.find(
+            "store [2 x { i32, { ptr, i64, i64 } }] zeroinitializer"
+        ) != std::string::npos
+    );
+    auto recur_choice_forwarding = recur_choice_ir.substr(
+        recur_choice_else,
+        recur_choice_backedge - recur_choice_else
+    );
+    assert(
+        recur_choice_forwarding.find("call void @__orison_owned_cleanup.BufferChoice") ==
+        std::string::npos
+    );
+    assert(recur_choice_ir.find("call i32 @cycle_choices") == std::string::npos);
+
+    auto recur_maybe_ir = recur_nested_conditional_ir.substr(
+        recur_maybe_function,
+        recur_helper_function - recur_maybe_function
+    );
+    auto recur_maybe_default = recur_maybe_ir.find("\nswitch.default.");
+    auto recur_maybe_then = recur_maybe_ir.find("\nif.then.", recur_maybe_default);
+    auto recur_maybe_else = recur_maybe_ir.find("\nif.else.", recur_maybe_then);
+    auto recur_maybe_backedge = recur_maybe_ir.find("recur.backedge:", recur_maybe_else);
+    assert(
+        recur_maybe_ir.find(
+            "%rows.recur.current = phi [2 x [2 x { i1, { ptr, i64, i64 } }]]"
+        ) != std::string::npos
+    );
+    assert(recur_maybe_default != std::string::npos);
+    assert(recur_maybe_then != std::string::npos);
+    assert(recur_maybe_else != std::string::npos);
+    assert(recur_maybe_backedge != std::string::npos);
+    assert(occurrence_count(recur_maybe_ir.substr(0, recur_maybe_default), ".is_some") == 8);
+    auto recur_maybe_replacement = recur_maybe_ir.substr(
+        recur_maybe_then,
+        recur_maybe_else - recur_maybe_then
+    );
+    assert(occurrence_count(recur_maybe_replacement, ".is_some") == 4);
+    assert(
+        recur_maybe_replacement.find(
+            "store [2 x { i1, { ptr, i64, i64 } }] zeroinitializer"
+        ) != std::string::npos
+    );
+    auto recur_maybe_forwarding = recur_maybe_ir.substr(
+        recur_maybe_else,
+        recur_maybe_backedge - recur_maybe_else
+    );
+    assert(recur_maybe_forwarding.find(".is_some") == std::string::npos);
+    assert(recur_maybe_ir.find("call i32 @cycle_maybes") == std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
