@@ -353,3 +353,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   subarray ownership transfer, whole-parameter forwarding, and terminal cleanup.
 - Next, audit recurrent nested fixed arrays whose leaves are cleanup-bearing records, extending the established
   immediate-record path without weakening ownership-transfer suppression.
+- Recurrent nested fixed arrays with cleanup-bearing record leaves now preserve terminal cleanup, replacement cleanup,
+  leaf and row ownership transfer, and whole-parameter forwarding.
+- Next, audit partial owned-field transfer inside recurrent nested fixed-array record leaves, proving recursive field
+  zeroing composes with the nested array walker.

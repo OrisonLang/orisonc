@@ -4348,3 +4348,7 @@ representation.
   recursively finalize retained leaves, clear transferred subarrays, and preserve whole-parameter forwarding without
   cleanup. Terminal paths finalize every active leaf through the existing tag- or presence-gated cleanup. No syntax
   or ABI changed.
+- 2026-12-12 Recurrent nested fixed-array parameters may now end in cleanup-bearing record leaves. Cleanup dependency
+  discovery follows every array layer, terminal paths finalize every record, and replacement paths finalize retained
+  leaves while clearing transferred records and rows. Ordinary nested local-record cleanup remains unchanged. No
+  syntax or ABI changed.

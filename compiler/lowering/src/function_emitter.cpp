@@ -607,14 +607,11 @@ auto is_supported_owned_recur_fixed_array_parameter(
         return false;
     }
 
-    auto has_nested_array = false;
     while (auto nested_element_source_type = array_element_source_type_name(*element_source_type)) {
-        has_nested_array = true;
         element_source_type = std::move(nested_element_source_type);
     }
 
-    if (!has_nested_array &&
-        is_supported_owned_recur_record_parameter(*element_source_type, context)) {
+    if (is_supported_owned_recur_record_parameter(*element_source_type, context)) {
         return true;
     }
     if (context.choices.contains(*element_source_type)) {
@@ -903,7 +900,7 @@ auto emit_owned_recur_record_parameter_cleanups_for_names(
     return true;
 }
 
-auto emit_fixed_array_conditional_cleanups(
+auto emit_fixed_array_owned_leaf_cleanups(
     EmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,
@@ -935,11 +932,12 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
         while (auto nested_element_source_type = array_element_source_type_name(*leaf_source_type)) {
             leaf_source_type = std::move(nested_element_source_type);
         }
-        auto const conditional_leaf =
+        auto const recursively_lowered_leaf =
+            array_element_source_type_name(*element_source_type).has_value() ||
             context.lowering.choices.contains(*leaf_source_type) ||
             maybe_payload_source_type_name(*leaf_source_type).has_value();
-        if (conditional_leaf) {
-            if (!emit_fixed_array_conditional_cleanups(
+        if (recursively_lowered_leaf) {
+            if (!emit_fixed_array_owned_leaf_cleanups(
                     context,
                     session,
                     output,
@@ -996,7 +994,7 @@ auto emit_owned_recur_fixed_array_parameter_cleanups_for_names(
     return true;
 }
 
-auto emit_fixed_array_conditional_cleanups(
+auto emit_fixed_array_owned_leaf_cleanups(
     EmissionContext const& context,
     FunctionLoweringSession& session,
     std::ostringstream& output,
@@ -1026,7 +1024,7 @@ auto emit_fixed_array_conditional_cleanups(
         }
 
         if (array_element_source_type_name(*element_source_type).has_value()) {
-            if (!emit_fixed_array_conditional_cleanups(
+            if (!emit_fixed_array_owned_leaf_cleanups(
                     context,
                     session,
                     output,
@@ -1055,7 +1053,22 @@ auto emit_fixed_array_conditional_cleanups(
                 context.lowering.package_name,
                 context.options
             );
-            if (!context.lowering.choices.contains(*element_source_type) || !symbol.has_value()) {
+            auto const record = context.lowering.records.find(*element_source_type);
+            if (!symbol.has_value()) {
+                return false;
+            }
+            if (record != context.lowering.records.end()) {
+                if (!emit_moved_owned_recur_record_field_zeros(
+                        context,
+                        session,
+                        output,
+                        record->second,
+                        element_owner_name,
+                        element_pointer
+                    )) {
+                    return false;
+                }
+            } else if (!context.lowering.choices.contains(*element_source_type)) {
                 return false;
             }
             output << "  call void @" << *symbol << "(ptr " << element_pointer << ")\n";
@@ -1197,11 +1210,16 @@ auto emit_owned_cleanup_fixed_array_local_cleanups_impl(
                   *conditional_leaf_source_type,
                   context.lowering
               )));
+        auto const recurrent_nested_owned_record_element =
+            session.state.owned_recur_fixed_array_parameter_names.contains(name) &&
+            array_element_source_type_name(*element_source_type).has_value() &&
+            conditional_leaf_source_type.has_value() &&
+            context.lowering.records.contains(*conditional_leaf_source_type);
         auto const direct_owned_maybe_element =
             maybe_payload_source_type_name(*element_source_type).has_value() &&
             !is_trivially_finalizable_source_type(*element_source_type, context.lowering);
-        if (nested_owned_conditional_element) {
-            if (!emit_fixed_array_conditional_cleanups(
+        if (nested_owned_conditional_element || recurrent_nested_owned_record_element) {
+            if (!emit_fixed_array_owned_leaf_cleanups(
                     context,
                     session,
                     output,

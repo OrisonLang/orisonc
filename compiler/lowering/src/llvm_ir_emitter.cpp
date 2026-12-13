@@ -1022,6 +1022,15 @@ auto recurrent_fixed_array_element_cleanup_types(
             auto element_source_type = array_element_source_type_name(
                 render_source_type_name(parameter.type)
             );
+            while (element_source_type.has_value()) {
+                auto nested_element_source_type = array_element_source_type_name(
+                    *element_source_type
+                );
+                if (!nested_element_source_type.has_value()) {
+                    break;
+                }
+                element_source_type = std::move(nested_element_source_type);
+            }
             if (!element_source_type.has_value() ||
                 !context.records.contains(*element_source_type) ||
                 std::ranges::find(source_types, *element_source_type) != source_types.end()) {

@@ -10474,6 +10474,92 @@ auto main(int argc, char** argv) -> int {
     assert(recur_maybe_forwarding.find(".is_some") == std::string::npos);
     assert(recur_maybe_ir.find("call i32 @cycle_maybes") == std::string::npos);
 
+    auto recur_nested_record_path =
+        fixtures / "recur_nested_fixed_array_record_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, recur_nested_record_path);
+    auto recur_nested_record_ir = read_command_output(
+        executable.string() + " --emit-llvm " + recur_nested_record_path.string()
+    );
+    auto recur_record_cleanup = recur_nested_record_ir.find(
+        "define void @__orison_owned_cleanup.BufferBox"
+    );
+    auto recur_record_function = recur_nested_record_ir.find("define i32 @cycle");
+    auto recur_record_main = recur_nested_record_ir.find(
+        "define i32 @main",
+        recur_record_function
+    );
+    assert(recur_record_cleanup != std::string::npos);
+    assert(recur_record_function != std::string::npos);
+    assert(recur_record_main != std::string::npos);
+    auto recur_record_cleanup_ir = recur_nested_record_ir.substr(
+        recur_record_cleanup,
+        recur_record_function - recur_record_cleanup
+    );
+    assert(
+        recur_record_cleanup_ir.find("call void @__orison_dynamic_array_deallocate") !=
+        std::string::npos
+    );
+    auto recur_record_ir = recur_nested_record_ir.substr(
+        recur_record_function,
+        recur_record_main - recur_record_function
+    );
+    auto recur_record_default = recur_record_ir.find("\nswitch.default.");
+    auto recur_record_then = recur_record_ir.find("\nif.then.", recur_record_default);
+    auto recur_record_else = recur_record_ir.find("\nif.else.", recur_record_then);
+    auto recur_record_backedge = recur_record_ir.find("recur.backedge:", recur_record_else);
+    assert(
+        recur_record_ir.find(
+            "%rows.recur.current = phi [2 x [2 x %record.BufferBox]]"
+        ) != std::string::npos
+    );
+    assert(recur_record_default != std::string::npos);
+    assert(recur_record_then != std::string::npos);
+    assert(recur_record_else != std::string::npos);
+    assert(recur_record_backedge != std::string::npos);
+    assert(
+        occurrence_count(
+            recur_record_ir.substr(0, recur_record_default),
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 4
+    );
+    auto recur_record_replacement = recur_record_ir.substr(
+        recur_record_then,
+        recur_record_else - recur_record_then
+    );
+    assert(
+        occurrence_count(
+            recur_record_replacement,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 1
+    );
+    auto recur_record_retained_cleanup = recur_record_replacement.find(
+        "call void @__orison_owned_cleanup.BufferBox"
+    );
+    auto recur_record_transferred_leaf_zero = recur_record_replacement.find(
+        "store %record.BufferBox zeroinitializer, ptr "
+        "%rows.element0.nested_owned_cleanup.element1",
+        recur_record_retained_cleanup
+    );
+    auto recur_record_transferred_row_zero = recur_record_replacement.find(
+        "store [2 x %record.BufferBox] zeroinitializer, ptr "
+        "%rows.nested_owned_cleanup.element1",
+        recur_record_transferred_leaf_zero
+    );
+    assert(recur_record_retained_cleanup != std::string::npos);
+    assert(recur_record_transferred_leaf_zero != std::string::npos);
+    assert(recur_record_transferred_row_zero != std::string::npos);
+    assert(recur_record_retained_cleanup < recur_record_transferred_leaf_zero);
+    assert(recur_record_transferred_leaf_zero < recur_record_transferred_row_zero);
+    auto recur_record_forwarding = recur_record_ir.substr(
+        recur_record_else,
+        recur_record_backedge - recur_record_else
+    );
+    assert(
+        recur_record_forwarding.find("call void @__orison_owned_cleanup.BufferBox") ==
+        std::string::npos
+    );
+    assert(recur_record_ir.find("call i32 @cycle") == std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
