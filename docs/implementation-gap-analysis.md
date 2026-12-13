@@ -361,3 +361,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   walker, preserving moved-field zeroing, sibling cleanup, aggregate transfer suppression, and terminal cleanup.
 - Next, audit partial transfer within a nested owned record field of a recurrent nested fixed-array leaf, exercising
   recursive field-zeroing depth.
+- Partial transfer within a nested owned record field already composes with recurrent nested fixed-array cleanup,
+  preserving recursive field zeroing, dependency-ordered cleanup, aggregate transfer suppression, and terminal cleanup.
+- Next, refresh the implementation gap audit against the grammar and tour and select a bounded non-array lowering gap.

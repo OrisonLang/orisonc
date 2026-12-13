@@ -10657,6 +10657,133 @@ auto main(int argc, char** argv) -> int {
     );
     assert(recur_record_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
 
+    auto recur_nested_record_nested_field_path =
+        fixtures / "recur_nested_fixed_array_nested_record_field_transfer_run.or";
+    assert_cli_run_fixture_success(executable, recur_nested_record_nested_field_path);
+    auto recur_nested_record_nested_field_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        recur_nested_record_nested_field_path.string()
+    );
+    auto recur_nested_inner_cleanup = recur_nested_record_nested_field_ir.find(
+        "define void @__orison_owned_cleanup.Inner"
+    );
+    auto recur_nested_outer_cleanup = recur_nested_record_nested_field_ir.find(
+        "define void @__orison_owned_cleanup.Outer",
+        recur_nested_inner_cleanup
+    );
+    auto recur_nested_field_function = recur_nested_record_nested_field_ir.find(
+        "define i32 @cycle",
+        recur_nested_outer_cleanup
+    );
+    auto recur_nested_field_main = recur_nested_record_nested_field_ir.find(
+        "define i32 @main",
+        recur_nested_field_function
+    );
+    assert(recur_nested_inner_cleanup != std::string::npos);
+    assert(recur_nested_outer_cleanup != std::string::npos);
+    assert(recur_nested_field_function != std::string::npos);
+    assert(recur_nested_field_main != std::string::npos);
+    auto recur_nested_inner_cleanup_ir = recur_nested_record_nested_field_ir.substr(
+        recur_nested_inner_cleanup,
+        recur_nested_outer_cleanup - recur_nested_inner_cleanup
+    );
+    auto recur_nested_outer_cleanup_ir = recur_nested_record_nested_field_ir.substr(
+        recur_nested_outer_cleanup,
+        recur_nested_field_function - recur_nested_outer_cleanup
+    );
+    assert(
+        occurrence_count(
+            recur_nested_inner_cleanup_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    auto recur_nested_inner_cleanup_call = recur_nested_outer_cleanup_ir.find(
+        "call void @__orison_owned_cleanup.Inner"
+    );
+    auto recur_nested_tail_cleanup = recur_nested_outer_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        recur_nested_inner_cleanup_call
+    );
+    assert(recur_nested_inner_cleanup_call != std::string::npos);
+    assert(recur_nested_tail_cleanup != std::string::npos);
+    assert(recur_nested_inner_cleanup_call < recur_nested_tail_cleanup);
+
+    auto recur_nested_field_cycle_ir = recur_nested_record_nested_field_ir.substr(
+        recur_nested_field_function,
+        recur_nested_field_main - recur_nested_field_function
+    );
+    auto recur_nested_field_default = recur_nested_field_cycle_ir.find("\nswitch.default.");
+    auto recur_nested_field_then = recur_nested_field_cycle_ir.find(
+        "\nif.then.",
+        recur_nested_field_default
+    );
+    auto recur_nested_field_else = recur_nested_field_cycle_ir.find(
+        "\nif.else.",
+        recur_nested_field_then
+    );
+    auto recur_nested_field_backedge = recur_nested_field_cycle_ir.find(
+        "recur.backedge:",
+        recur_nested_field_else
+    );
+    assert(
+        recur_nested_field_cycle_ir.find(
+            "%rows.recur.current = phi [2 x [2 x %record.Outer]]"
+        ) != std::string::npos
+    );
+    assert(recur_nested_field_default != std::string::npos);
+    assert(recur_nested_field_then != std::string::npos);
+    assert(recur_nested_field_else != std::string::npos);
+    assert(recur_nested_field_backedge != std::string::npos);
+    assert(
+        occurrence_count(
+            recur_nested_field_cycle_ir.substr(0, recur_nested_field_default),
+            "call void @__orison_owned_cleanup.Outer"
+        ) == 4
+    );
+    auto recur_nested_field_replacement = recur_nested_field_cycle_ir.substr(
+        recur_nested_field_then,
+        recur_nested_field_else - recur_nested_field_then
+    );
+    auto recur_nested_inner_address = recur_nested_field_replacement.find(
+        "%rows.element0.element0.recur.cleanup.inner.moved.addr"
+    );
+    auto recur_nested_first_zero = recur_nested_field_replacement.find(
+        "%rows.element0.element0.inner.recur.cleanup.first.moved.addr",
+        recur_nested_inner_address
+    );
+    auto recur_nested_retained_cleanup = recur_nested_field_replacement.find(
+        "call void @__orison_owned_cleanup.Outer",
+        recur_nested_first_zero
+    );
+    auto recur_nested_transferred_leaf_zero = recur_nested_field_replacement.find(
+        "store %record.Outer zeroinitializer, ptr "
+        "%rows.element0.nested_owned_cleanup.element1",
+        recur_nested_retained_cleanup
+    );
+    auto recur_nested_transferred_row_zero = recur_nested_field_replacement.find(
+        "store [2 x %record.Outer] zeroinitializer, ptr "
+        "%rows.nested_owned_cleanup.element1",
+        recur_nested_transferred_leaf_zero
+    );
+    assert(recur_nested_inner_address != std::string::npos);
+    assert(recur_nested_first_zero != std::string::npos);
+    assert(recur_nested_retained_cleanup != std::string::npos);
+    assert(recur_nested_transferred_leaf_zero != std::string::npos);
+    assert(recur_nested_transferred_row_zero != std::string::npos);
+    assert(recur_nested_inner_address < recur_nested_first_zero);
+    assert(recur_nested_first_zero < recur_nested_retained_cleanup);
+    assert(recur_nested_retained_cleanup < recur_nested_transferred_leaf_zero);
+    assert(recur_nested_transferred_leaf_zero < recur_nested_transferred_row_zero);
+    auto recur_nested_field_forwarding = recur_nested_field_cycle_ir.substr(
+        recur_nested_field_else,
+        recur_nested_field_backedge - recur_nested_field_else
+    );
+    assert(
+        recur_nested_field_forwarding.find("call void @__orison_owned_cleanup.Outer") ==
+        std::string::npos
+    );
+    assert(recur_nested_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

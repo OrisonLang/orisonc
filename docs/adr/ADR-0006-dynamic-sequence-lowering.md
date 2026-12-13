@@ -4356,3 +4356,7 @@ representation.
   descriptor is cleared before retained-sibling record cleanup, transferred sibling records and rows are cleared, and
   terminal cleanup finalizes all active leaves. Compile-link-run and IR coverage required no compiler, syntax, or ABI
   change.
+- 2026-12-12 Recursive field zeroing already composes through an owned record nested inside a recurrent nested
+  fixed-array record leaf. Lowering derives the outer and inner field addresses, clears the moved descriptor before
+  outer cleanup, preserves aggregate transfers, and finalizes every terminal leaf. Coverage required no compiler,
+  syntax, or ABI change.

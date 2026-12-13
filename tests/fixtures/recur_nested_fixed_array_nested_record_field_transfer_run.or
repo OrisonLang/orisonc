@@ -1,0 +1,29 @@
+package tests.recur_nested_fixed_array_nested_record_field_transfer
+
+record Inner
+    first: DynamicArray<UInt32>
+    second: DynamicArray<UInt32>
+
+record Outer
+    inner: Inner
+    tail: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_outer(value: UInt32) -> Outer
+    Outer(Inner(make_values(value), make_values(value + 1 as UInt32)), make_values(value + 2 as UInt32))
+
+function cycle(value: UInt32, replace: Bool, rows: Array<Array<Outer, 2>, 2>) -> UInt32
+    switch value
+        0 => value
+        default =>
+            if replace
+                recur(value - 1 as UInt32, false, [[Outer(Inner(rows[0][0].inner.first, make_values(value)), make_values(value + 10 as UInt32)), rows[0][1]], rows[1]])
+            else
+                recur(value - 1 as UInt32, true, rows)
+
+function main() -> UInt32
+    cycle(4 as UInt32, true, [[make_outer(7 as UInt32), make_outer(10 as UInt32)], [make_outer(13 as UInt32), make_outer(16 as UInt32)]])
