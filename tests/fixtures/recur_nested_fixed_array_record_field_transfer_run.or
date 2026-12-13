@@ -1,0 +1,25 @@
+package tests.recur_nested_fixed_array_record_field_transfer
+
+record Holder
+    left: DynamicArray<UInt32>
+    right: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_holder(left: UInt32, right: UInt32) -> Holder
+    Holder(make_values(left), make_values(right))
+
+function cycle(value: UInt32, replace: Bool, rows: Array<Array<Holder, 2>, 2>) -> UInt32
+    switch value
+        0 => rows[0][0].left[0] + rows[0][0].right[0] + rows[0][1].left[0] + rows[0][1].right[0] + rows[1][0].left[0] + rows[1][0].right[0] + rows[1][1].left[0] + rows[1][1].right[0] - 78 as UInt32
+        default =>
+            if replace
+                recur(value - 1 as UInt32, false, [[Holder(rows[0][0].left, make_values(value)), rows[0][1]], rows[1]])
+            else
+                recur(value - 1 as UInt32, true, rows)
+
+function main() -> UInt32
+    cycle(4 as UInt32, true, [[make_holder(7 as UInt32, 8 as UInt32), make_holder(9 as UInt32, 10 as UInt32)], [make_holder(11 as UInt32, 12 as UInt32), make_holder(13 as UInt32, 14 as UInt32)]])

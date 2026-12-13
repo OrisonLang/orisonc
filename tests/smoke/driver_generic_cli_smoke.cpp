@@ -10560,6 +10560,103 @@ auto main(int argc, char** argv) -> int {
     );
     assert(recur_record_ir.find("call i32 @cycle") == std::string::npos);
 
+    auto recur_nested_record_field_path =
+        fixtures / "recur_nested_fixed_array_record_field_transfer_run.or";
+    assert_cli_run_fixture_success(executable, recur_nested_record_field_path);
+    auto recur_nested_record_field_ir = read_command_output(
+        executable.string() + " --emit-llvm " + recur_nested_record_field_path.string()
+    );
+    auto recur_record_field_cleanup = recur_nested_record_field_ir.find(
+        "define void @__orison_owned_cleanup.Holder"
+    );
+    auto recur_record_field_function = recur_nested_record_field_ir.find("define i32 @cycle");
+    auto recur_record_field_main = recur_nested_record_field_ir.find(
+        "define i32 @main",
+        recur_record_field_function
+    );
+    assert(recur_record_field_cleanup != std::string::npos);
+    assert(recur_record_field_function != std::string::npos);
+    assert(recur_record_field_main != std::string::npos);
+    auto recur_record_field_cleanup_ir = recur_nested_record_field_ir.substr(
+        recur_record_field_cleanup,
+        recur_record_field_function - recur_record_field_cleanup
+    );
+    assert(
+        occurrence_count(
+            recur_record_field_cleanup_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    auto recur_record_field_cycle_ir = recur_nested_record_field_ir.substr(
+        recur_record_field_function,
+        recur_record_field_main - recur_record_field_function
+    );
+    auto recur_record_field_default = recur_record_field_cycle_ir.find("\nswitch.default.");
+    auto recur_record_field_then = recur_record_field_cycle_ir.find(
+        "\nif.then.",
+        recur_record_field_default
+    );
+    auto recur_record_field_else = recur_record_field_cycle_ir.find(
+        "\nif.else.",
+        recur_record_field_then
+    );
+    auto recur_record_field_backedge = recur_record_field_cycle_ir.find(
+        "recur.backedge:",
+        recur_record_field_else
+    );
+    assert(
+        recur_record_field_cycle_ir.find(
+            "%rows.recur.current = phi [2 x [2 x %record.Holder]]"
+        ) != std::string::npos
+    );
+    assert(recur_record_field_default != std::string::npos);
+    assert(recur_record_field_then != std::string::npos);
+    assert(recur_record_field_else != std::string::npos);
+    assert(recur_record_field_backedge != std::string::npos);
+    assert(
+        occurrence_count(
+            recur_record_field_cycle_ir.substr(0, recur_record_field_default),
+            "call void @__orison_owned_cleanup.Holder"
+        ) == 4
+    );
+    auto recur_record_field_replacement = recur_record_field_cycle_ir.substr(
+        recur_record_field_then,
+        recur_record_field_else - recur_record_field_then
+    );
+    auto recur_record_field_moved_zero = recur_record_field_replacement.find(
+        "%rows.element0.element0.recur.cleanup.left.moved.addr"
+    );
+    auto recur_record_field_retained_cleanup = recur_record_field_replacement.find(
+        "call void @__orison_owned_cleanup.Holder",
+        recur_record_field_moved_zero
+    );
+    auto recur_record_field_transferred_leaf_zero = recur_record_field_replacement.find(
+        "store %record.Holder zeroinitializer, ptr "
+        "%rows.element0.nested_owned_cleanup.element1",
+        recur_record_field_retained_cleanup
+    );
+    auto recur_record_field_transferred_row_zero = recur_record_field_replacement.find(
+        "store [2 x %record.Holder] zeroinitializer, ptr "
+        "%rows.nested_owned_cleanup.element1",
+        recur_record_field_transferred_leaf_zero
+    );
+    assert(recur_record_field_moved_zero != std::string::npos);
+    assert(recur_record_field_retained_cleanup != std::string::npos);
+    assert(recur_record_field_transferred_leaf_zero != std::string::npos);
+    assert(recur_record_field_transferred_row_zero != std::string::npos);
+    assert(recur_record_field_moved_zero < recur_record_field_retained_cleanup);
+    assert(recur_record_field_retained_cleanup < recur_record_field_transferred_leaf_zero);
+    assert(recur_record_field_transferred_leaf_zero < recur_record_field_transferred_row_zero);
+    auto recur_record_field_forwarding = recur_record_field_cycle_ir.substr(
+        recur_record_field_else,
+        recur_record_field_backedge - recur_record_field_else
+    );
+    assert(
+        recur_record_field_forwarding.find("call void @__orison_owned_cleanup.Holder") ==
+        std::string::npos
+    );
+    assert(recur_record_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

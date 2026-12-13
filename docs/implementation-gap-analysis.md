@@ -357,3 +357,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   leaf and row ownership transfer, and whole-parameter forwarding.
 - Next, audit partial owned-field transfer inside recurrent nested fixed-array record leaves, proving recursive field
   zeroing composes with the nested array walker.
+- Partial owned-field transfer inside recurrent nested fixed-array record leaves already composes with the nested array
+  walker, preserving moved-field zeroing, sibling cleanup, aggregate transfer suppression, and terminal cleanup.
+- Next, audit partial transfer within a nested owned record field of a recurrent nested fixed-array leaf, exercising
+  recursive field-zeroing depth.

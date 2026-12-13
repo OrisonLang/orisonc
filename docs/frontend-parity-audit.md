@@ -4800,6 +4800,9 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-12: Recurrent nested fixed arrays with cleanup-bearing record leaves now compile, link, and run. Runtime and
   IR coverage prove generated record cleanup discovery, four-leaf terminal cleanup, retained-leaf replacement cleanup,
   transferred leaf and row clearing, whole-parameter forwarding, and PHI-based recurrence. No syntax or ABI changed.
+- 2026-12-12: Partial owned-field transfer inside recurrent nested fixed-array record leaves already composes with the
+  established record cleanup path. Runtime and IR coverage prove moved-field clearing before sibling cleanup, aggregate
+  transfer suppression, four-leaf terminal cleanup, and cleanup-free forwarding. No compiler, syntax, or ABI changed.
 - 2026-12-08: Non-Unit functions may now end with a repeat statement when every mandatory first-iteration path returns
   a correctly typed value. Compile-link-run and IR coverage prove all-return if and switch bodies without trailing
   expressions; a condition-reaching body receives a dedicated diagnostic. No syntax or ABI changed.

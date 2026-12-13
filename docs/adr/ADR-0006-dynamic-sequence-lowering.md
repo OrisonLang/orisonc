@@ -4352,3 +4352,7 @@ representation.
   discovery follows every array layer, terminal paths finalize every record, and replacement paths finalize retained
   leaves while clearing transferred records and rows. Ordinary nested local-record cleanup remains unchanged. No
   syntax or ABI changed.
+- 2026-12-12 Recurrent nested fixed-array record leaves already compose with partial owned-field transfer. The moved
+  descriptor is cleared before retained-sibling record cleanup, transferred sibling records and rows are cleared, and
+  terminal cleanup finalizes all active leaves. Compile-link-run and IR coverage required no compiler, syntax, or ABI
+  change.
