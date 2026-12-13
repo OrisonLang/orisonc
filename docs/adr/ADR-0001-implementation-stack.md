@@ -595,6 +595,9 @@ analysis, and lowering components.
 - Nested loop-local fixed arrays resolve through their nested Array layers to the cleanup-bearing record leaf. Their
   existing descendant descriptor plans remain grouped under the outer lexical owner, so all nested guard descendants
   clean before body descendants on failure and all body descendants clean before normal loop backedges.
+- Guaranteed scalar tail calls now separate argument evaluation from call emission. Lowering evaluates arguments,
+  replays function-return cleanup, then emits the planned LLVM `musttail` instruction immediately before `ret`.
+  Ordinary and guard-failure returns share this ordering without adding source syntax or changing the ABI.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

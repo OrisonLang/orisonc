@@ -4816,3 +4816,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-08: Established final-value unsafe blocks now lower through the production backend. Direct and rebound
   expressions plus all-value if and switch bodies compile, link, and run while explicit all-return bodies retain their
   separate function-return flow path. No syntax or ABI changed.
+- 2026-12-13: Guaranteed scalar tail calls now compose with deferred function-return cleanup. Argument evaluation
+  precedes cleanup, the LLVM `musttail` instruction remains immediately before `ret`, and both ordinary and
+  guard-failure returns compile, link, and run. No syntax or ABI changed.

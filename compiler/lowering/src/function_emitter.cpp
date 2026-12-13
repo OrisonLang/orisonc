@@ -1413,6 +1413,37 @@ auto emit_function_return_cleanup(
     return emit_bound_dynamic_array_parameter_cleanups(context, session, output);
 }
 
+auto emit_tail_call_after_function_return_cleanup(
+    std::size_t line,
+    std::ostringstream const& tail_call_output,
+    EmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    auto const tail_call_ir = tail_call_output.str();
+    auto const tail_call_marker = tail_call_ir.rfind(" = musttail call ");
+    if (tail_call_marker == std::string::npos) {
+        diagnostics.error(line, "guaranteed tail call lowering did not emit a musttail instruction");
+        return false;
+    }
+
+    auto const preceding_newline = tail_call_ir.rfind('\n', tail_call_marker);
+    auto const tail_call_start = preceding_newline == std::string::npos ? 0 : preceding_newline + 1;
+    auto const tail_call_end = tail_call_ir.find('\n', tail_call_marker);
+    if (tail_call_end == std::string::npos || tail_call_end + 1 != tail_call_ir.size()) {
+        diagnostics.error(line, "guaranteed tail call lowering requires one final musttail instruction");
+        return false;
+    }
+
+    output << tail_call_ir.substr(0, tail_call_start);
+    if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
+        return false;
+    }
+    output << tail_call_ir.substr(tail_call_start);
+    return true;
+}
+
 auto matching_dynamic_array_descriptor_summary_binding(
     semantics::SemanticAnalysisResult const* semantic_result,
     std::string_view owner_name,
@@ -2220,13 +2251,15 @@ auto lower_guard_return_statement(
         return StatementFlow::failed;
     }
 
+    auto tail_call_output = std::ostringstream {};
+    auto& expression_output = statement.expression.is_tail_call ? tail_call_output : output;
     auto lowered = lower_expression(
         statement.expression,
         return_llvm_type,
         return_signedness,
         context,
         session,
-        output,
+        expression_output,
         return_source_type_name
     );
     if (!lowered.has_value()) {
@@ -2255,15 +2288,14 @@ auto lower_guard_return_statement(
         session.state
     );
     if (statement.expression.is_tail_call) {
-        auto cleanup_output = std::ostringstream {};
-        if (!emit_function_return_cleanup(context, session, diagnostics, cleanup_output)) {
-            return StatementFlow::failed;
-        }
-        if (!cleanup_output.str().empty()) {
-            diagnostics.error(
+        if (!emit_tail_call_after_function_return_cleanup(
                 statement.line,
-                "guaranteed tail call currently requires no pending automatic cleanup"
-            );
+                tail_call_output,
+                context,
+                session,
+                diagnostics,
+                output
+            )) {
             return StatementFlow::failed;
         }
     } else if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
@@ -4112,6 +4144,7 @@ void emit_function_body(
     }
 
     auto lowered = std::move(lowered_final_statement);
+    auto tail_call_output = std::ostringstream {};
     if (!lowered.has_value()) {
         if (auto diagnostic = owned_aggregate_projection_value_read_diagnostic(
                 *expression,
@@ -4144,13 +4177,14 @@ void emit_function_body(
             );
             return;
         }
+        auto& expression_output = expression->is_tail_call ? tail_call_output : output;
         lowered = lower_expression(
             *expression,
             signature.return_type,
             signature.return_signedness,
             context,
             session,
-            output,
+            expression_output,
             return_source_type_name
         );
     }
@@ -4206,15 +4240,14 @@ void emit_function_body(
         );
     }
     if (expression != nullptr && expression->is_tail_call) {
-        auto cleanup_output = std::ostringstream {};
-        if (!emit_function_return_cleanup(context, session, diagnostics, cleanup_output)) {
-            return;
-        }
-        if (!cleanup_output.str().empty()) {
-            diagnostics.error(
+        if (!emit_tail_call_after_function_return_cleanup(
                 expression->line,
-                "guaranteed tail call currently requires no pending automatic cleanup"
-            );
+                tail_call_output,
+                context,
+                session,
+                diagnostics,
+                output
+            )) {
             return;
         }
     } else if (!emit_function_return_cleanup(context, session, diagnostics, output)) {

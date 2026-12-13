@@ -10784,6 +10784,61 @@ auto main(int argc, char** argv) -> int {
     );
     assert(recur_nested_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
 
+    auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);
+    auto tail_call_deferred_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_deferred_cleanup_path.string()
+    );
+    auto tail_forward_function = tail_call_deferred_cleanup_ir.find("define i32 @forward");
+    auto tail_guard_function = tail_call_deferred_cleanup_ir.find(
+        "define i32 @guard_forward",
+        tail_forward_function
+    );
+    auto tail_main_function = tail_call_deferred_cleanup_ir.find(
+        "define i32 @main",
+        tail_guard_function
+    );
+    assert(tail_forward_function != std::string::npos);
+    assert(tail_guard_function != std::string::npos);
+    assert(tail_main_function != std::string::npos);
+
+    auto tail_forward_ir = tail_call_deferred_cleanup_ir.substr(
+        tail_forward_function,
+        tail_guard_function - tail_forward_function
+    );
+    auto tail_forward_argument = tail_forward_ir.find("add i32 %value, 1");
+    auto tail_forward_cleanup = tail_forward_ir.find("call void @cleanup(i32 %value)");
+    auto tail_forward_call = tail_forward_ir.find("musttail call i32 @target(i32 ");
+    auto tail_forward_return = tail_forward_ir.find("ret i32 ", tail_forward_call);
+    assert(tail_forward_argument != std::string::npos);
+    assert(tail_forward_cleanup != std::string::npos);
+    assert(tail_forward_call != std::string::npos);
+    assert(tail_forward_return != std::string::npos);
+    assert(tail_forward_argument < tail_forward_cleanup);
+    assert(tail_forward_cleanup < tail_forward_call);
+    assert(tail_forward_call < tail_forward_return);
+
+    auto tail_guard_ir = tail_call_deferred_cleanup_ir.substr(
+        tail_guard_function,
+        tail_main_function - tail_guard_function
+    );
+    auto tail_guard_argument = tail_guard_ir.find("add i32 %value, 2");
+    auto tail_guard_cleanup = tail_guard_ir.find("call void @cleanup(i32 %value)");
+    auto tail_guard_failure_call = tail_guard_ir.find(
+        "musttail call i32 @target(i32 ",
+        tail_guard_cleanup
+    );
+    auto tail_guard_failure_return = tail_guard_ir.find("ret i32 ", tail_guard_failure_call);
+    assert(tail_guard_argument != std::string::npos);
+    assert(tail_guard_cleanup != std::string::npos);
+    assert(tail_guard_failure_call != std::string::npos);
+    assert(tail_guard_failure_return != std::string::npos);
+    assert(tail_guard_argument < tail_guard_cleanup);
+    assert(tail_guard_cleanup < tail_guard_failure_call);
+    assert(tail_guard_failure_call < tail_guard_failure_return);
+    assert(occurrence_count(tail_guard_ir, "call void @cleanup(i32 %value)") == 1);
+    assert(occurrence_count(tail_guard_ir, "musttail call i32 @target(i32 ") == 2);
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

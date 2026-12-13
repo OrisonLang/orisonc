@@ -2,32 +2,22 @@
 
 ## Brief Snapshot
 
-Date: 2026-12-09
+Date: 2026-12-13
 
-- The native pipeline parses, checks, lowers, links, and runs the validated source matrix. Lowering remains
-  composition-driven rather than complete for every grammar-valid program.
-- Mature areas include scalar and aggregate control flow, concrete generics, fixed and dynamic arrays, choices,
-  packages, fixed-arity C calls, pointers, recurrence, and task/thread result synchronization.
-- Automatic cleanup covers substantial owned `DynamicArray<T>` graphs across records, choices, fixed arrays,
-  recurrence, branch joins, returned values, and checked projections. Unsupported ownership proofs still reject
-  conservatively.
-- Final `unsafe` value/return composition now covers scalars and owned aggregates. Tail-position recurrence now also
-  composes through a final `unsafe` block while retaining PHI/backedge lowering.
-- Return-aware nested `unsafe` blocks already compose in while bodies and guard failure paths. Production coverage
-  distinguishes early returns from loop exhaustion and guard-success continuation; no compiler change was needed.
-- Scalar early returns already compose across mixed nested loop families. Production coverage now exercises
-  `while`/`repeat`, `while`/`for`, `repeat`/`while`, and `for`/`while` paths through both return and exhaustion.
-- Nearest-loop `break` and `continue` routing is complete across all six ordered mixed `while`, `repeat`, and
-  fixed-array `for` pairs. Runtime scoring and IR target checks prove that outer loops remain active.
-- Guard failure returns and successful continuation now lower uniformly inside `while`, `repeat`, and fixed-array
-  `for` bodies. A shared callback-based guard CFG helper keeps function and while dispatch aligned.
-- Nested guard and loop-body deferred cleanup composes across all three loop families. Failure returns replay the
-  guard-local cleanup before the loop-body cleanup; successful iterations replay only the loop-body cleanup.
-- Production interface values remain blocked on approved source semantics, not internal dispatch infrastructure.
-- Broad remaining projects are general C binding discovery, cross-target linking, source-span diagnostics, complete
-  async cancellation/executor semantics, and systematic coverage of valid feature compositions.
-- The next bounded implementation should audit accepted loop or guard composition that still reaches a generic
-  lowering diagnostic, excluding interface values and already-saturated final-`unsafe` ownership joins.
+- The grammar and tour have broad parser and semantic coverage. The native pipeline lowers, links, and runs the
+  validated source matrix, but arbitrary valid feature composition is not yet complete.
+- Mature lowering includes scalar and aggregate control flow, concrete generics, records, choices, fixed and dynamic
+  arrays, packages, fixed-arity C calls, pointers, recurrence, deferred cleanup, and task/thread synchronization.
+- Automatic owned cleanup covers nested records, choices, `Maybe<T>`, fixed arrays, recurrence, branch joins,
+  returned values, and checked projections. Unsupported ownership proofs reject conservatively.
+- Guaranteed scalar tail calls now evaluate arguments, replay deferred function-return cleanup, and emit the LLVM
+  `musttail` call immediately before `ret`, including guard-failure returns.
+- Production interface values remain blocked on approved source semantics. Internal dispatch metadata and a borrowed
+  existential ABI already exist.
+- Major remaining projects are general C binding discovery, complete async cancellation/executor behavior,
+  cross-target linking, richer source-span diagnostics, and systematic closure of accepted lowering combinations.
+- No unapproved syntax or grammar divergence was found. The next bounded task should stay outside the saturated array
+  recurrence matrix and exercise another approved cleanup/control-flow composition.
 
 Date: 2026-11-27
 

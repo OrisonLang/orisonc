@@ -1,0 +1,25 @@
+package tests.tail_call_deferred_cleanup
+
+function cleanup(value: UInt32) -> Unit
+    return
+
+function target(value: UInt32) -> UInt32
+    value
+
+function forward(value: UInt32) -> UInt32
+    defer
+        cleanup(value)
+
+    return tail target(value + 1 as UInt32)
+
+function guard_forward(value: UInt32) -> UInt32
+    guard value > 0 as UInt32 else
+        defer
+            cleanup(value)
+
+        return tail target(value + 2 as UInt32)
+
+    return tail target(value)
+
+function main() -> UInt32
+    forward(41 as UInt32) + guard_forward(0 as UInt32) - 44 as UInt32
