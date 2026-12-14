@@ -362,3 +362,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   generated record cleanup and record clearing, followed by adjacent `musttail` and `ret`.
 - Next, audit a tag-sensitive owned choice or presence-sensitive `Maybe<T>` cleanup before a guaranteed scalar tail
   call, reusing the same cleanup ordering without expanding source syntax.
+- Tag-sensitive direct choice cleanup now has guaranteed scalar tail-call coverage for both active and empty variants.
+  Tail arguments evaluate before the cleanup branch, whose merge leads directly to adjacent `musttail` and `ret`.
+- Next, audit presence-sensitive `Maybe<DynamicArray<T>>` cleanup before a guaranteed scalar tail call.

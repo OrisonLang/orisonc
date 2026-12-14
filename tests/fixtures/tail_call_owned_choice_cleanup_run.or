@@ -1,0 +1,21 @@
+package tests.tail_call_owned_choice_cleanup
+
+choice BufferChoice
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+function target(value: UInt32) -> UInt32
+    value
+
+function forward_ready(value: UInt32) -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    var selected: BufferChoice = Ready(values)
+    return tail target(value + 1 as UInt32)
+
+function forward_empty(value: UInt32) -> UInt32
+    var selected: BufferChoice = Empty
+    return tail target(value + 1 as UInt32)
+
+function main() -> UInt32
+    forward_ready(41 as UInt32) + forward_empty(1 as UInt32) - 44 as UInt32

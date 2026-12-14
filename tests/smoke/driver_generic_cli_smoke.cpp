@@ -10883,6 +10883,102 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto tail_call_owned_choice_cleanup_path =
+        fixtures / "tail_call_owned_choice_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_choice_cleanup_path);
+    auto tail_call_owned_choice_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_owned_choice_cleanup_path.string()
+    );
+    assert(
+        tail_call_owned_choice_cleanup_ir.find(
+            "%BufferChoice.drop.Ready.is_active = icmp eq i32 %BufferChoice.drop.tag, 0"
+        ) != std::string::npos
+    );
+    auto tail_owned_choice_ready = tail_call_owned_choice_cleanup_ir.find(
+        "define i32 @forward_ready"
+    );
+    auto tail_owned_choice_empty = tail_call_owned_choice_cleanup_ir.find(
+        "define i32 @forward_empty",
+        tail_owned_choice_ready
+    );
+    auto tail_owned_choice_main = tail_call_owned_choice_cleanup_ir.find(
+        "define i32 @main",
+        tail_owned_choice_empty
+    );
+    assert(tail_owned_choice_ready != std::string::npos);
+    assert(tail_owned_choice_empty != std::string::npos);
+    assert(tail_owned_choice_main != std::string::npos);
+
+    auto tail_owned_choice_ready_ir = tail_call_owned_choice_cleanup_ir.substr(
+        tail_owned_choice_ready,
+        tail_owned_choice_empty - tail_owned_choice_ready
+    );
+    auto tail_owned_choice_ready_argument = tail_owned_choice_ready_ir.find("add i32 ");
+    auto tail_owned_choice_ready_tag = tail_owned_choice_ready_ir.find(
+        ".is_active = icmp eq i32 "
+    );
+    auto tail_owned_choice_ready_cleanup = tail_owned_choice_ready_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_owned_choice_ready_tag
+    );
+    auto tail_owned_choice_ready_call = tail_owned_choice_ready_ir.find(
+        "musttail call i32 @target(i32 "
+    );
+    auto tail_owned_choice_ready_return = tail_owned_choice_ready_ir.find(
+        "ret i32 ",
+        tail_owned_choice_ready_call
+    );
+    assert(tail_owned_choice_ready_argument != std::string::npos);
+    assert(tail_owned_choice_ready_tag != std::string::npos);
+    assert(tail_owned_choice_ready_cleanup != std::string::npos);
+    assert(tail_owned_choice_ready_call != std::string::npos);
+    assert(tail_owned_choice_ready_return != std::string::npos);
+    assert(tail_owned_choice_ready_argument < tail_owned_choice_ready_tag);
+    assert(tail_owned_choice_ready_tag < tail_owned_choice_ready_cleanup);
+    assert(tail_owned_choice_ready_cleanup < tail_owned_choice_ready_call);
+    assert(tail_owned_choice_ready_call < tail_owned_choice_ready_return);
+    assert(
+        occurrence_count(
+            tail_owned_choice_ready_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+
+    auto tail_owned_choice_empty_ir = tail_call_owned_choice_cleanup_ir.substr(
+        tail_owned_choice_empty,
+        tail_owned_choice_main - tail_owned_choice_empty
+    );
+    auto tail_owned_choice_empty_argument = tail_owned_choice_empty_ir.find("add i32 ");
+    auto tail_owned_choice_empty_tag = tail_owned_choice_empty_ir.find(
+        ".is_active = icmp eq i32 "
+    );
+    auto tail_owned_choice_empty_cleanup = tail_owned_choice_empty_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_owned_choice_empty_tag
+    );
+    auto tail_owned_choice_empty_call = tail_owned_choice_empty_ir.find(
+        "musttail call i32 @target(i32 "
+    );
+    auto tail_owned_choice_empty_return = tail_owned_choice_empty_ir.find(
+        "ret i32 ",
+        tail_owned_choice_empty_call
+    );
+    assert(tail_owned_choice_empty_argument != std::string::npos);
+    assert(tail_owned_choice_empty_tag != std::string::npos);
+    assert(tail_owned_choice_empty_cleanup != std::string::npos);
+    assert(tail_owned_choice_empty_call != std::string::npos);
+    assert(tail_owned_choice_empty_return != std::string::npos);
+    assert(tail_owned_choice_empty_argument < tail_owned_choice_empty_tag);
+    assert(tail_owned_choice_empty_tag < tail_owned_choice_empty_cleanup);
+    assert(tail_owned_choice_empty_cleanup < tail_owned_choice_empty_call);
+    assert(tail_owned_choice_empty_call < tail_owned_choice_empty_return);
+    assert(
+        occurrence_count(
+            tail_owned_choice_empty_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

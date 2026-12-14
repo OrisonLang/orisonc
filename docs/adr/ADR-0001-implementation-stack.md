@@ -601,6 +601,9 @@ analysis, and lowering components.
 - Guaranteed scalar tail calls also compose with compiler-derived owned record cleanup. Lowering evaluates aggregate
   projections used by tail-call arguments, calls the package-qualified generated record cleanup exactly once, clears
   the local record, and keeps `musttail` immediately before `ret`.
+- Guaranteed scalar tail calls compose with direct local choices carrying owned DynamicArray payloads. Argument
+  evaluation precedes the inline tag-sensitive cleanup CFG, and both the active and empty variants merge immediately
+  before adjacent `musttail` and `ret` instructions.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

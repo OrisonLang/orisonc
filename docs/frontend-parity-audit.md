@@ -4828,3 +4828,7 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-13: Guaranteed scalar tail returns already compose with automatic cleanup of a local record containing an
   owned `DynamicArray<UInt32>`. Argument projection and loading precede one package-qualified generated record cleanup;
   record clearing then precedes adjacent `musttail` and `ret`. No compiler, syntax, or ABI change was required.
+- 2026-12-14: Guaranteed scalar tail returns already compose with direct local choice values carrying an owned
+  `DynamicArray<UInt32>` payload. Compile-link-run coverage executes both active and empty variants; IR coverage proves
+  argument evaluation, tag-gated payload cleanup, CFG merge, adjacent `musttail`, and `ret`. No compiler, syntax, or
+  ABI change was required.

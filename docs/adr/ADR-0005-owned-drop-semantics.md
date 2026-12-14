@@ -376,6 +376,9 @@ inventing semantics outside the spec/tour.
 - Fixed arrays with direct owned choice elements produce per-element semantic cleanup obligations rather than a
   synthetic array-container obligation. Lexical lowering walks each element and calls the existing tag-sensitive
   compiler-owned choice cleanup definition.
+- Direct local choices retain their inline tag-sensitive payload cleanup path. Guaranteed scalar tail returns evaluate
+  arguments first, branch around payload cleanup for inactive variants, merge the cleanup CFG, and then emit adjacent
+  `musttail` and `ret` instructions without exposing cleanup syntax in source.
 
 ## Consequences
 
