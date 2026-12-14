@@ -1,0 +1,21 @@
+package tests.tail_call_interleaved_owned_cleanup
+
+record BufferBox
+    public values: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function target(value: UInt32) -> UInt32
+    value
+
+function forward(value: UInt32) -> UInt32
+    var first: DynamicArray<UInt32> = make_values(value)
+    var box: BufferBox = BufferBox(make_values(value + 1 as UInt32))
+    var second: DynamicArray<UInt32> = make_values(value + 2 as UInt32)
+    return tail target(value + 3 as UInt32)
+
+function main() -> UInt32
+    forward(39 as UInt32) - 42 as UInt32

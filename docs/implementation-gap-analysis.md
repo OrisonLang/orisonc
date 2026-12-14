@@ -372,3 +372,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Function-top-level record, choice, and `Maybe<T>` owners now unwind from one reverse-lexical active-owner stack
   before guaranteed scalar tail calls. Category fallback passes skip consumed owners, preventing duplicate cleanup.
 - Next, audit reverse lexical ordering when direct `DynamicArray<T>` locals are interleaved with owned aggregates.
+- Function-top-level direct `DynamicArray<T>` locals now share the active-owner stack with aggregates. Interleaved
+  arrays and records unwind in reverse lexical order after nested scope cleanup and before guaranteed scalar tail calls.
+- Next, audit interleaved direct arrays and owned aggregates at nested lexical scope exits and early returns.

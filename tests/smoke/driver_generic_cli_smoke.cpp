@@ -11143,6 +11143,83 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto tail_call_interleaved_owned_cleanup_path =
+        fixtures / "tail_call_interleaved_owned_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_interleaved_owned_cleanup_path);
+    auto tail_call_interleaved_owned_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        tail_call_interleaved_owned_cleanup_path.string()
+    );
+    auto tail_interleaved_forward = tail_call_interleaved_owned_cleanup_ir.find(
+        "define i32 @forward"
+    );
+    auto tail_interleaved_main = tail_call_interleaved_owned_cleanup_ir.find(
+        "define i32 @main",
+        tail_interleaved_forward
+    );
+    assert(tail_interleaved_forward != std::string::npos);
+    assert(tail_interleaved_main != std::string::npos);
+    auto tail_interleaved_forward_ir = tail_call_interleaved_owned_cleanup_ir.substr(
+        tail_interleaved_forward,
+        tail_interleaved_main - tail_interleaved_forward
+    );
+    auto tail_interleaved_argument = tail_interleaved_forward_ir.find("add i32 %value, 3");
+    auto tail_interleaved_second = tail_interleaved_forward_ir.find(
+        "%second.dynamic_array_cleanup",
+        tail_interleaved_argument
+    );
+    auto tail_interleaved_second_cleanup = tail_interleaved_forward_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_interleaved_second
+    );
+    auto tail_interleaved_record_cleanup = tail_interleaved_forward_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox",
+        tail_interleaved_second_cleanup
+    );
+    auto tail_interleaved_first = tail_interleaved_forward_ir.find(
+        "%first.dynamic_array_cleanup",
+        tail_interleaved_record_cleanup
+    );
+    auto tail_interleaved_first_cleanup = tail_interleaved_forward_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_interleaved_first
+    );
+    auto tail_interleaved_call = tail_interleaved_forward_ir.find(
+        "musttail call i32 @target(i32 ",
+        tail_interleaved_first_cleanup
+    );
+    auto tail_interleaved_return = tail_interleaved_forward_ir.find(
+        "ret i32 ",
+        tail_interleaved_call
+    );
+    assert(tail_interleaved_argument != std::string::npos);
+    assert(tail_interleaved_second != std::string::npos);
+    assert(tail_interleaved_second_cleanup != std::string::npos);
+    assert(tail_interleaved_record_cleanup != std::string::npos);
+    assert(tail_interleaved_first != std::string::npos);
+    assert(tail_interleaved_first_cleanup != std::string::npos);
+    assert(tail_interleaved_call != std::string::npos);
+    assert(tail_interleaved_return != std::string::npos);
+    assert(tail_interleaved_argument < tail_interleaved_second);
+    assert(tail_interleaved_second < tail_interleaved_second_cleanup);
+    assert(tail_interleaved_second_cleanup < tail_interleaved_record_cleanup);
+    assert(tail_interleaved_record_cleanup < tail_interleaved_first);
+    assert(tail_interleaved_first < tail_interleaved_first_cleanup);
+    assert(tail_interleaved_first_cleanup < tail_interleaved_call);
+    assert(tail_interleaved_call < tail_interleaved_return);
+    assert(
+        occurrence_count(
+            tail_interleaved_forward_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    assert(
+        occurrence_count(
+            tail_interleaved_forward_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 1
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

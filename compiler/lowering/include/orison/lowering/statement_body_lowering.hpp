@@ -24,7 +24,7 @@ class LocalOwnedCleanupScope {
   public:
     explicit LocalOwnedCleanupScope(FunctionLoweringState& state)
         : state_(&state),
-          aggregate_baseline_(state.active_owned_aggregate_locals.size()) {
+          owner_baseline_(state.active_owned_locals.size()) {
         for (auto const& cleanup_plan : state.dynamic_array_local_cleanup_plans) {
             auto const source_type = state.source_type_names.find(cleanup_plan.owner_name);
             if (source_type != state.source_type_names.end() &&
@@ -33,7 +33,7 @@ class LocalOwnedCleanupScope {
             }
         }
         state.local_dynamic_array_cleanup_scope_baseline_storages.push_back(baseline_storages_);
-        state.local_owned_aggregate_scope_baselines.push_back(aggregate_baseline_);
+        state.local_owned_scope_baselines.push_back(owner_baseline_);
     }
 
     LocalOwnedCleanupScope(LocalOwnedCleanupScope const&) = delete;
@@ -54,10 +54,10 @@ class LocalOwnedCleanupScope {
                         baseline_storages_.end();
             }
         );
-        for (auto index = aggregate_baseline_;
-             index < state_->active_owned_aggregate_locals.size();
+        for (auto index = owner_baseline_;
+             index < state_->active_owned_locals.size();
              ++index) {
-            auto const& owner_name = state_->active_owned_aggregate_locals[index].owner_name;
+            auto const& owner_name = state_->active_owned_locals[index].owner_name;
             auto const descendant_prefix = owner_name + ".";
             std::erase_if(
                 state_->ownership_transfers.consumed_owned_bindings,
@@ -66,9 +66,9 @@ class LocalOwnedCleanupScope {
                 }
             );
         }
-        state_->active_owned_aggregate_locals.resize(aggregate_baseline_);
+        state_->active_owned_locals.resize(owner_baseline_);
         state_->local_dynamic_array_cleanup_scope_baseline_storages.pop_back();
-        state_->local_owned_aggregate_scope_baselines.pop_back();
+        state_->local_owned_scope_baselines.pop_back();
     }
 
     auto new_direct_local_storages() const -> std::vector<std::string> {
@@ -88,10 +88,10 @@ class LocalOwnedCleanupScope {
 
     auto new_local_owner_names() const -> std::vector<std::string> {
         auto names = std::vector<std::string> {};
-        for (auto index = state_->active_owned_aggregate_locals.size();
-             index > aggregate_baseline_;
+        for (auto index = state_->active_owned_locals.size();
+             index > owner_baseline_;
              --index) {
-            names.push_back(state_->active_owned_aggregate_locals[index - 1].owner_name);
+            names.push_back(state_->active_owned_locals[index - 1].owner_name);
         }
         return names;
     }
@@ -99,7 +99,7 @@ class LocalOwnedCleanupScope {
   private:
     FunctionLoweringState* state_;
     std::vector<std::string> baseline_storages_;
-    std::size_t aggregate_baseline_;
+    std::size_t owner_baseline_;
 };
 
 class SiblingStatementTailScope {
@@ -220,7 +220,7 @@ auto lower_nonvalue_statement_block(
         return StatementFlow::failed;
     }
     if (flow == StatementFlow::falls_through &&
-        !emit_owned_aggregate_local_cleanups_for_names(
+        !emit_owned_local_cleanups_for_names(
             context,
             session,
             output,

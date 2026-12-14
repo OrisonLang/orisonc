@@ -385,6 +385,9 @@ inventing semantics outside the spec/tour.
 - Function-top-level records, choices, and `Maybe<T>` values share reverse-lexical active-owner cleanup. The return
   path consumes owners not covered by nested scope baselines before category fallback passes, which then skip already
   consumed owners and avoid duplicate finalization.
+- Direct `DynamicArray<T>` function locals share the same owner order. Return cleanup first replays nested scope plans,
+  then consumes the remaining owner stack in reverse lexical order; aggregate and descriptor fallback passes skip
+  consumed owners, so interleaving does not duplicate finalization.
 
 ## Consequences
 

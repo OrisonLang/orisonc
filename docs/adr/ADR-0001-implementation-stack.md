@@ -610,6 +610,9 @@ analysis, and lowering components.
 - Function-top-level owned aggregate locals now consume the same active-owner stack as nested scopes. Mixed record,
   choice, and `Maybe<T>` owners unwind in reverse lexical order before a guaranteed tail call instead of falling
   through to cleanup grouped by aggregate category.
+- Function-top-level direct `DynamicArray<T>` locals now join that active-owner stack. Interleaved direct arrays and
+  owned aggregates unwind through their established cleanup emitters in one reverse-lexical sequence, after nested
+  lexical-scope cleanup and before a guaranteed tail call.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -4839,3 +4839,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: Function-top-level mixed owned aggregates now unwind in reverse lexical order before guaranteed scalar
   tail calls. A regression fixture proves `Maybe`, choice, then record cleanup after argument evaluation and before
   adjacent `musttail` and `ret`; transferred constructor inputs receive no duplicate cleanup. No syntax or ABI changed.
+- 2026-12-14: Function-top-level direct `DynamicArray<T>` locals and owned aggregates now share reverse-lexical
+  cleanup. Compile-link-run and IR coverage prove later array, record, then earlier array cleanup before adjacent
+  `musttail` and `ret`; runtime loop guard/body/iterable cleanup order remains intact. No syntax or ABI changed.

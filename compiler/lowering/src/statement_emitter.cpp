@@ -836,15 +836,19 @@ auto seed_local_cleanup_plans(
     auto const owned_maybe = source_type != session.state.source_type_names.end() &&
         maybe_payload_source_type_name(source_type->second).has_value() &&
         !is_trivially_finalizable_source_type(source_type->second, context.lowering);
+    auto const direct_dynamic_array =
+        source_type != session.state.source_type_names.end() &&
+        is_dynamic_array_source_type(source_type->second) &&
+        owner_has_local_dynamic_array_cleanup_plan(owner_name, session.state);
     auto const active_storage = storage.has_value() && std::ranges::any_of(
-        session.state.active_owned_aggregate_locals,
-        [&](ActiveOwnedAggregateLocal const& local) { return local.storage == *storage; }
+        session.state.active_owned_locals,
+        [&](ActiveOwnedLocal const& local) { return local.storage == *storage; }
     );
-    if ((record_has_new_cleanup_plan || fixed_array_has_new_cleanup_plan ||
+    if ((direct_dynamic_array || record_has_new_cleanup_plan || fixed_array_has_new_cleanup_plan ||
          fixed_array_has_owned_choice_element || fixed_array_has_owned_maybe_element ||
          owned_choice || owned_maybe) &&
         storage.has_value() && !active_storage) {
-        session.state.active_owned_aggregate_locals.push_back(ActiveOwnedAggregateLocal {
+        session.state.active_owned_locals.push_back(ActiveOwnedLocal {
             .owner_name = std::string(owner_name),
             .storage = *storage,
         });
