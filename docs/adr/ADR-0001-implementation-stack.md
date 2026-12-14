@@ -613,6 +613,8 @@ analysis, and lowering components.
 - Function-top-level direct `DynamicArray<T>` locals now join that active-owner stack. Interleaved direct arrays and
   owned aggregates unwind through their established cleanup emitters in one reverse-lexical sequence, after nested
   lexical-scope cleanup and before a guaranteed tail call.
+- Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
+  ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -4842,3 +4842,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: Function-top-level direct `DynamicArray<T>` locals and owned aggregates now share reverse-lexical
   cleanup. Compile-link-run and IR coverage prove later array, record, then earlier array cleanup before adjacent
   `musttail` and `ret`; runtime loop guard/body/iterable cleanup order remains intact. No syntax or ABI changed.
+- 2026-12-14: Nested direct arrays interleaved with a cleanup-bearing record already unwind in reverse lexical order.
+  Compile-link-run and IR coverage prove later array, record, then earlier array cleanup before both an early return
+  and an ordinary while backedge. No compiler, syntax, or ABI change was required.

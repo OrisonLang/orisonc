@@ -375,3 +375,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Function-top-level direct `DynamicArray<T>` locals now share the active-owner stack with aggregates. Interleaved
   arrays and records unwind in reverse lexical order after nested scope cleanup and before guaranteed scalar tail calls.
 - Next, audit interleaved direct arrays and owned aggregates at nested lexical scope exits and early returns.
+- Nested direct arrays and cleanup-bearing records already unwind in reverse lexical order before early returns and
+  ordinary loop backedges. Compile-link-run and IR coverage required no compiler change.
+- Next, audit nested interleaving with tag-sensitive choices and presence-sensitive `Maybe<T>` aggregates.

@@ -11220,6 +11220,84 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto nested_interleaved_owned_cleanup_path =
+        fixtures / "nested_interleaved_owned_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, nested_interleaved_owned_cleanup_path);
+    auto nested_interleaved_owned_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + nested_interleaved_owned_cleanup_path.string()
+    );
+    auto nested_interleaved_evaluate = nested_interleaved_owned_cleanup_ir.find(
+        "define i32 @evaluate"
+    );
+    auto nested_interleaved_main = nested_interleaved_owned_cleanup_ir.find(
+        "define i32 @main",
+        nested_interleaved_evaluate
+    );
+    assert(nested_interleaved_evaluate != std::string::npos);
+    assert(nested_interleaved_main != std::string::npos);
+    auto nested_interleaved_evaluate_ir = nested_interleaved_owned_cleanup_ir.substr(
+        nested_interleaved_evaluate,
+        nested_interleaved_main - nested_interleaved_evaluate
+    );
+    auto nested_interleaved_return_second = nested_interleaved_evaluate_ir.find(
+        "%second.dynamic_array_cleanup"
+    );
+    auto nested_interleaved_return_record = nested_interleaved_evaluate_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox",
+        nested_interleaved_return_second
+    );
+    auto nested_interleaved_return_first = nested_interleaved_evaluate_ir.find(
+        "%first.dynamic_array_cleanup",
+        nested_interleaved_return_record
+    );
+    auto nested_interleaved_return = nested_interleaved_evaluate_ir.find(
+        "ret i32 7",
+        nested_interleaved_return_first
+    );
+    auto nested_interleaved_backedge_second = nested_interleaved_evaluate_ir.find(
+        "%second.dynamic_array_cleanup",
+        nested_interleaved_return
+    );
+    auto nested_interleaved_backedge_record = nested_interleaved_evaluate_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox",
+        nested_interleaved_backedge_second
+    );
+    auto nested_interleaved_backedge_first = nested_interleaved_evaluate_ir.find(
+        "%first.dynamic_array_cleanup",
+        nested_interleaved_backedge_record
+    );
+    auto nested_interleaved_backedge = nested_interleaved_evaluate_ir.find(
+        "br label %while.condition.",
+        nested_interleaved_backedge_first
+    );
+    assert(nested_interleaved_return_second != std::string::npos);
+    assert(nested_interleaved_return_record != std::string::npos);
+    assert(nested_interleaved_return_first != std::string::npos);
+    assert(nested_interleaved_return != std::string::npos);
+    assert(nested_interleaved_backedge_second != std::string::npos);
+    assert(nested_interleaved_backedge_record != std::string::npos);
+    assert(nested_interleaved_backedge_first != std::string::npos);
+    assert(nested_interleaved_backedge != std::string::npos);
+    assert(nested_interleaved_return_second < nested_interleaved_return_record);
+    assert(nested_interleaved_return_record < nested_interleaved_return_first);
+    assert(nested_interleaved_return_first < nested_interleaved_return);
+    assert(nested_interleaved_return < nested_interleaved_backedge_second);
+    assert(nested_interleaved_backedge_second < nested_interleaved_backedge_record);
+    assert(nested_interleaved_backedge_record < nested_interleaved_backedge_first);
+    assert(nested_interleaved_backedge_first < nested_interleaved_backedge);
+    assert(
+        occurrence_count(
+            nested_interleaved_evaluate_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 4
+    );
+    assert(
+        occurrence_count(
+            nested_interleaved_evaluate_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 2
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

@@ -1,0 +1,26 @@
+package tests.nested_interleaved_owned_cleanup
+
+record BufferBox
+    public values: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function evaluate(stop: Bool) -> UInt32
+    var iteration: UInt32 = 0 as UInt32
+    while iteration < 1 as UInt32
+        var first: DynamicArray<UInt32> = make_values(iteration)
+        var box: BufferBox = BufferBox(make_values(iteration + 1 as UInt32))
+        var second: DynamicArray<UInt32> = make_values(iteration + 2 as UInt32)
+
+        if stop
+            return 7 as UInt32
+
+        iteration += 1 as UInt32
+
+    iteration + 7 as UInt32
+
+function main() -> UInt32
+    evaluate(true) + evaluate(false) - 15 as UInt32

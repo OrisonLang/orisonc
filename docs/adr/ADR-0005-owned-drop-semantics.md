@@ -388,6 +388,8 @@ inventing semantics outside the spec/tour.
 - Direct `DynamicArray<T>` function locals share the same owner order. Return cleanup first replays nested scope plans,
   then consumes the remaining owner stack in reverse lexical order; aggregate and descriptor fallback passes skip
   consumed owners, so interleaving does not duplicate finalization.
+- Nested lexical scopes preserve that order for direct arrays interleaved with cleanup-bearing records. Return and
+  fallthrough paths dispatch each owner once in reverse declaration order before the return or loop backedge.
 
 ## Consequences
 
