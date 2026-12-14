@@ -354,3 +354,7 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Partial transfer within a nested owned record field already composes with recurrent nested fixed-array cleanup,
   preserving recursive field zeroing, dependency-ordered cleanup, aggregate transfer suppression, and terminal cleanup.
 - Next, refresh the implementation gap audit against the grammar and tour and select a bounded non-array lowering gap.
+- Guaranteed scalar tail returns now have combined cleanup coverage: arguments evaluate first, abandoned thread and
+  task handles are destroyed next, deferred cleanup follows, and `musttail` remains adjacent to `ret`.
+- Next, audit automatic owned aggregate cleanup before a guaranteed scalar tail call without returning to the
+  saturated DynamicArray recurrence matrix.

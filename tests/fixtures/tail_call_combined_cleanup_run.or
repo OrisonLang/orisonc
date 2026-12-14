@@ -1,0 +1,22 @@
+package tests.tail_call_combined_cleanup
+
+function cleanup(value: UInt32) -> Unit
+    return
+
+function target(value: UInt32) -> UInt32
+    value
+
+async function combined_forward(value: UInt32) -> UInt32
+    let worker = thread
+        value + 1 as UInt32
+
+    let pending = task
+        value + 2 as UInt32
+
+    defer
+        cleanup(value)
+
+    return tail target(value + 3 as UInt32)
+
+async function main() -> UInt32
+    combined_forward(39 as UInt32) - 42 as UInt32

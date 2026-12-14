@@ -461,6 +461,9 @@ drop/cleanup decisions.
 - `examples/concurrency_await_dynamic_array_nested_owned_record_awaited_read_indices_outer_out_of_bounds_main.or`
   proves the paired outer read failure. The outer handle is consumed before the first bounds abort; record projection,
   inner synchronization and cleanup, inner descriptor access, and scalar loading remain in the unexecuted continuation.
+- `tests/fixtures/tail_call_combined_cleanup_run.or` proves guaranteed scalar tail returns compose with abandoned
+  thread and task handles plus deferred cleanup. Tail-call arguments are evaluated first, both handles are destroyed
+  in lexical order, deferred cleanup runs next, and `musttail` remains immediately before `ret`.
 
 ## Follow-up work
 

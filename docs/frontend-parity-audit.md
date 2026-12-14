@@ -4822,3 +4822,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-13: Guaranteed scalar tail calls already compose with abandoned thread and task cleanup. Each live handle is
   destroyed, and therefore synchronized by the runtime, before `musttail`; compile-link-run and IR coverage prove both
   runtime families. No compiler, syntax, or ABI change was required.
+- 2026-12-13: A single guaranteed scalar tail return now has compile-link-run and IR coverage for combined cleanup
+  classes. Argument evaluation precedes abandoned thread and task destruction, deferred cleanup follows both handle
+  destructions, and `musttail` remains immediately before `ret`. No compiler, syntax, or ABI change was required.

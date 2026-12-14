@@ -3970,6 +3970,25 @@ auto main() -> int {
     assert(tail_call_abandoned_cleanup.stdout_text.empty());
     assert(tail_call_abandoned_cleanup.stderr_text.empty());
 
+    auto tail_call_combined_cleanup_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "tail_call_combined_cleanup_run.or";
+    auto tail_call_combined_cleanup_ir = run_emit_llvm(app, tail_call_combined_cleanup_path);
+    assert_success_with_stdout_contains(
+        tail_call_combined_cleanup_ir,
+        {
+            "%tmp4 = add i32 %value, 3\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  call void @cleanup(i32 %value)\n"
+            "  %tmp5 = musttail call i32 @target(i32 %tmp4)\n"
+            "  ret i32 %tmp5",
+        }
+    );
+    auto tail_call_combined_cleanup = run_program(app, tail_call_combined_cleanup_path);
+    assert(tail_call_combined_cleanup.exit_code == 0);
+    assert(tail_call_combined_cleanup.stdout_text.empty());
+    assert(tail_call_combined_cleanup.stderr_text.empty());
+
     auto immutable_record_field_push_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "dynamic_array_record_field_push_immutable_rejected.or";
     auto immutable_record_field_push = run_emit_llvm(app, immutable_record_field_push_path);
