@@ -4819,3 +4819,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-13: Guaranteed scalar tail calls now compose with deferred function-return cleanup. Argument evaluation
   precedes cleanup, the LLVM `musttail` instruction remains immediately before `ret`, and both ordinary and
   guard-failure returns compile, link, and run. No syntax or ABI changed.
+- 2026-12-13: Guaranteed scalar tail calls already compose with abandoned thread and task cleanup. Each live handle is
+  destroyed, and therefore synchronized by the runtime, before `musttail`; compile-link-run and IR coverage prove both
+  runtime families. No compiler, syntax, or ABI change was required.

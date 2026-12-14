@@ -10,8 +10,8 @@ Date: 2026-12-13
   arrays, packages, fixed-arity C calls, pointers, recurrence, deferred cleanup, and task/thread synchronization.
 - Automatic owned cleanup covers nested records, choices, `Maybe<T>`, fixed arrays, recurrence, branch joins,
   returned values, and checked projections. Unsupported ownership proofs reject conservatively.
-- Guaranteed scalar tail calls now evaluate arguments, replay deferred function-return cleanup, and emit the LLVM
-  `musttail` call immediately before `ret`, including guard-failure returns.
+- Guaranteed scalar tail calls now evaluate arguments, replay deferred and abandoned-concurrency cleanup, and emit the
+  LLVM `musttail` call immediately before `ret`, including guard-failure returns.
 - Production interface values remain blocked on approved source semantics. Internal dispatch metadata and a borrowed
   existential ABI already exist.
 - Major remaining projects are general C binding discovery, complete async cancellation/executor behavior,

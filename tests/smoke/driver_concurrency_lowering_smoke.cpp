@@ -3951,6 +3951,25 @@ auto main() -> int {
         await_dynamic_array_nested_owned_record_awaited_read_indices_outer_out_of_bounds.stderr_text.empty()
     );
 
+    auto tail_call_abandoned_cleanup_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "tail_call_abandoned_concurrency_cleanup_run.or";
+    auto tail_call_abandoned_cleanup_ir = run_emit_llvm(app, tail_call_abandoned_cleanup_path);
+    assert_success_with_stdout_contains(
+        tail_call_abandoned_cleanup_ir,
+        {
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  %tmp2 = musttail call i32 @target(i32 %value)\n"
+            "  ret i32 %tmp2",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  %tmp2 = musttail call i32 @target(i32 %value)\n"
+            "  ret i32 %tmp2",
+        }
+    );
+    auto tail_call_abandoned_cleanup = run_program(app, tail_call_abandoned_cleanup_path);
+    assert(tail_call_abandoned_cleanup.exit_code == 0);
+    assert(tail_call_abandoned_cleanup.stdout_text.empty());
+    assert(tail_call_abandoned_cleanup.stderr_text.empty());
+
     auto immutable_record_field_push_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "dynamic_array_record_field_push_immutable_rejected.or";
     auto immutable_record_field_push = run_emit_llvm(app, immutable_record_field_push_path);

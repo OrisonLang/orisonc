@@ -56,6 +56,8 @@ drop/cleanup decisions.
 - Successfully joined scalar thread handles are destroyed immediately after the typed result is loaded.
 - Abandoned scalar thread handles that reach a normal lowered function return without `.join()` are destroyed before the
   return is emitted. The compiler does not materialize a result value for abandoned handles.
+- Abandoned scalar thread and task handles also clean before guaranteed tail calls. Runtime destruction synchronizes an
+  unfinished handle before freeing it, and lowering emits that destruction before the final LLVM `musttail` instruction.
 - Scalar thread spawn results are checked for `null` immediately after the runtime call. A null result branches to
   `__orison_concurrency_spawn_failed()` followed by `unreachable`; only the non-null continuation binds the handle for
   later join or abandoned-handle cleanup.

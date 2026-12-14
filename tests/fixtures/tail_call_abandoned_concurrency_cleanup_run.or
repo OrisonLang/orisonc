@@ -1,0 +1,19 @@
+package tests.tail_call_abandoned_concurrency_cleanup
+
+function target(value: UInt32) -> UInt32
+    value
+
+function thread_forward(value: UInt32) -> UInt32
+    let worker = thread
+        value + 1 as UInt32
+
+    return tail target(value)
+
+async function task_forward(value: UInt32) -> UInt32
+    let pending = task
+        value + 1 as UInt32
+
+    return tail target(value)
+
+async function main() -> UInt32
+    thread_forward(19 as UInt32) + task_forward(23 as UInt32) - 42 as UInt32
