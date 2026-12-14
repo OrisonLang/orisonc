@@ -1332,7 +1332,22 @@ auto emit_scoped_owned_aggregate_local_cleanups(
             return false;
         }
     }
-    return true;
+
+    auto remaining_names = std::vector<std::string> {};
+    for (auto local = session.state.active_owned_aggregate_locals.rbegin();
+         local != session.state.active_owned_aggregate_locals.rend();
+         ++local) {
+        if (std::ranges::find(emitted_storages, local->storage) == emitted_storages.end()) {
+            remaining_names.push_back(local->owner_name);
+            emitted_storages.push_back(local->storage);
+        }
+    }
+    return emit_owned_aggregate_local_cleanups_for_names(
+        context,
+        session,
+        output,
+        remaining_names
+    );
 }
 
 auto emit_function_return_cleanup(

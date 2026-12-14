@@ -11070,6 +11070,79 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto tail_call_reverse_lexical_cleanup_path =
+        fixtures / "tail_call_reverse_lexical_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_reverse_lexical_cleanup_path);
+    auto tail_call_reverse_lexical_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_reverse_lexical_cleanup_path.string()
+    );
+    auto tail_reverse_forward = tail_call_reverse_lexical_cleanup_ir.find(
+        "define i32 @forward"
+    );
+    auto tail_reverse_main = tail_call_reverse_lexical_cleanup_ir.find(
+        "define i32 @main",
+        tail_reverse_forward
+    );
+    assert(tail_reverse_forward != std::string::npos);
+    assert(tail_reverse_main != std::string::npos);
+    auto tail_reverse_forward_ir = tail_call_reverse_lexical_cleanup_ir.substr(
+        tail_reverse_forward,
+        tail_reverse_main - tail_reverse_forward
+    );
+    auto tail_reverse_argument = tail_reverse_forward_ir.find("add i32 %value, 3");
+    auto tail_reverse_maybe = tail_reverse_forward_ir.find(
+        "%optional.maybe_dynamic_array_cleanup",
+        tail_reverse_argument
+    );
+    auto tail_reverse_maybe_cleanup = tail_reverse_forward_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_reverse_maybe
+    );
+    auto tail_reverse_choice = tail_reverse_forward_ir.find(
+        "%selected.choice_dynamic_array_cleanup",
+        tail_reverse_maybe_cleanup
+    );
+    auto tail_reverse_choice_cleanup = tail_reverse_forward_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_reverse_choice
+    );
+    auto tail_reverse_record_cleanup = tail_reverse_forward_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox",
+        tail_reverse_choice_cleanup
+    );
+    auto tail_reverse_call = tail_reverse_forward_ir.find(
+        "musttail call i32 @target(i32 ",
+        tail_reverse_record_cleanup
+    );
+    auto tail_reverse_return = tail_reverse_forward_ir.find("ret i32 ", tail_reverse_call);
+    assert(tail_reverse_argument != std::string::npos);
+    assert(tail_reverse_maybe != std::string::npos);
+    assert(tail_reverse_maybe_cleanup != std::string::npos);
+    assert(tail_reverse_choice != std::string::npos);
+    assert(tail_reverse_choice_cleanup != std::string::npos);
+    assert(tail_reverse_record_cleanup != std::string::npos);
+    assert(tail_reverse_call != std::string::npos);
+    assert(tail_reverse_return != std::string::npos);
+    assert(tail_reverse_argument < tail_reverse_maybe);
+    assert(tail_reverse_maybe < tail_reverse_maybe_cleanup);
+    assert(tail_reverse_maybe_cleanup < tail_reverse_choice);
+    assert(tail_reverse_choice < tail_reverse_choice_cleanup);
+    assert(tail_reverse_choice_cleanup < tail_reverse_record_cleanup);
+    assert(tail_reverse_record_cleanup < tail_reverse_call);
+    assert(tail_reverse_call < tail_reverse_return);
+    assert(
+        occurrence_count(
+            tail_reverse_forward_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
+    assert(
+        occurrence_count(
+            tail_reverse_forward_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 1
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

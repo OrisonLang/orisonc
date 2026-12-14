@@ -369,3 +369,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   present and empty values. Tail arguments evaluate before the cleanup branch, whose merge leads directly to adjacent
   `musttail` and `ret`.
 - Next, audit reverse lexical ordering across multiple automatic owned locals before one guaranteed scalar tail call.
+- Function-top-level record, choice, and `Maybe<T>` owners now unwind from one reverse-lexical active-owner stack
+  before guaranteed scalar tail calls. Category fallback passes skip consumed owners, preventing duplicate cleanup.
+- Next, audit reverse lexical ordering when direct `DynamicArray<T>` locals are interleaved with owned aggregates.

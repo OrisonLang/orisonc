@@ -607,6 +607,9 @@ analysis, and lowering components.
 - Guaranteed scalar tail calls compose with direct local `Maybe<DynamicArray<T>>` values. Argument evaluation precedes
   the inline presence-sensitive cleanup CFG, and both the present and empty paths merge immediately before adjacent
   `musttail` and `ret` instructions.
+- Function-top-level owned aggregate locals now consume the same active-owner stack as nested scopes. Mixed record,
+  choice, and `Maybe<T>` owners unwind in reverse lexical order before a guaranteed tail call instead of falling
+  through to cleanup grouped by aggregate category.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

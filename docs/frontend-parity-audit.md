@@ -4836,3 +4836,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   Compile-link-run coverage executes both present and empty values; IR coverage proves argument evaluation,
   presence-gated payload cleanup, CFG merge, adjacent `musttail`, and `ret`. No compiler, syntax, or ABI change was
   required.
+- 2026-12-14: Function-top-level mixed owned aggregates now unwind in reverse lexical order before guaranteed scalar
+  tail calls. A regression fixture proves `Maybe`, choice, then record cleanup after argument evaluation and before
+  adjacent `musttail` and `ret`; transferred constructor inputs receive no duplicate cleanup. No syntax or ABI changed.

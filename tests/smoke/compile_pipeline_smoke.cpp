@@ -20880,7 +20880,7 @@ auto main() -> int {
                 constructor_indexed_member_path_sibling_move.ir_text,
                 "Outer",
                 "%sibling.addr",
-                outer_drop
+                main_start
             );
         assert(main_start != std::string::npos);
         assert(stale_first_values_cleanup == std::string::npos);
@@ -20889,7 +20889,7 @@ auto main() -> int {
         assert(stale_second_spare_cleanup == std::string::npos);
         assert(outer_drop != std::string::npos);
         assert(sibling_drop != std::string::npos);
-        assert(outer_drop < sibling_drop);
+        assert(sibling_drop < outer_drop);
     }
 
     {
@@ -21025,25 +21025,25 @@ auto main() -> int {
                 "%holder.items.element0.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const sibling_values_cleanup =
-            choice_constructor_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.values.dynamic_array_cleanup",
-                main_start
-            );
-        auto const sibling_spare_cleanup =
-            choice_constructor_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.spare.dynamic_array_cleanup",
-                sibling_values_cleanup
-            );
         auto const selected_values_cleanup =
             choice_constructor_indexed_member_path_move.ir_text.find(
                 "%selected.Some.item.values.choice_dynamic_array_cleanup",
-                sibling_spare_cleanup
+                main_start
             );
         auto const selected_spare_cleanup =
             choice_constructor_indexed_member_path_move.ir_text.find(
                 "%selected.Some.item.spare.choice_dynamic_array_cleanup",
                 selected_values_cleanup
+            );
+        auto const sibling_values_cleanup =
+            choice_constructor_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.values.dynamic_array_cleanup",
+                selected_spare_cleanup
+            );
+        auto const sibling_spare_cleanup =
+            choice_constructor_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.spare.dynamic_array_cleanup",
+                sibling_values_cleanup
             );
         auto const selected_final_deallocate =
             choice_constructor_indexed_member_path_move.ir_text.find(
@@ -21059,9 +21059,9 @@ auto main() -> int {
         assert(selected_values_cleanup != std::string::npos);
         assert(selected_spare_cleanup != std::string::npos);
         assert(selected_final_deallocate != std::string::npos);
-        assert(sibling_values_cleanup < sibling_spare_cleanup);
-        assert(sibling_spare_cleanup < selected_values_cleanup);
         assert(selected_values_cleanup < selected_spare_cleanup);
+        assert(selected_spare_cleanup < sibling_values_cleanup);
+        assert(sibling_values_cleanup < sibling_spare_cleanup);
         assert(selected_spare_cleanup < selected_final_deallocate);
     }
 
@@ -21096,25 +21096,25 @@ auto main() -> int {
                 "%holder.items.element1.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const selected_values_cleanup =
-            choice_constructor_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Some.item.values.choice_dynamic_array_cleanup",
-                main_start
-            );
-        auto const selected_spare_cleanup =
-            choice_constructor_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Some.item.spare.choice_dynamic_array_cleanup",
-                selected_values_cleanup
-            );
         auto const sibling_values_cleanup =
             choice_constructor_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Some.item.values.choice_dynamic_array_cleanup",
-                selected_spare_cleanup
+                main_start
             );
         auto const sibling_spare_cleanup =
             choice_constructor_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Some.item.spare.choice_dynamic_array_cleanup",
                 sibling_values_cleanup
+            );
+        auto const selected_values_cleanup =
+            choice_constructor_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Some.item.values.choice_dynamic_array_cleanup",
+                sibling_spare_cleanup
+            );
+        auto const selected_spare_cleanup =
+            choice_constructor_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Some.item.spare.choice_dynamic_array_cleanup",
+                selected_values_cleanup
             );
         assert(main_start != std::string::npos);
         assert(stale_first_values_cleanup == std::string::npos);
@@ -21125,9 +21125,9 @@ auto main() -> int {
         assert(selected_spare_cleanup != std::string::npos);
         assert(sibling_values_cleanup != std::string::npos);
         assert(sibling_spare_cleanup != std::string::npos);
-        assert(selected_values_cleanup < selected_spare_cleanup);
-        assert(selected_spare_cleanup < sibling_values_cleanup);
         assert(sibling_values_cleanup < sibling_spare_cleanup);
+        assert(sibling_spare_cleanup < selected_values_cleanup);
+        assert(selected_values_cleanup < selected_spare_cleanup);
     }
 
     {
@@ -21278,21 +21278,11 @@ auto main() -> int {
                 "%holder.items.element0.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const sibling_values_cleanup =
-            choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.values.dynamic_array_cleanup",
-                main_start
-            );
-        auto const sibling_spare_cleanup =
-            choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.spare.dynamic_array_cleanup",
-                sibling_values_cleanup
-            );
         auto const selected_payload_extract =
             choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
                 "%selected.Ready.item.values.choice_dynamic_array_cleanup.payload.value = "
                 "extractvalue { %record.Inner, i32 }",
-                sibling_spare_cleanup
+                main_start
             );
         auto const selected_values_cleanup =
             choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
@@ -21304,6 +21294,16 @@ auto main() -> int {
                 "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
                 selected_values_cleanup
             );
+        auto const sibling_values_cleanup =
+            choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.values.dynamic_array_cleanup",
+                selected_spare_cleanup
+            );
+        auto const sibling_spare_cleanup =
+            choice_constructor_multi_payload_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.spare.dynamic_array_cleanup",
+                sibling_values_cleanup
+            );
         assert(main_start != std::string::npos);
         assert(scalar_payload != std::string::npos);
         assert(moved_source_values_cleanup == std::string::npos);
@@ -21313,10 +21313,10 @@ auto main() -> int {
         assert(selected_payload_extract != std::string::npos);
         assert(selected_values_cleanup != std::string::npos);
         assert(selected_spare_cleanup != std::string::npos);
-        assert(sibling_values_cleanup < sibling_spare_cleanup);
-        assert(sibling_spare_cleanup < selected_payload_extract);
         assert(selected_payload_extract < selected_values_cleanup);
         assert(selected_values_cleanup < selected_spare_cleanup);
+        assert(selected_spare_cleanup < sibling_values_cleanup);
+        assert(sibling_values_cleanup < sibling_spare_cleanup);
     }
 
     {
@@ -21345,21 +21345,11 @@ auto main() -> int {
                 "%holder.items.element0.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const sibling_values_cleanup =
-            choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.values.dynamic_array_cleanup",
-                main_start
-            );
-        auto const sibling_spare_cleanup =
-            choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.spare.dynamic_array_cleanup",
-                sibling_values_cleanup
-            );
         auto const selected_payload_extract =
             choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
                 "%selected.Ready.item.values.choice_dynamic_array_cleanup.payload.value = "
                 "extractvalue { i32, %record.Inner }",
-                sibling_spare_cleanup
+                main_start
             );
         auto const selected_values_cleanup =
             choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
@@ -21371,6 +21361,16 @@ auto main() -> int {
                 "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
                 selected_values_cleanup
             );
+        auto const sibling_values_cleanup =
+            choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.values.dynamic_array_cleanup",
+                selected_spare_cleanup
+            );
+        auto const sibling_spare_cleanup =
+            choice_constructor_multi_payload_second_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.spare.dynamic_array_cleanup",
+                sibling_values_cleanup
+            );
         assert(main_start != std::string::npos);
         assert(scalar_payload != std::string::npos);
         assert(moved_source_values_cleanup == std::string::npos);
@@ -21380,10 +21380,10 @@ auto main() -> int {
         assert(selected_payload_extract != std::string::npos);
         assert(selected_values_cleanup != std::string::npos);
         assert(selected_spare_cleanup != std::string::npos);
-        assert(sibling_values_cleanup < sibling_spare_cleanup);
-        assert(sibling_spare_cleanup < selected_payload_extract);
         assert(selected_payload_extract < selected_values_cleanup);
         assert(selected_values_cleanup < selected_spare_cleanup);
+        assert(selected_spare_cleanup < sibling_values_cleanup);
+        assert(sibling_values_cleanup < sibling_spare_cleanup);
     }
 
     {
@@ -21417,25 +21417,25 @@ auto main() -> int {
                 "%holder.items.element1.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const selected_values_cleanup =
-            choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Ready.item.values.choice_dynamic_array_cleanup",
-                main_start
-            );
-        auto const selected_spare_cleanup =
-            choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
-                selected_values_cleanup
-            );
         auto const sibling_values_cleanup =
             choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Ready.item.values.choice_dynamic_array_cleanup",
-                selected_spare_cleanup
+                main_start
             );
         auto const sibling_spare_cleanup =
             choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Ready.item.spare.choice_dynamic_array_cleanup",
                 sibling_values_cleanup
+            );
+        auto const selected_values_cleanup =
+            choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Ready.item.values.choice_dynamic_array_cleanup",
+                sibling_spare_cleanup
+            );
+        auto const selected_spare_cleanup =
+            choice_constructor_multi_payload_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
+                selected_values_cleanup
             );
         assert(main_start != std::string::npos);
         assert(stale_first_values_cleanup == std::string::npos);
@@ -21446,9 +21446,9 @@ auto main() -> int {
         assert(selected_spare_cleanup != std::string::npos);
         assert(sibling_values_cleanup != std::string::npos);
         assert(sibling_spare_cleanup != std::string::npos);
-        assert(selected_values_cleanup < selected_spare_cleanup);
-        assert(selected_spare_cleanup < sibling_values_cleanup);
         assert(sibling_values_cleanup < sibling_spare_cleanup);
+        assert(sibling_spare_cleanup < selected_values_cleanup);
+        assert(selected_values_cleanup < selected_spare_cleanup);
     }
 
     {
@@ -21482,25 +21482,25 @@ auto main() -> int {
                 "%holder.items.element1.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const selected_values_cleanup =
-            choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Ready.item.values.choice_dynamic_array_cleanup",
-                main_start
-            );
-        auto const selected_spare_cleanup =
-            choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
-                selected_values_cleanup
-            );
         auto const sibling_values_cleanup =
             choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Ready.item.values.choice_dynamic_array_cleanup",
-                selected_spare_cleanup
+                main_start
             );
         auto const sibling_spare_cleanup =
             choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Ready.item.spare.choice_dynamic_array_cleanup",
                 sibling_values_cleanup
+            );
+        auto const selected_values_cleanup =
+            choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Ready.item.values.choice_dynamic_array_cleanup",
+                sibling_spare_cleanup
+            );
+        auto const selected_spare_cleanup =
+            choice_constructor_multi_payload_second_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Ready.item.spare.choice_dynamic_array_cleanup",
+                selected_values_cleanup
             );
         assert(main_start != std::string::npos);
         assert(stale_first_values_cleanup == std::string::npos);
@@ -21511,9 +21511,9 @@ auto main() -> int {
         assert(selected_spare_cleanup != std::string::npos);
         assert(sibling_values_cleanup != std::string::npos);
         assert(sibling_spare_cleanup != std::string::npos);
-        assert(selected_values_cleanup < selected_spare_cleanup);
-        assert(selected_spare_cleanup < sibling_values_cleanup);
         assert(sibling_values_cleanup < sibling_spare_cleanup);
+        assert(sibling_spare_cleanup < selected_values_cleanup);
+        assert(selected_values_cleanup < selected_spare_cleanup);
     }
 
     {
@@ -21649,20 +21649,10 @@ auto main() -> int {
                 "%holder.items.element0.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const sibling_values_cleanup =
-            choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.values.dynamic_array_cleanup",
-                main_start
-            );
-        auto const sibling_spare_cleanup =
-            choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
-                "%holder.items.element1.spare.dynamic_array_cleanup",
-                sibling_values_cleanup
-            );
         auto const primary_tag_check =
             choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
                 "%selected.Primary.item.values.choice_dynamic_array_cleanup",
-                sibling_spare_cleanup
+                main_start
             );
         auto const secondary_tag_check =
             choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
@@ -21673,6 +21663,16 @@ auto main() -> int {
             choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
                 "%selected.Secondary.item.spare.choice_dynamic_array_cleanup",
                 secondary_tag_check
+            );
+        auto const sibling_values_cleanup =
+            choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.values.dynamic_array_cleanup",
+                secondary_spare_cleanup
+            );
+        auto const sibling_spare_cleanup =
+            choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
+                "%holder.items.element1.spare.dynamic_array_cleanup",
+                sibling_values_cleanup
             );
         auto const secondary_final_deallocate =
             choice_constructor_multi_variant_indexed_member_path_move.ir_text.find(
@@ -21690,10 +21690,10 @@ auto main() -> int {
         assert(secondary_tag_check != std::string::npos);
         assert(secondary_spare_cleanup != std::string::npos);
         assert(secondary_final_deallocate != std::string::npos);
-        assert(sibling_values_cleanup < sibling_spare_cleanup);
-        assert(sibling_spare_cleanup < primary_tag_check);
         assert(primary_tag_check < secondary_tag_check);
         assert(secondary_tag_check < secondary_spare_cleanup);
+        assert(secondary_spare_cleanup < sibling_values_cleanup);
+        assert(sibling_values_cleanup < sibling_spare_cleanup);
         assert(secondary_spare_cleanup < secondary_final_deallocate);
     }
 
@@ -21728,25 +21728,25 @@ auto main() -> int {
                 "%holder.items.element1.spare.dynamic_array_cleanup",
                 main_start
             );
-        auto const selected_values_cleanup =
-            choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Secondary.item.values.choice_dynamic_array_cleanup",
-                main_start
-            );
-        auto const selected_spare_cleanup =
-            choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
-                "%selected.Secondary.item.spare.choice_dynamic_array_cleanup",
-                selected_values_cleanup
-            );
         auto const sibling_values_cleanup =
             choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Primary.item.values.choice_dynamic_array_cleanup",
-                selected_spare_cleanup
+                main_start
             );
         auto const sibling_spare_cleanup =
             choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
                 "%sibling.Primary.item.spare.choice_dynamic_array_cleanup",
                 sibling_values_cleanup
+            );
+        auto const selected_values_cleanup =
+            choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Secondary.item.values.choice_dynamic_array_cleanup",
+                sibling_spare_cleanup
+            );
+        auto const selected_spare_cleanup =
+            choice_constructor_multi_variant_indexed_member_path_sibling_move.ir_text.find(
+                "%selected.Secondary.item.spare.choice_dynamic_array_cleanup",
+                selected_values_cleanup
             );
         assert(main_start != std::string::npos);
         assert(moved_first_values_cleanup == std::string::npos);
@@ -21757,9 +21757,9 @@ auto main() -> int {
         assert(selected_spare_cleanup != std::string::npos);
         assert(sibling_values_cleanup != std::string::npos);
         assert(sibling_spare_cleanup != std::string::npos);
-        assert(selected_values_cleanup < selected_spare_cleanup);
-        assert(selected_spare_cleanup < sibling_values_cleanup);
         assert(sibling_values_cleanup < sibling_spare_cleanup);
+        assert(sibling_spare_cleanup < selected_values_cleanup);
+        assert(selected_values_cleanup < selected_spare_cleanup);
     }
 
     auto dynamic_array_owned_element_assignment_rhs_reuse_path =
