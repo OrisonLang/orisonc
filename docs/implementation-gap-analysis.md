@@ -365,3 +365,7 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Tag-sensitive direct choice cleanup now has guaranteed scalar tail-call coverage for both active and empty variants.
   Tail arguments evaluate before the cleanup branch, whose merge leads directly to adjacent `musttail` and `ret`.
 - Next, audit presence-sensitive `Maybe<DynamicArray<T>>` cleanup before a guaranteed scalar tail call.
+- Presence-sensitive direct `Maybe<DynamicArray<T>>` cleanup now has guaranteed scalar tail-call coverage for both
+  present and empty values. Tail arguments evaluate before the cleanup branch, whose merge leads directly to adjacent
+  `musttail` and `ret`.
+- Next, audit reverse lexical ordering across multiple automatic owned locals before one guaranteed scalar tail call.

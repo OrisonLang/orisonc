@@ -4832,3 +4832,7 @@ This file tracks which source-language frontend slices are reflected in the curr
   `DynamicArray<UInt32>` payload. Compile-link-run coverage executes both active and empty variants; IR coverage proves
   argument evaluation, tag-gated payload cleanup, CFG merge, adjacent `musttail`, and `ret`. No compiler, syntax, or
   ABI change was required.
+- 2026-12-14: Guaranteed scalar tail returns already compose with direct local `Maybe<DynamicArray<UInt32>>` values.
+  Compile-link-run coverage executes both present and empty values; IR coverage proves argument evaluation,
+  presence-gated payload cleanup, CFG merge, adjacent `musttail`, and `ret`. No compiler, syntax, or ABI change was
+  required.

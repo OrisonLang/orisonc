@@ -10979,6 +10979,97 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
 
+    auto tail_call_owned_maybe_cleanup_path =
+        fixtures / "tail_call_owned_maybe_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_maybe_cleanup_path);
+    auto tail_call_owned_maybe_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_owned_maybe_cleanup_path.string()
+    );
+    auto tail_owned_maybe_some = tail_call_owned_maybe_cleanup_ir.find(
+        "define i32 @forward_some"
+    );
+    auto tail_owned_maybe_empty = tail_call_owned_maybe_cleanup_ir.find(
+        "define i32 @forward_empty",
+        tail_owned_maybe_some
+    );
+    auto tail_owned_maybe_main = tail_call_owned_maybe_cleanup_ir.find(
+        "define i32 @main",
+        tail_owned_maybe_empty
+    );
+    assert(tail_owned_maybe_some != std::string::npos);
+    assert(tail_owned_maybe_empty != std::string::npos);
+    assert(tail_owned_maybe_main != std::string::npos);
+
+    auto tail_owned_maybe_some_ir = tail_call_owned_maybe_cleanup_ir.substr(
+        tail_owned_maybe_some,
+        tail_owned_maybe_empty - tail_owned_maybe_some
+    );
+    auto tail_owned_maybe_some_argument = tail_owned_maybe_some_ir.find("add i32 ");
+    auto tail_owned_maybe_some_presence = tail_owned_maybe_some_ir.find(
+        ".is_some = extractvalue { i1, { ptr, i64, i64 } }"
+    );
+    auto tail_owned_maybe_some_cleanup = tail_owned_maybe_some_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_owned_maybe_some_presence
+    );
+    auto tail_owned_maybe_some_call = tail_owned_maybe_some_ir.find(
+        "musttail call i32 @target(i32 "
+    );
+    auto tail_owned_maybe_some_return = tail_owned_maybe_some_ir.find(
+        "ret i32 ",
+        tail_owned_maybe_some_call
+    );
+    assert(tail_owned_maybe_some_argument != std::string::npos);
+    assert(tail_owned_maybe_some_presence != std::string::npos);
+    assert(tail_owned_maybe_some_cleanup != std::string::npos);
+    assert(tail_owned_maybe_some_call != std::string::npos);
+    assert(tail_owned_maybe_some_return != std::string::npos);
+    assert(tail_owned_maybe_some_argument < tail_owned_maybe_some_presence);
+    assert(tail_owned_maybe_some_presence < tail_owned_maybe_some_cleanup);
+    assert(tail_owned_maybe_some_cleanup < tail_owned_maybe_some_call);
+    assert(tail_owned_maybe_some_call < tail_owned_maybe_some_return);
+    assert(
+        occurrence_count(
+            tail_owned_maybe_some_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+
+    auto tail_owned_maybe_empty_ir = tail_call_owned_maybe_cleanup_ir.substr(
+        tail_owned_maybe_empty,
+        tail_owned_maybe_main - tail_owned_maybe_empty
+    );
+    auto tail_owned_maybe_empty_argument = tail_owned_maybe_empty_ir.find("add i32 ");
+    auto tail_owned_maybe_empty_presence = tail_owned_maybe_empty_ir.find(
+        ".is_some = extractvalue { i1, { ptr, i64, i64 } }"
+    );
+    auto tail_owned_maybe_empty_cleanup = tail_owned_maybe_empty_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_owned_maybe_empty_presence
+    );
+    auto tail_owned_maybe_empty_call = tail_owned_maybe_empty_ir.find(
+        "musttail call i32 @target(i32 "
+    );
+    auto tail_owned_maybe_empty_return = tail_owned_maybe_empty_ir.find(
+        "ret i32 ",
+        tail_owned_maybe_empty_call
+    );
+    assert(tail_owned_maybe_empty_argument != std::string::npos);
+    assert(tail_owned_maybe_empty_presence != std::string::npos);
+    assert(tail_owned_maybe_empty_cleanup != std::string::npos);
+    assert(tail_owned_maybe_empty_call != std::string::npos);
+    assert(tail_owned_maybe_empty_return != std::string::npos);
+    assert(tail_owned_maybe_empty_argument < tail_owned_maybe_empty_presence);
+    assert(tail_owned_maybe_empty_presence < tail_owned_maybe_empty_cleanup);
+    assert(tail_owned_maybe_empty_cleanup < tail_owned_maybe_empty_call);
+    assert(tail_owned_maybe_empty_call < tail_owned_maybe_empty_return);
+    assert(
+        occurrence_count(
+            tail_owned_maybe_empty_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

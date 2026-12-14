@@ -379,6 +379,9 @@ inventing semantics outside the spec/tour.
 - Direct local choices retain their inline tag-sensitive payload cleanup path. Guaranteed scalar tail returns evaluate
   arguments first, branch around payload cleanup for inactive variants, merge the cleanup CFG, and then emit adjacent
   `musttail` and `ret` instructions without exposing cleanup syntax in source.
+- Direct local `Maybe<DynamicArray<T>>` values retain their inline presence-sensitive payload cleanup path. Guaranteed
+  scalar tail returns evaluate arguments first, branch around payload cleanup for empty values, merge the cleanup CFG,
+  and then emit adjacent `musttail` and `ret` instructions without exposing cleanup syntax in source.
 
 ## Consequences
 

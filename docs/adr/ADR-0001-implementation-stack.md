@@ -604,6 +604,9 @@ analysis, and lowering components.
 - Guaranteed scalar tail calls compose with direct local choices carrying owned DynamicArray payloads. Argument
   evaluation precedes the inline tag-sensitive cleanup CFG, and both the active and empty variants merge immediately
   before adjacent `musttail` and `ret` instructions.
+- Guaranteed scalar tail calls compose with direct local `Maybe<DynamicArray<T>>` values. Argument evaluation precedes
+  the inline presence-sensitive cleanup CFG, and both the present and empty paths merge immediately before adjacent
+  `musttail` and `ret` instructions.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
