@@ -1,0 +1,16 @@
+package tests.tail_call_owned_record_cleanup
+
+record BufferBox
+    public values: DynamicArray<UInt32>
+
+function target(value: UInt32) -> UInt32
+    value
+
+function forward(value: UInt32) -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    var box: BufferBox = BufferBox(values)
+    return tail target(box.values[0] + 1 as UInt32)
+
+function main() -> UInt32
+    forward(41 as UInt32) - 42 as UInt32

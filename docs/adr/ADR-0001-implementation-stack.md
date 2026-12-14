@@ -598,6 +598,9 @@ analysis, and lowering components.
 - Guaranteed scalar tail calls now separate argument evaluation from call emission. Lowering evaluates arguments,
   replays function-return cleanup, then emits the planned LLVM `musttail` instruction immediately before `ret`.
   Ordinary and guard-failure returns share this ordering without adding source syntax or changing the ABI.
+- Guaranteed scalar tail calls also compose with compiler-derived owned record cleanup. Lowering evaluates aggregate
+  projections used by tail-call arguments, calls the package-qualified generated record cleanup exactly once, clears
+  the local record, and keeps `musttail` immediately before `ret`.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

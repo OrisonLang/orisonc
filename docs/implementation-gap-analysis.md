@@ -358,3 +358,7 @@ This note is an implementation snapshot. It does not define language syntax or s
   task handles are destroyed next, deferred cleanup follows, and `musttail` remains adjacent to `ret`.
 - Next, audit automatic owned aggregate cleanup before a guaranteed scalar tail call without returning to the
   saturated DynamicArray recurrence matrix.
+- Automatic owned record cleanup now has guaranteed scalar tail-call coverage. Tail arguments evaluate before one
+  generated record cleanup and record clearing, followed by adjacent `musttail` and `ret`.
+- Next, audit a tag-sensitive owned choice or presence-sensitive `Maybe<T>` cleanup before a guaranteed scalar tail
+  call, reusing the same cleanup ordering without expanding source syntax.

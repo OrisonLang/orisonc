@@ -10839,6 +10839,50 @@ auto main(int argc, char** argv) -> int {
     assert(occurrence_count(tail_guard_ir, "call void @cleanup(i32 %value)") == 1);
     assert(occurrence_count(tail_guard_ir, "musttail call i32 @target(i32 ") == 2);
 
+    auto tail_call_owned_record_cleanup_path =
+        fixtures / "tail_call_owned_record_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_record_cleanup_path);
+    auto tail_call_owned_record_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_owned_record_cleanup_path.string()
+    );
+    auto tail_owned_record_forward = tail_call_owned_record_cleanup_ir.find(
+        "define i32 @forward"
+    );
+    auto tail_owned_record_main = tail_call_owned_record_cleanup_ir.find(
+        "define i32 @main",
+        tail_owned_record_forward
+    );
+    assert(tail_owned_record_forward != std::string::npos);
+    assert(tail_owned_record_main != std::string::npos);
+    auto tail_owned_record_forward_ir = tail_call_owned_record_cleanup_ir.substr(
+        tail_owned_record_forward,
+        tail_owned_record_main - tail_owned_record_forward
+    );
+    auto tail_owned_record_argument = tail_owned_record_forward_ir.find("add i32 ");
+    auto tail_owned_record_cleanup = tail_owned_record_forward_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox"
+    );
+    auto tail_owned_record_call = tail_owned_record_forward_ir.find(
+        "musttail call i32 @target(i32 "
+    );
+    auto tail_owned_record_return = tail_owned_record_forward_ir.find(
+        "ret i32 ",
+        tail_owned_record_call
+    );
+    assert(tail_owned_record_argument != std::string::npos);
+    assert(tail_owned_record_cleanup != std::string::npos);
+    assert(tail_owned_record_call != std::string::npos);
+    assert(tail_owned_record_return != std::string::npos);
+    assert(tail_owned_record_argument < tail_owned_record_cleanup);
+    assert(tail_owned_record_cleanup < tail_owned_record_call);
+    assert(tail_owned_record_call < tail_owned_record_return);
+    assert(
+        occurrence_count(
+            tail_owned_record_forward_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 1
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",
