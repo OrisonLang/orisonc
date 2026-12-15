@@ -343,6 +343,9 @@ void test_foreign_export_success() {
         output << "public foreign \"c\" as \"device_init\"\n";
         output << "function initialize_device() -> Int32\n";
         output << "    return 0\n";
+        output << "public foreign \"c\"\n";
+        output << "unsafe function read_word(source: Pointer<UInt32>) -> UInt32\n";
+        output << "    return raw_read(source)\n";
     }
 
     auto source_file = orison::source::SourceFile::read(path);
@@ -352,11 +355,15 @@ void test_foreign_export_success() {
     auto result = parser.parse(*source_file);
 
     assert(!result.diagnostics.has_errors());
-    assert(result.module.foreign_exports.size() == 1);
+    assert(result.module.foreign_exports.size() == 2);
     assert(result.module.foreign_exports.front().abi == "\"c\"");
     assert(result.module.foreign_exports.front().external_name == "\"device_init\"");
     assert(result.module.foreign_exports.front().function.name == "initialize_device");
     assert(result.module.foreign_exports.front().function.body_statements.size() == 1);
+    assert(!result.module.foreign_exports.front().function.is_unsafe);
+    assert(result.module.foreign_exports[1].external_name.empty());
+    assert(result.module.foreign_exports[1].function.name == "read_word");
+    assert(result.module.foreign_exports[1].function.is_unsafe);
 }
 
 void test_foreign_import_failure() {

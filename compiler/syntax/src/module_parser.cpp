@@ -1892,13 +1892,20 @@ private:
             skip_newlines();
         }
 
+        auto is_unsafe = false;
+        if (is(TokenKind::keyword_unsafe)) {
+            is_unsafe = true;
+            advance();
+        }
+
         auto maybe_signature = parse_function_signature(result, "foreign export requires a function declaration");
         if (!maybe_signature.has_value()) {
             skip_to_next_top_level();
             return;
         }
 
-        auto maybe_function = parse_function_body(result, std::move(*maybe_signature), Visibility::public_visibility);
+        auto maybe_function =
+            parse_function_body(result, std::move(*maybe_signature), Visibility::public_visibility, is_unsafe);
         if (!maybe_function.has_value()) {
             skip_to_next_top_level();
             return;

@@ -244,6 +244,8 @@ analysis, and lowering components.
   `volatile_read` emit loads, `raw_write` and `volatile_write` emit stores, `volatile_*` marks the access volatile,
   and `raw_offset` emits `getelementptr` when the source is a known `Pointer<T>`. `Address` operands are converted to
   `ptr` at the use site with `inttoptr`.
+- Foreign export parsing consumes the documented `unsafe` function modifier and preserves it on the exported function
+  AST. This allows exported raw-memory functions to pass through ordinary unsafe validation and lowering.
 - Lowering context now collects record field layout metadata from parsed records, preserving field order, source type
   names, supported LLVM field types, and canonical named LLVM struct type names. Non-generic records whose fields all
   have supported LLVM types are emitted as named LLVM structs, and `address_of(pointer.field)` plus chained record-field

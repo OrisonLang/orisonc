@@ -4860,3 +4860,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: The C export host boundary now covers `Bool`, `Byte`, `Address`, `Pointer<T>`, and `Unit` through a
   separately compiled C++ caller. `Char` exports remain rejected since the protected language documents define no
   width or C ABI representation. No compiler or syntax change was required.
+- 2026-12-15: The foreign-export parser now accepts the EBNF-defined `unsafe function` modifier and retains it in the
+  AST. Compile-link-run coverage proves exported `raw_read` and `raw_write` against caller-owned `UInt32` storage.
+  No syntax or ABI changed.

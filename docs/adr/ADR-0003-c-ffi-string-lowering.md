@@ -67,6 +67,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `Float32`, and `Float64`. The 128-bit integer types use LLVM `i128` and the host compiler's matching C ABI extension.
 - Host-call coverage also validates `Bool`, `Byte`, `Address`, `Pointer<T>`, and `Unit` as LLVM `i1`, `i8`, `i64`,
   `ptr`, and `void`. `Char` exports remain rejected until the language defines their width and C ABI representation.
+- Unsafe fixed exports accept typed pointer parameters. Separately compiled host coverage validates `raw_read` and
+  `raw_write` through LLVM load/store emission and host-visible mutation.
 
 ## Follow-up work
 

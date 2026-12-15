@@ -1,0 +1,9 @@
+package tests.foreign_export_pointer_memory_host_call
+
+public foreign "c"
+unsafe function read_word(source: Pointer<UInt32>) -> UInt32
+    raw_read(source)
+
+public foreign "c"
+unsafe function write_word(destination: Pointer<UInt32>, value: UInt32) -> Unit
+    raw_write(destination, value)
