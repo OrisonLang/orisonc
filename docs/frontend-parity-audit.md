@@ -4898,3 +4898,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Scalar C exports already compose with local choice construction and constructor-pattern switching. IR
   and separately compiled host coverage validate payload and payload-free variants while the foreign ABI remains
   scalar-only. No compiler, syntax, or ABI change was required.
+- 2026-12-15: Runtime-indexed local fixed arrays in scalar C exports now include the required bounds-failure runtime
+  declaration. IR and separately compiled host coverage validate first, middle, and final element selection while the
+  foreign ABI remains scalar-only. No syntax or ABI change was required.

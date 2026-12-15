@@ -818,6 +818,69 @@ auto main() -> int {
     );
     assert_successful_command(local_choice_caller_executable.string());
 
+    auto local_fixed_array_index_export_path =
+        fixtures / "foreign_export_local_fixed_array_index_host_call.or";
+    auto local_fixed_array_index_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + local_fixed_array_index_export_path.string(),
+        0
+    );
+    assert(
+        local_fixed_array_index_export_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        local_fixed_array_index_export_ir.find(
+            "define i32 @select_value(i32 %first, i32 %middle, i32 %last, i64 %index)"
+        ) != std::string::npos
+    );
+    assert(
+        local_fixed_array_index_export_ir.find("icmp ult i64 %index, 3") !=
+        std::string::npos
+    );
+    assert(
+        local_fixed_array_index_export_ir.find("getelementptr [3 x i32]") !=
+        std::string::npos
+    );
+    assert(
+        local_fixed_array_index_export_ir.find(
+            "call void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+
+    auto local_fixed_array_index_export_object =
+        smoke_temp_root / "foreign_export_local_fixed_array_index_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + local_fixed_array_index_export_path.string() +
+        " -o " + local_fixed_array_index_export_object.string()
+    );
+    auto local_fixed_array_index_caller_source =
+        smoke_temp_root / "foreign_export_local_fixed_array_index_caller.cpp";
+    {
+        std::ofstream output(local_fixed_array_index_caller_source);
+        assert(output.is_open());
+        output << "#include <cstddef>\n";
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t select_value(\n";
+        output << "    std::uint32_t, std::uint32_t, std::uint32_t, std::size_t\n";
+        output << ");\n";
+        output << "int main() {\n";
+        output << "    if (select_value(3, 5, 8, 0) != 3) return 1;\n";
+        output << "    if (select_value(3, 5, 8, 1) != 5) return 2;\n";
+        output << "    return select_value(3, 5, 8, 2) == 8 ? 0 : 3;\n";
+        output << "}\n";
+    }
+    auto local_fixed_array_index_caller_executable =
+        smoke_temp_root / "foreign_export_local_fixed_array_index_caller";
+    auto runtime_library =
+        std::filesystem::current_path().parent_path() / "runtime" / "liborison_runtime_concurrency.a";
+    assert_successful_command(
+        "c++ -std=c++23 " + local_fixed_array_index_caller_source.string() + " " +
+        local_fixed_array_index_export_object.string() + " " + runtime_library.string() +
+        " -o " + local_fixed_array_index_caller_executable.string()
+    );
+    assert_successful_command(local_fixed_array_index_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

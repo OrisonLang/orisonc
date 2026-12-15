@@ -1,0 +1,6 @@
+package tests.foreign_export_local_fixed_array_index_host_call
+
+public foreign "c"
+function select_value(first: UInt32, middle: UInt32, last: UInt32, index: UIntSize) -> UInt32
+    let values: Array<UInt32, 3> = [first, middle, last]
+    values[index]

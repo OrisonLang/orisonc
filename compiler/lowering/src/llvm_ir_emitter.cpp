@@ -3146,6 +3146,11 @@ auto has_runtime_fixed_array_index_read(
             return true;
         }
     }
+    for (auto const& foreign_export : module.foreign_exports) {
+        if (has_runtime_fixed_array_index_read(foreign_export.function, module.choices, context)) {
+            return true;
+        }
+    }
     for (auto const& implementation : module.implementations) {
         for (auto const& method : implementation.methods) {
             if (has_runtime_fixed_array_index_read(method, module.choices, context)) {

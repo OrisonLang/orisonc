@@ -93,6 +93,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   order construction and both field indexes while the foreign ABI remains scalar-only.
 - Scalar exports compose with local choice construction and constructor-pattern switching. Host coverage validates
   payload and payload-free variants while the foreign ABI remains scalar-only.
+- Scalar exports compose with runtime-indexed local fixed arrays. Runtime-operation discovery includes foreign export
+  bodies so bounds-failure declarations accompany generated checks while the foreign ABI remains scalar-only.
 
 ## Follow-up work
 
