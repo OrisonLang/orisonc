@@ -564,6 +564,50 @@ auto main() -> int {
     );
     assert_successful_command(fixed_array_for_caller_executable.string());
 
+    auto fixed_array_for_return_export_path =
+        fixtures / "foreign_export_fixed_array_for_early_return_host_call.or";
+    auto fixed_array_for_return_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + fixed_array_for_return_export_path.string(),
+        0
+    );
+    assert(
+        fixed_array_for_return_export_ir.find(
+            "define i32 @find_selected(i32 %target, i32 %fallback)"
+        ) != std::string::npos
+    );
+    assert(fixed_array_for_return_export_ir.find("for.iteration.0.0") != std::string::npos);
+    assert(fixed_array_for_return_export_ir.find("for.iteration.0.2") != std::string::npos);
+    assert(fixed_array_for_return_export_ir.find("ret i32 %tmp") != std::string::npos);
+    assert(fixed_array_for_return_export_ir.find("ret i32 %fallback") != std::string::npos);
+
+    auto fixed_array_for_return_export_object =
+        smoke_temp_root / "foreign_export_fixed_array_for_early_return_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + fixed_array_for_return_export_path.string() +
+        " -o " + fixed_array_for_return_export_object.string()
+    );
+    auto fixed_array_for_return_caller_source =
+        smoke_temp_root / "foreign_export_fixed_array_for_early_return_caller.cpp";
+    {
+        std::ofstream output(fixed_array_for_return_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t find_selected(std::uint32_t, std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (find_selected(4, 31) != 14) return 1;\n";
+        output << "    if (find_selected(9, 31) != 19) return 2;\n";
+        output << "    return find_selected(5, 31) == 31 ? 0 : 3;\n";
+        output << "}\n";
+    }
+    auto fixed_array_for_return_caller_executable =
+        smoke_temp_root / "foreign_export_fixed_array_for_early_return_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + fixed_array_for_return_caller_source.string() + " " +
+        fixed_array_for_return_export_object.string() + " -o " +
+        fixed_array_for_return_caller_executable.string()
+    );
+    assert_successful_command(fixed_array_for_return_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

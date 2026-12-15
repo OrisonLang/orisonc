@@ -1,0 +1,9 @@
+package tests.foreign_export_fixed_array_for_early_return_host_call
+
+public foreign "c"
+function find_selected(target: UInt32, fallback: UInt32) -> UInt32
+    for item in [4 as UInt32, 7 as UInt32, 9 as UInt32]
+        if item == target
+            return item + 10 as UInt32
+
+    fallback

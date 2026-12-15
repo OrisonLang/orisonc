@@ -410,3 +410,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Scalar C exports already compose inline fixed-array `for` iteration, `continue`, and `break` without widening the
   foreign ABI surface.
 - Next, audit early returns from fixed-array `for` iteration inside scalar C exports.
+- Scalar C exports already compose early returns from inline fixed-array `for` iteration and exhausted-loop fallback.
+- Next, audit helper-returned fixed-array iteration inside scalar C exports.

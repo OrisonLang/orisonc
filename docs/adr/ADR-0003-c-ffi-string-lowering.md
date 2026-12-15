@@ -83,6 +83,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `continue`, and `break` paths through a finite `repeat` loop.
 - Scalar exports reuse inline fixed-array `for` lowering. Host coverage executes every selected element plus
   `continue` and `break` paths without exposing an aggregate through the C ABI.
+- Scalar exports also reuse early-return lowering from inline fixed-array `for` bodies. Host coverage executes first-
+  and final-element returns plus the exhausted-loop fallback.
 
 ## Follow-up work
 
