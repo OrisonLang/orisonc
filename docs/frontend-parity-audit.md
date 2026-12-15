@@ -4851,3 +4851,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: Fixed non-generic `public foreign "c"` functions now emit production definitions under their declared
   default or explicit external symbols. Compile-link-run coverage proves an exported `main`, a call to a second
   exported scalar function, export-body string collection, and a clear lowering rejection for generic exports.
+- 2026-12-14: A separately compiled C++ `extern "C"` caller now links directly against an Orison object containing
+  both a default-name scalar export and an explicitly aliased scalar export. The linked host executable runs without
+  an Orison entry point or compiler change.

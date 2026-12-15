@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -91,6 +92,28 @@ auto main() -> int {
         generic_foreign_export_output.find("generic foreign exports are not supported by lowering") !=
         std::string::npos
     );
+
+    auto host_export_path = fixtures / "foreign_export_host_call.or";
+    auto host_export_object = smoke_temp_root / "foreign_export_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + host_export_path.string() +
+        " -o " + host_export_object.string()
+    );
+    auto host_caller_source = smoke_temp_root / "foreign_export_host_caller.cpp";
+    {
+        std::ofstream output(host_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::int32_t ffi_add(std::int32_t, std::int32_t);\n";
+        output << "extern \"C\" std::int32_t device_init();\n";
+        output << "int main() { return ffi_add(device_init(), 2) == 42 ? 0 : 1; }\n";
+    }
+    auto host_caller_executable = smoke_temp_root / "foreign_export_host_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + host_caller_source.string() + " " + host_export_object.string() +
+        " -o " + host_caller_executable.string()
+    );
+    assert_successful_command(host_caller_executable.string());
 
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";

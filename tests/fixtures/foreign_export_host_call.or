@@ -1,0 +1,9 @@
+package tests.foreign_export_host_call
+
+public foreign "c"
+function ffi_add(left: Int32, right: Int32) -> Int32
+    left + right
+
+public foreign "c" as "device_init"
+function initialize_device() -> Int32
+    40 as Int32

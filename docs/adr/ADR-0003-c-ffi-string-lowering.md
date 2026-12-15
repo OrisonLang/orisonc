@@ -61,6 +61,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   future work.
 - The validated export slice is fixed and non-generic. Broader aggregate ABI classification and generic export
   instantiation remain outside this decision.
+- Default and explicitly aliased scalar export symbols link from separately compiled C++ `extern "C"` callers without
+  an Orison-defined entry point in the producer object.
 
 ## Follow-up work
 

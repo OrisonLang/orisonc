@@ -381,3 +381,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - The 2026-12-14 grammar/tour refresh found no syntax divergence. Fixed non-generic C exports were the selected bounded
   gap and now emit default or aliased external symbols through the production object/link/run path.
 - Next, validate direct host calls into a non-entry exported scalar symbol from a separate object.
+- Separately compiled C++ host code now links and calls default-name and explicitly aliased scalar exports from an
+  Orison object. No compiler change was required.
+- Next, validate signed, unsigned, width-specific, and floating-point scalar exports through the same host boundary.
