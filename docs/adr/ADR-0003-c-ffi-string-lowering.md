@@ -77,6 +77,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   plus default value-pattern `switch` arms.
 - Fixed exports also reuse guard failure return lowering. Host coverage executes the early fallback return and the
   successful final-value path.
+- Fixed exports reuse bounded scalar loop lowering. Host coverage executes zero-iteration, exhaustion, `continue`, and
+  `break` paths through a finite `while` loop.
 
 ## Follow-up work
 

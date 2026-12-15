@@ -4874,3 +4874,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   explicit plus default value-pattern `switch` arms. No compiler, syntax, or ABI change was required.
 - 2026-12-15: Fixed C exports already reuse guard failure return lowering. IR and separately compiled host coverage
   execute the early fallback return and successful final-value path. No compiler, syntax, or ABI change was required.
+- 2026-12-15: Fixed C exports already reuse bounded scalar `while`, `continue`, and `break` lowering. IR and separately
+  compiled host coverage execute zero-iteration, exhaustion, continue, and break paths. No compiler, syntax, or ABI
+  change was required.

@@ -439,6 +439,48 @@ auto main() -> int {
     );
     assert_successful_command(guard_caller_executable.string());
 
+    auto bounded_loop_export_path = fixtures / "foreign_export_bounded_loop_host_call.or";
+    auto bounded_loop_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + bounded_loop_export_path.string(),
+        0
+    );
+    assert(
+        bounded_loop_export_ir.find("define i32 @accumulate_bounded(i32 %limit)") !=
+        std::string::npos
+    );
+    assert(bounded_loop_export_ir.find("while.condition.") != std::string::npos);
+    assert(bounded_loop_export_ir.find("while.body.") != std::string::npos);
+    assert(bounded_loop_export_ir.find("br label %while.condition.") != std::string::npos);
+    assert(bounded_loop_export_ir.find("br label %while.exit.") != std::string::npos);
+
+    auto bounded_loop_export_object =
+        smoke_temp_root / "foreign_export_bounded_loop_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + bounded_loop_export_path.string() +
+        " -o " + bounded_loop_export_object.string()
+    );
+    auto bounded_loop_caller_source =
+        smoke_temp_root / "foreign_export_bounded_loop_caller.cpp";
+    {
+        std::ofstream output(bounded_loop_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t accumulate_bounded(std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (accumulate_bounded(0) != 0) return 1;\n";
+        output << "    if (accumulate_bounded(2) != 2) return 2;\n";
+        output << "    return accumulate_bounded(5) == 2 ? 0 : 3;\n";
+        output << "}\n";
+    }
+    auto bounded_loop_caller_executable =
+        smoke_temp_root / "foreign_export_bounded_loop_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + bounded_loop_caller_source.string() + " " +
+        bounded_loop_export_object.string() + " -o " +
+        bounded_loop_caller_executable.string()
+    );
+    assert_successful_command(bounded_loop_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

@@ -403,3 +403,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit guard-driven early returns inside fixed scalar C exports.
 - Fixed scalar C exports already compose guard failure early returns and successful final values through the host ABI.
 - Next, audit bounded scalar loop control inside fixed C exports.
+- Fixed scalar C exports already compose finite `while` loops, `continue`, and `break` through the host ABI.
+- Next, audit fixed scalar `repeat` loop control inside C exports.
