@@ -1,0 +1,5 @@
+package tests.foreign_export_char_rejected
+
+public foreign "c"
+function echo_char(value: Char) -> Char
+    value

@@ -166,6 +166,55 @@ auto main() -> int {
     );
     assert_successful_command(scalar_abi_caller_executable.string());
 
+    auto non_numeric_scalar_abi_export_path =
+        fixtures / "foreign_export_non_numeric_scalar_abi_host_call.or";
+    auto non_numeric_scalar_abi_export_object =
+        smoke_temp_root / "foreign_export_non_numeric_scalar_abi_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + non_numeric_scalar_abi_export_path.string() +
+        " -o " + non_numeric_scalar_abi_export_object.string()
+    );
+    auto non_numeric_scalar_abi_caller_source =
+        smoke_temp_root / "foreign_export_non_numeric_scalar_abi_caller.cpp";
+    {
+        std::ofstream output(non_numeric_scalar_abi_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" bool invert_bool(bool);\n";
+        output << "extern \"C\" std::uint8_t echo_byte(std::uint8_t);\n";
+        output << "extern \"C\" std::uint64_t echo_address(std::uint64_t);\n";
+        output << "extern \"C\" std::uint32_t* echo_pointer(std::uint32_t*);\n";
+        output << "extern \"C\" void notify();\n";
+        output << "int main() {\n";
+        output << "    if (!invert_bool(false) || invert_bool(true)) return 1;\n";
+        output << "    if (echo_byte(0xA5) != 0xA5) return 2;\n";
+        output << "    std::uint64_t address = 0xFEDCBA9876543210ULL;\n";
+        output << "    if (echo_address(address) != address) return 3;\n";
+        output << "    std::uint32_t value = 42;\n";
+        output << "    if (echo_pointer(&value) != &value) return 4;\n";
+        output << "    notify();\n";
+        output << "    return 0;\n";
+        output << "}\n";
+    }
+    auto non_numeric_scalar_abi_caller_executable =
+        smoke_temp_root / "foreign_export_non_numeric_scalar_abi_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + non_numeric_scalar_abi_caller_source.string() + " " +
+        non_numeric_scalar_abi_export_object.string() + " -o " +
+        non_numeric_scalar_abi_caller_executable.string()
+    );
+    assert_successful_command(non_numeric_scalar_abi_caller_executable.string());
+
+    auto char_export_path = fixtures / "foreign_export_char_rejected.or";
+    auto char_export_output = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + char_export_path.string() + " 2>&1",
+        1
+    );
+    assert(
+        char_export_output.find("foreign export function signature is not supported by lowering") !=
+        std::string::npos
+    );
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

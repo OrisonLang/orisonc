@@ -4857,3 +4857,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: The C export host boundary now covers every signed and unsigned integer width through 128 bits,
   pointer-sized integers, `Float32`, and `Float64`. `Int128` and `UInt128` now lower to LLVM `i128`; all other tested
   scalar mappings already matched the host ABI.
+- 2026-12-15: The C export host boundary now covers `Bool`, `Byte`, `Address`, `Pointer<T>`, and `Unit` through a
+  separately compiled C++ caller. `Char` exports remain rejected since the protected language documents define no
+  width or C ABI representation. No compiler or syntax change was required.

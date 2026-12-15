@@ -65,6 +65,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   an Orison-defined entry point in the producer object.
 - Host-call coverage validates signed and unsigned 8-, 16-, 32-, 64-, and 128-bit integers, pointer-sized integers,
   `Float32`, and `Float64`. The 128-bit integer types use LLVM `i128` and the host compiler's matching C ABI extension.
+- Host-call coverage also validates `Bool`, `Byte`, `Address`, `Pointer<T>`, and `Unit` as LLVM `i1`, `i8`, `i64`,
+  `ptr`, and `void`. `Char` exports remain rejected until the language defines their width and C ABI representation.
 
 ## Follow-up work
 

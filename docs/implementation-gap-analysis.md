@@ -388,3 +388,6 @@ This note is an implementation snapshot. It does not define language syntax or s
   `UIntSize`, `Float32`, and `Float64`. Lowering gained the previously missing LLVM `i128` mapping.
 - Next, validate the remaining non-numeric scalar export boundary: `Bool`, `Byte`, `Char`, `Address`, `Pointer<T>`, and
   `Unit` where each host ABI representation is defined.
+- The host export boundary now passes for `Bool`, `Byte`, `Address`, `Pointer<T>`, and `Unit`. `Char` remains blocked
+  pending an approved width and C ABI representation.
+- Next, validate pointer parameters through an unsafe exported read/write function while leaving `Char` blocked.

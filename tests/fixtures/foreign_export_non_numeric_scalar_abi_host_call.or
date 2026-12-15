@@ -1,0 +1,21 @@
+package tests.foreign_export_non_numeric_scalar_abi_host_call
+
+public foreign "c"
+function invert_bool(value: Bool) -> Bool
+    not value
+
+public foreign "c"
+function echo_byte(value: Byte) -> Byte
+    value
+
+public foreign "c"
+function echo_address(value: Address) -> Address
+    value
+
+public foreign "c"
+function echo_pointer(value: Pointer<UInt32>) -> Pointer<UInt32>
+    value
+
+public foreign "c"
+function notify() -> Unit
+    return
