@@ -4877,3 +4877,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Fixed C exports already reuse bounded scalar `while`, `continue`, and `break` lowering. IR and separately
   compiled host coverage execute zero-iteration, exhaustion, continue, and break paths. No compiler, syntax, or ABI
   change was required.
+- 2026-12-15: Fixed C exports already reuse scalar `repeat`, `continue`, and `break` lowering. IR and separately
+  compiled host coverage execute mandatory first-entry, exhaustion, continue, and break paths. No compiler, syntax,
+  or ABI change was required.

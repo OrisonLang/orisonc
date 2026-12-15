@@ -79,6 +79,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   successful final-value path.
 - Fixed exports reuse bounded scalar loop lowering. Host coverage executes zero-iteration, exhaustion, `continue`, and
   `break` paths through a finite `while` loop.
+- Fixed exports also reuse post-test scalar loop lowering. Host coverage executes mandatory first-entry, exhaustion,
+  `continue`, and `break` paths through a finite `repeat` loop.
 
 ## Follow-up work
 

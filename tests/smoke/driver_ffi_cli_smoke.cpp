@@ -481,6 +481,48 @@ auto main() -> int {
     );
     assert_successful_command(bounded_loop_caller_executable.string());
 
+    auto repeat_loop_export_path = fixtures / "foreign_export_repeat_loop_host_call.or";
+    auto repeat_loop_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + repeat_loop_export_path.string(),
+        0
+    );
+    assert(
+        repeat_loop_export_ir.find("define i32 @accumulate_repeated(i32 %limit)") !=
+        std::string::npos
+    );
+    assert(repeat_loop_export_ir.find("repeat.body.") != std::string::npos);
+    assert(repeat_loop_export_ir.find("repeat.condition.") != std::string::npos);
+    assert(repeat_loop_export_ir.find("br label %repeat.condition.") != std::string::npos);
+    assert(repeat_loop_export_ir.find("br label %repeat.exit.") != std::string::npos);
+
+    auto repeat_loop_export_object =
+        smoke_temp_root / "foreign_export_repeat_loop_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + repeat_loop_export_path.string() +
+        " -o " + repeat_loop_export_object.string()
+    );
+    auto repeat_loop_caller_source =
+        smoke_temp_root / "foreign_export_repeat_loop_caller.cpp";
+    {
+        std::ofstream output(repeat_loop_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t accumulate_repeated(std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (accumulate_repeated(0) != 1) return 1;\n";
+        output << "    if (accumulate_repeated(3) != 4) return 2;\n";
+        output << "    return accumulate_repeated(6) == 4 ? 0 : 3;\n";
+        output << "}\n";
+    }
+    auto repeat_loop_caller_executable =
+        smoke_temp_root / "foreign_export_repeat_loop_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + repeat_loop_caller_source.string() + " " +
+        repeat_loop_export_object.string() + " -o " +
+        repeat_loop_caller_executable.string()
+    );
+    assert_successful_command(repeat_loop_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

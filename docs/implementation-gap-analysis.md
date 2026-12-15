@@ -405,3 +405,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit bounded scalar loop control inside fixed C exports.
 - Fixed scalar C exports already compose finite `while` loops, `continue`, and `break` through the host ABI.
 - Next, audit fixed scalar `repeat` loop control inside C exports.
+- Fixed scalar C exports already compose finite `repeat` loops, `continue`, and `break` through the host ABI.
+- Next, audit fixed-array `for` iteration inside scalar C exports.

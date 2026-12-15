@@ -1,0 +1,19 @@
+package tests.foreign_export_repeat_loop_host_call
+
+public foreign "c"
+function accumulate_repeated(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+    var total = 0 as UInt32
+
+    repeat
+        current += 1 as UInt32
+        switch current
+            2 =>
+                continue
+            4 =>
+                break
+            default =>
+                total += current
+    while current < limit
+
+    total
