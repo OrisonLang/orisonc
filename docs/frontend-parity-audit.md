@@ -4886,3 +4886,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Scalar C exports already reuse early returns from inline fixed-array `for` bodies. IR and separately
   compiled host coverage execute first- and final-element returns plus the exhausted-loop fallback. No compiler,
   syntax, or ABI change was required.
+- 2026-12-15: Scalar C exports already compose with helper-returned fixed-array iteration. IR and separately compiled
+  host coverage validate internal aggregate construction, return, call, and iteration while the foreign ABI remains
+  scalar-only. No compiler, syntax, or ABI change was required.

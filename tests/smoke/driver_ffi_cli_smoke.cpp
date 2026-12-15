@@ -608,6 +608,56 @@ auto main() -> int {
     );
     assert_successful_command(fixed_array_for_return_caller_executable.string());
 
+    auto helper_array_for_export_path =
+        fixtures / "foreign_export_helper_returned_fixed_array_for_host_call.or";
+    auto helper_array_for_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + helper_array_for_export_path.string(),
+        0
+    );
+    assert(
+        helper_array_for_export_ir.find(
+            "define [3 x i32] @make_generated_values(i32 %seed)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_array_for_export_ir.find("define i32 @sum_generated_values(i32 %seed)") !=
+        std::string::npos
+    );
+    assert(
+        helper_array_for_export_ir.find(
+            "call [3 x i32] @make_generated_values(i32 %seed)"
+        ) != std::string::npos
+    );
+    assert(helper_array_for_export_ir.find("for.iteration.0.0") != std::string::npos);
+    assert(helper_array_for_export_ir.find("extractvalue [3 x i32]") != std::string::npos);
+
+    auto helper_array_for_export_object =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_for_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + helper_array_for_export_path.string() +
+        " -o " + helper_array_for_export_object.string()
+    );
+    auto helper_array_for_caller_source =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_for_caller.cpp";
+    {
+        std::ofstream output(helper_array_for_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t sum_generated_values(std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (sum_generated_values(0) != 3) return 1;\n";
+        output << "    return sum_generated_values(5) == 18 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto helper_array_for_caller_executable =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_for_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + helper_array_for_caller_source.string() + " " +
+        helper_array_for_export_object.string() + " -o " +
+        helper_array_for_caller_executable.string()
+    );
+    assert_successful_command(helper_array_for_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

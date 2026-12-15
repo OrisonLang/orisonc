@@ -1,0 +1,13 @@
+package tests.foreign_export_helper_returned_fixed_array_for_host_call
+
+function make_generated_values(seed: UInt32) -> Array<UInt32, 3>
+    [seed, seed + 1 as UInt32, seed + 2 as UInt32]
+
+public foreign "c"
+function sum_generated_values(seed: UInt32) -> UInt32
+    var total = 0 as UInt32
+
+    for item in make_generated_values(seed)
+        total += item
+
+    total

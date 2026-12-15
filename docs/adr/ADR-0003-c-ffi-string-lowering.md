@@ -85,6 +85,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `continue` and `break` paths without exposing an aggregate through the C ABI.
 - Scalar exports also reuse early-return lowering from inline fixed-array `for` bodies. Host coverage executes first-
   and final-element returns plus the exhausted-loop fallback.
+- Scalar exports compose with helper-returned fixed arrays. Host coverage validates internal aggregate construction,
+  return, call, and iteration while the foreign ABI remains scalar-only.
 
 ## Follow-up work
 
