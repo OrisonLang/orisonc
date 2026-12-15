@@ -764,6 +764,60 @@ auto main() -> int {
     );
     assert_successful_command(local_record_caller_executable.string());
 
+    auto local_choice_export_path = fixtures / "foreign_export_local_choice_host_call.or";
+    auto local_choice_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + local_choice_export_path.string(),
+        0
+    );
+    assert(
+        local_choice_export_ir.find("define i32 @encode_ready(i32 %code)") !=
+        std::string::npos
+    );
+    assert(
+        local_choice_export_ir.find("define i32 @encode_empty()") !=
+        std::string::npos
+    );
+    assert(
+        local_choice_export_ir.find(
+            "insertvalue { i32, i32 } undef, i32 0, 0"
+        ) != std::string::npos
+    );
+    assert(
+        local_choice_export_ir.find(
+            "insertvalue { i32, i32 } %tmp0, i32 %code, 1"
+        ) != std::string::npos
+    );
+    assert(
+        local_choice_export_ir.find(
+            "insertvalue { i32, i32 } undef, i32 1, 0"
+        ) != std::string::npos
+    );
+    assert(local_choice_export_ir.find("switch i32") != std::string::npos);
+
+    auto local_choice_export_object = smoke_temp_root / "foreign_export_local_choice_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + local_choice_export_path.string() +
+        " -o " + local_choice_export_object.string()
+    );
+    auto local_choice_caller_source = smoke_temp_root / "foreign_export_local_choice_caller.cpp";
+    {
+        std::ofstream output(local_choice_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t encode_ready(std::uint32_t);\n";
+        output << "extern \"C\" std::uint32_t encode_empty();\n";
+        output << "int main() {\n";
+        output << "    if (encode_ready(7) != 17) return 1;\n";
+        output << "    return encode_empty() == 99 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto local_choice_caller_executable = smoke_temp_root / "foreign_export_local_choice_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + local_choice_caller_source.string() + " " +
+        local_choice_export_object.string() + " -o " + local_choice_caller_executable.string()
+    );
+    assert_successful_command(local_choice_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

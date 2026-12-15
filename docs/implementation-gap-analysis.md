@@ -421,3 +421,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit local record construction and field projection inside scalar C exports without exposing record ABI.
 - Scalar C exports already compose local record construction and field projection without exposing record ABI.
 - Next, audit local choice construction and value switching inside scalar C exports without exposing choice ABI.
+- Scalar C exports already compose local choice construction and constructor-pattern switching without exposing choice
+  ABI.
+- Next, audit local fixed-array indexing inside scalar C exports without exposing array ABI.

@@ -91,6 +91,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   deferred pointer write on explicit and implicit return paths.
 - Scalar exports compose with local record construction and field projection. Host coverage validates declaration-
   order construction and both field indexes while the foreign ABI remains scalar-only.
+- Scalar exports compose with local choice construction and constructor-pattern switching. Host coverage validates
+  payload and payload-free variants while the foreign ABI remains scalar-only.
 
 ## Follow-up work
 

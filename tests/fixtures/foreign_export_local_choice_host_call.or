@@ -1,0 +1,19 @@
+package tests.foreign_export_local_choice_host_call
+
+choice ExportStatus
+    Ready(code: UInt32)
+    Empty
+
+public foreign "c"
+function encode_ready(code: UInt32) -> UInt32
+    let status: ExportStatus = Ready(code)
+    switch status
+        Ready(value) => value + 10 as UInt32
+        Empty => 0 as UInt32
+
+public foreign "c"
+function encode_empty() -> UInt32
+    let status: ExportStatus = Empty
+    switch status
+        Ready(value) => value
+        Empty => 99 as UInt32
