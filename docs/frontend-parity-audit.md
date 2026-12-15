@@ -4866,3 +4866,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Fixed C exports already resolve chained local aliases to scalar and pointer ABI representations while
   preserving nominal body typing. IR and separately compiled host coverage prove scalar identity plus aliased raw read
   and write. No compiler, syntax, or ABI change was required.
+- 2026-12-15: Fixed C exports already resolve renamed scalar and pointer aliases imported through version-1 package
+  interfaces. IR and separately compiled host coverage prove scalar identity plus imported-alias raw read and write.
+  No compiler, syntax, or ABI change was required.

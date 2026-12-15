@@ -71,6 +71,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `raw_write` through LLVM load/store emission and host-visible mutation.
 - Fixed exports resolve chained local aliases to supported scalar and pointer ABI representations while retaining
   nominal source typing in function bodies. Host coverage validates identity, raw read, and raw write operations.
+- Fixed exports also resolve renamed scalar and pointer aliases loaded from version-1 package interfaces. Interface
+  emission, consumer lowering, and separately compiled host calls preserve the same nominal typing and C ABI mapping.
 
 ## Follow-up work
 

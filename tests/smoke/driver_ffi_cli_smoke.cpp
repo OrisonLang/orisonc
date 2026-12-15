@@ -297,6 +297,62 @@ auto main() -> int {
     );
     assert_successful_command(alias_export_caller_executable.string());
 
+    auto imported_alias_types_path = fixtures / "foreign_export_imported_alias_types.or";
+    auto imported_alias_interface_path = smoke_temp_root / "foreign_export_imported_alias_types.opi";
+    assert_successful_command(
+        executable.string() + " --emit-package-interface " + imported_alias_types_path.string() +
+        " -o " + imported_alias_interface_path.string()
+    );
+    auto imported_alias_export_path = fixtures / "foreign_export_imported_alias_host_call.or";
+    auto imported_alias_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --package-interface " + imported_alias_interface_path.string() +
+        " --emit-llvm " + imported_alias_export_path.string(),
+        0
+    );
+    assert(
+        imported_alias_export_ir.find("define i32 @echo_imported_word(i32 %value)") !=
+        std::string::npos
+    );
+    assert(
+        imported_alias_export_ir.find("define i32 @read_imported_word(ptr %source)") !=
+        std::string::npos
+    );
+    assert(imported_alias_export_ir.find("load i32, ptr %source") != std::string::npos);
+    assert(
+        imported_alias_export_ir.find(
+            "define void @write_imported_word(ptr %destination, i32 %value)"
+        ) != std::string::npos
+    );
+    assert(imported_alias_export_ir.find("store i32 %value, ptr %destination") != std::string::npos);
+
+    auto imported_alias_export_object = smoke_temp_root / "foreign_export_imported_alias_host_call.o";
+    assert_successful_command(
+        executable.string() + " --package-interface " + imported_alias_interface_path.string() +
+        " --emit-object " + imported_alias_export_path.string() +
+        " -o " + imported_alias_export_object.string()
+    );
+    auto imported_alias_caller_source = smoke_temp_root / "foreign_export_imported_alias_caller.cpp";
+    {
+        std::ofstream output(imported_alias_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t echo_imported_word(std::uint32_t);\n";
+        output << "extern \"C\" std::uint32_t read_imported_word(std::uint32_t*);\n";
+        output << "extern \"C\" void write_imported_word(std::uint32_t*, std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    std::uint32_t value = 31;\n";
+        output << "    if (echo_imported_word(value) != 31 || read_imported_word(&value) != 31) return 1;\n";
+        output << "    write_imported_word(&value, 0xC001D00D);\n";
+        output << "    return value == 0xC001D00D ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto imported_alias_caller_executable = smoke_temp_root / "foreign_export_imported_alias_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + imported_alias_caller_source.string() + " " +
+        imported_alias_export_object.string() + " -o " + imported_alias_caller_executable.string()
+    );
+    assert_successful_command(imported_alias_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

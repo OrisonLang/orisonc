@@ -395,3 +395,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit fixed C exports that use source aliases for supported scalar and pointer parameter types.
 - Fixed C exports already map chained local scalar and pointer aliases to their supported host representations.
 - Next, validate fixed C exports whose supported scalar and pointer aliases arrive through package interfaces.
+- Fixed C exports already map renamed package-interface scalar and pointer aliases to supported host representations.
+- Aggregate C export classification remains design-gated; next, refresh the broader gap audit and choose a bounded
+  non-aggregate lowering slice.

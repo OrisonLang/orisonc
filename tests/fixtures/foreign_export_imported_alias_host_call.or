@@ -1,0 +1,17 @@
+package tests.foreign_export_imported_alias_host_call
+
+import
+    ExportWord as HostWord from tests.foreign_export_imported_alias_types
+    ExportWordPointer as HostWordPointer from tests.foreign_export_imported_alias_types
+
+public foreign "c"
+function echo_imported_word(value: HostWord) -> HostWord
+    value
+
+public foreign "c"
+unsafe function read_imported_word(source: HostWordPointer) -> HostWord
+    raw_read(source) as HostWord
+
+public foreign "c"
+unsafe function write_imported_word(destination: HostWordPointer, value: HostWord) -> Unit
+    raw_write(destination, value)

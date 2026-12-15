@@ -1,0 +1,4 @@
+package tests.foreign_export_imported_alias_types
+
+public type ExportWord = UInt32
+public type ExportWordPointer = Pointer<ExportWord>
