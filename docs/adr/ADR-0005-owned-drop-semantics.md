@@ -390,6 +390,8 @@ inventing semantics outside the spec/tour.
   consumed owners, so interleaving does not duplicate finalization.
 - Nested lexical scopes preserve that order for direct arrays interleaved with cleanup-bearing records. Return and
   fallthrough paths dispatch each owner once in reverse declaration order before the return or loop backedge.
+- Tag- and presence-gated owners preserve the same nested interleaving. Their conditional cleanup CFGs merge before
+  the next earlier owner, so active and empty payloads follow one lexical sequence without duplicate finalization.
 
 ## Consequences
 

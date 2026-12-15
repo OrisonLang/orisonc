@@ -1,0 +1,29 @@
+package tests.nested_conditional_interleaved_cleanup
+
+choice BufferChoice
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function evaluate(stop: Bool, active: Bool) -> UInt32
+    var iteration: UInt32 = 0 as UInt32
+    while iteration < 1 as UInt32
+        var first: DynamicArray<UInt32> = make_values(iteration)
+        var selected: BufferChoice = active ? Ready(make_values(iteration + 1 as UInt32)) : Empty
+        var middle: DynamicArray<UInt32> = make_values(iteration + 2 as UInt32)
+        var optional: Maybe<DynamicArray<UInt32>> = active ? Some(make_values(iteration + 3 as UInt32)) : Empty
+        var last: DynamicArray<UInt32> = make_values(iteration + 4 as UInt32)
+
+        if stop
+            return 7 as UInt32
+
+        iteration += 1 as UInt32
+
+    iteration + 7 as UInt32
+
+function main() -> UInt32
+    evaluate(true, true) + evaluate(true, false) + evaluate(false, true) + evaluate(false, false) - 30 as UInt32

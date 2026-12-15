@@ -4845,3 +4845,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: Nested direct arrays interleaved with a cleanup-bearing record already unwind in reverse lexical order.
   Compile-link-run and IR coverage prove later array, record, then earlier array cleanup before both an early return
   and an ordinary while backedge. No compiler, syntax, or ABI change was required.
+- 2026-12-14: Nested direct arrays interleaved with choice and `Maybe<T>` owners already preserve reverse lexical
+  cleanup. Runtime coverage exercises active and empty payloads on early-return and backedge outcomes; IR coverage pins
+  both conditional cleanup gates between their adjacent direct-array owners. No compiler, syntax, or ABI changed.

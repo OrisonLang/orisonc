@@ -11298,6 +11298,103 @@ auto main(int argc, char** argv) -> int {
         ) == 2
     );
 
+    auto nested_conditional_interleaved_cleanup_path =
+        fixtures / "nested_conditional_interleaved_cleanup_run.or";
+    assert_cli_run_fixture_success(executable, nested_conditional_interleaved_cleanup_path);
+    auto nested_conditional_interleaved_cleanup_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        nested_conditional_interleaved_cleanup_path.string()
+    );
+    auto nested_conditional_evaluate = nested_conditional_interleaved_cleanup_ir.find(
+        "define i32 @evaluate"
+    );
+    auto nested_conditional_main = nested_conditional_interleaved_cleanup_ir.find(
+        "define i32 @main",
+        nested_conditional_evaluate
+    );
+    assert(nested_conditional_evaluate != std::string::npos);
+    assert(nested_conditional_main != std::string::npos);
+    auto nested_conditional_evaluate_ir = nested_conditional_interleaved_cleanup_ir.substr(
+        nested_conditional_evaluate,
+        nested_conditional_main - nested_conditional_evaluate
+    );
+    auto nested_conditional_return_last = nested_conditional_evaluate_ir.find(
+        "%last.dynamic_array_cleanup"
+    );
+    auto nested_conditional_return_optional = nested_conditional_evaluate_ir.find(
+        "%optional.maybe_dynamic_array_cleanup",
+        nested_conditional_return_last
+    );
+    auto nested_conditional_return_middle = nested_conditional_evaluate_ir.find(
+        "%middle.dynamic_array_cleanup",
+        nested_conditional_return_optional
+    );
+    auto nested_conditional_return_selected = nested_conditional_evaluate_ir.find(
+        "%selected.choice_dynamic_array_cleanup",
+        nested_conditional_return_middle
+    );
+    auto nested_conditional_return_first = nested_conditional_evaluate_ir.find(
+        "%first.dynamic_array_cleanup",
+        nested_conditional_return_selected
+    );
+    auto nested_conditional_return = nested_conditional_evaluate_ir.find(
+        "ret i32 7",
+        nested_conditional_return_first
+    );
+    auto nested_conditional_backedge_last = nested_conditional_evaluate_ir.find(
+        "%last.dynamic_array_cleanup",
+        nested_conditional_return
+    );
+    auto nested_conditional_backedge_optional = nested_conditional_evaluate_ir.find(
+        "%optional.maybe_dynamic_array_cleanup",
+        nested_conditional_backedge_last
+    );
+    auto nested_conditional_backedge_middle = nested_conditional_evaluate_ir.find(
+        "%middle.dynamic_array_cleanup",
+        nested_conditional_backedge_optional
+    );
+    auto nested_conditional_backedge_selected = nested_conditional_evaluate_ir.find(
+        "%selected.choice_dynamic_array_cleanup",
+        nested_conditional_backedge_middle
+    );
+    auto nested_conditional_backedge_first = nested_conditional_evaluate_ir.find(
+        "%first.dynamic_array_cleanup",
+        nested_conditional_backedge_selected
+    );
+    auto nested_conditional_backedge = nested_conditional_evaluate_ir.find(
+        "br label %while.condition.",
+        nested_conditional_backedge_first
+    );
+    assert(nested_conditional_return_last != std::string::npos);
+    assert(nested_conditional_return_optional != std::string::npos);
+    assert(nested_conditional_return_middle != std::string::npos);
+    assert(nested_conditional_return_selected != std::string::npos);
+    assert(nested_conditional_return_first != std::string::npos);
+    assert(nested_conditional_return != std::string::npos);
+    assert(nested_conditional_backedge_last != std::string::npos);
+    assert(nested_conditional_backedge_optional != std::string::npos);
+    assert(nested_conditional_backedge_middle != std::string::npos);
+    assert(nested_conditional_backedge_selected != std::string::npos);
+    assert(nested_conditional_backedge_first != std::string::npos);
+    assert(nested_conditional_backedge != std::string::npos);
+    assert(nested_conditional_return_last < nested_conditional_return_optional);
+    assert(nested_conditional_return_optional < nested_conditional_return_middle);
+    assert(nested_conditional_return_middle < nested_conditional_return_selected);
+    assert(nested_conditional_return_selected < nested_conditional_return_first);
+    assert(nested_conditional_return_first < nested_conditional_return);
+    assert(nested_conditional_return < nested_conditional_backedge_last);
+    assert(nested_conditional_backedge_last < nested_conditional_backedge_optional);
+    assert(nested_conditional_backedge_optional < nested_conditional_backedge_middle);
+    assert(nested_conditional_backedge_middle < nested_conditional_backedge_selected);
+    assert(nested_conditional_backedge_selected < nested_conditional_backedge_first);
+    assert(nested_conditional_backedge_first < nested_conditional_backedge);
+    assert(
+        occurrence_count(
+            nested_conditional_evaluate_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 10
+    );
+
     assert_cli_parse_success(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_same_width_integer.or",

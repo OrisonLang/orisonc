@@ -378,3 +378,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Nested direct arrays and cleanup-bearing records already unwind in reverse lexical order before early returns and
   ordinary loop backedges. Compile-link-run and IR coverage required no compiler change.
 - Next, audit nested interleaving with tag-sensitive choices and presence-sensitive `Maybe<T>` aggregates.
+- Nested choice and `Maybe<T>` cleanup gates already compose with interleaved direct arrays before early returns and
+  ordinary loop backedges, for both active and empty payloads. No compiler change was required.
+- Next, refresh the grammar/tour implementation gap and select a bounded non-cleanup lowering slice.

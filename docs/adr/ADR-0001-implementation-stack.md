@@ -615,6 +615,8 @@ analysis, and lowering components.
   lexical-scope cleanup and before a guaranteed tail call.
 - Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
+- Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and
+  empty payloads share one reverse-lexical CFG sequence before early returns and ordinary loop backedges.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
