@@ -87,6 +87,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   and final-element returns plus the exhausted-loop fallback.
 - Scalar exports compose with helper-returned fixed arrays. Host coverage validates internal aggregate construction,
   return, call, and iteration while the foreign ABI remains scalar-only.
+- Unsafe scalar exports reuse deferred function-return cleanup. Host coverage proves return-value loads precede a
+  deferred pointer write on explicit and implicit return paths.
 
 ## Follow-up work
 

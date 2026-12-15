@@ -658,6 +658,55 @@ auto main() -> int {
     );
     assert_successful_command(helper_array_for_caller_executable.string());
 
+    auto defer_export_path = fixtures / "foreign_export_defer_host_call.or";
+    auto defer_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + defer_export_path.string(),
+        0
+    );
+    assert(
+        defer_export_ir.find(
+            "define i32 @read_then_write(ptr %destination, i32 %replacement, i1 %explicit_return)"
+        ) != std::string::npos
+    );
+    assert(defer_export_ir.find("br i1 %explicit_return") != std::string::npos);
+    auto defer_load = defer_export_ir.find("load i32, ptr %destination");
+    auto defer_store = defer_export_ir.find(
+        "store i32 %replacement, ptr %destination",
+        defer_load
+    );
+    auto defer_return = defer_export_ir.find("ret i32 %tmp", defer_store);
+    assert(defer_load != std::string::npos);
+    assert(defer_store != std::string::npos);
+    assert(defer_return != std::string::npos);
+    assert(defer_load < defer_store);
+    assert(defer_store < defer_return);
+
+    auto defer_export_object = smoke_temp_root / "foreign_export_defer_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + defer_export_path.string() +
+        " -o " + defer_export_object.string()
+    );
+    auto defer_caller_source = smoke_temp_root / "foreign_export_defer_caller.cpp";
+    {
+        std::ofstream output(defer_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t read_then_write(\n";
+        output << "    std::uint32_t*, std::uint32_t, bool\n";
+        output << ");\n";
+        output << "int main() {\n";
+        output << "    std::uint32_t value = 7;\n";
+        output << "    if (read_then_write(&value, 19, true) != 7 || value != 19) return 1;\n";
+        output << "    return read_then_write(&value, 23, false) == 19 && value == 23 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto defer_caller_executable = smoke_temp_root / "foreign_export_defer_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + defer_caller_source.string() + " " +
+        defer_export_object.string() + " -o " + defer_caller_executable.string()
+    );
+    assert_successful_command(defer_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

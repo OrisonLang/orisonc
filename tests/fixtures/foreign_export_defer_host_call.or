@@ -1,0 +1,11 @@
+package tests.foreign_export_defer_host_call
+
+public foreign "c"
+unsafe function read_then_write(destination: Pointer<UInt32>, replacement: UInt32, explicit_return: Bool) -> UInt32
+    defer
+        raw_write(destination, replacement)
+
+    if explicit_return
+        return raw_read(destination)
+
+    raw_read(destination)

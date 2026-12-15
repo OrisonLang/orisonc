@@ -415,3 +415,7 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Scalar C exports already compose helper-returned fixed-array construction, calls, and iteration without widening the
   foreign ABI surface.
 - Next, refresh the C-export body gap audit and select the next bounded non-aggregate composition boundary.
+- The refreshed audit confirms scalar control flow, pointer access, aliases, and internal fixed-array composition.
+  Aggregate foreign ABI classification, generic exports, `Char`, and concurrency remain broader or design-gated gaps.
+- Unsafe scalar C exports already compose deferred pointer writes with explicit and implicit function returns.
+- Next, audit local record construction and field projection inside scalar C exports without exposing record ABI.
