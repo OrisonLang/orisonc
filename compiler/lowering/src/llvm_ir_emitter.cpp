@@ -2353,6 +2353,21 @@ auto validate_prelude_module_symbols(
             diagnostics
         );
     }
+    for (auto const& foreign_export : module.foreign_exports) {
+        auto const& function = foreign_export.function;
+        auto signature = context.functions.find(function.name);
+        if (signature == context.functions.end()) {
+            continue;
+        }
+        register_unique_module_symbol(
+            registry,
+            emitted_symbols,
+            signature->second.symbol_name,
+            "foreign export",
+            function.line,
+            diagnostics
+        );
+    }
     for (auto const& function_ptr : context.generic_function_specializations) {
         auto const& function = *function_ptr;
         auto signature = context.functions.find(function.name);
@@ -5939,6 +5954,26 @@ auto emit_module(
         auto signature = context.functions.find(function.name);
         if (signature == context.functions.end()) {
             result.diagnostics.error(function.line, "lowering context is missing function signature");
+            return result;
+        }
+        auto function_emission = emit_function_with_metadata(
+            function,
+            signature->second,
+            context,
+            string_constants,
+            semantic_result,
+            result.diagnostics,
+            function_options
+        );
+        output << function_emission.ir_text;
+        append_function_emission_reports(result, function_emission, module.package_name);
+        output << "\n";
+    }
+    for (auto const& foreign_export : module.foreign_exports) {
+        auto const& function = foreign_export.function;
+        auto signature = context.functions.find(function.name);
+        if (signature == context.functions.end()) {
+            result.diagnostics.error(function.line, "lowering context is missing foreign export signature");
             return result;
         }
         auto function_emission = emit_function_with_metadata(

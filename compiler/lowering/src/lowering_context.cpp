@@ -4926,6 +4926,42 @@ auto build_lowering_context(
         context.source_functions.emplace(function.name, &function);
     }
 
+    for (auto const& foreign_export : module.foreign_exports) {
+        if (unquoted_text(foreign_export.abi) != "c") {
+            continue;
+        }
+        auto const& function = foreign_export.function;
+        if (!function.generic_parameters.empty()) {
+            diagnostics.error(function.line, "generic foreign exports are not supported by lowering");
+            continue;
+        }
+        auto symbol_name = foreign_export.external_name.empty()
+            ? function.name
+            : std::string {unquoted_text(foreign_export.external_name)};
+        auto signature = lower_contextual_function_signature(
+            function.return_type,
+            function.parameters,
+            std::move(symbol_name),
+            record_names,
+            context.choices,
+            context.type_aliases
+        );
+        if (!has_supported_function_signature_types(signature)) {
+            diagnostics.error(function.line, "foreign export function signature is not supported by lowering");
+            continue;
+        }
+        if (!symbol_registry.register_symbol(
+                signature.symbol_name,
+                "foreign export",
+                function.line,
+                diagnostics
+            )) {
+            continue;
+        }
+        context.functions.emplace(function.name, std::move(signature));
+        context.source_functions.emplace(function.name, &function);
+    }
+
     for (auto const& function : semantic_module.functions) {
         if (function.kind != semantics::SemanticFunctionKind::imported_source_function) {
             continue;
@@ -5208,13 +5244,6 @@ auto build_lowering_context(
         }
     }
 
-    for (auto const& foreign_export : module.foreign_exports) {
-        if (unquoted_text(foreign_export.abi) != "c" || foreign_export.external_name.empty()) {
-            continue;
-        }
-        auto symbol_name = std::string {unquoted_text(foreign_export.external_name)};
-        symbol_registry.validate_foreign_export(symbol_name, foreign_export.function.line, diagnostics);
-    }
     return context;
 }
 

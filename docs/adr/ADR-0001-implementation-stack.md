@@ -617,6 +617,8 @@ analysis, and lowering components.
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and
   empty payloads share one reverse-lexical CFG sequence before early returns and ordinary loop backedges.
+- Fixed non-generic C exports share ordinary function-body lowering while selecting either their source name or an
+  explicit external name as the emitted LLVM definition symbol. Their bodies participate in module string collection.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

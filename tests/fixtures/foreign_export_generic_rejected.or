@@ -1,0 +1,5 @@
+package tests.foreign_export_generic
+
+public foreign "c"
+function identity<T>(value: T) -> T
+    value

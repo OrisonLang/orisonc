@@ -2,22 +2,19 @@
 
 ## Brief Snapshot
 
-Date: 2026-12-13
+Date: 2026-12-14
 
-- The grammar and tour have broad parser and semantic coverage. The native pipeline lowers, links, and runs the
-  validated source matrix, but arbitrary valid feature composition is not yet complete.
-- Mature lowering includes scalar and aggregate control flow, concrete generics, records, choices, fixed and dynamic
-  arrays, packages, fixed-arity C calls, pointers, recurrence, deferred cleanup, and task/thread synchronization.
-- Automatic owned cleanup covers nested records, choices, `Maybe<T>`, fixed arrays, recurrence, branch joins,
-  returned values, and checked projections. Unsupported ownership proofs reject conservatively.
-- Guaranteed scalar tail calls now evaluate arguments, replay deferred and abandoned-concurrency cleanup, and emit the
-  LLVM `musttail` call immediately before `ret`, including guard-failure returns.
+- Grammar and tour forms have broad parser and semantic coverage. The native pipeline supports the validated lowering
+  matrix, not every valid feature composition.
+- Mature lowering covers control flow, concrete generics, records, choices, arrays, packages, fixed-arity C imports,
+  pointers, recurrence, automatic owned cleanup, and task/thread synchronization.
+- Fixed, non-generic C exports now lower under default or explicit external names. Compile-link-run coverage proves an
+  exported entry point, an exported scalar call, and a string-bearing C call from an exported body.
 - Production interface values remain blocked on approved source semantics. Internal dispatch metadata and a borrowed
   existential ABI already exist.
-- Major remaining projects are general C binding discovery, complete async cancellation/executor behavior,
-  cross-target linking, richer source-span diagnostics, and systematic closure of accepted lowering combinations.
-- No unapproved syntax or grammar divergence was found. The next bounded task should stay outside the saturated array
-  recurrence matrix and exercise another approved cleanup/control-flow composition.
+- Major gaps remain general C binding discovery and broader export signatures, complete async executor/cancellation
+  behavior, cross-target linking, richer source-span diagnostics, and unproven valid feature compositions.
+- No unapproved syntax or grammar divergence was found.
 
 Date: 2026-11-27
 
@@ -381,3 +378,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Nested choice and `Maybe<T>` cleanup gates already compose with interleaved direct arrays before early returns and
   ordinary loop backedges, for both active and empty payloads. No compiler change was required.
 - Next, refresh the grammar/tour implementation gap and select a bounded non-cleanup lowering slice.
+- The 2026-12-14 grammar/tour refresh found no syntax divergence. Fixed non-generic C exports were the selected bounded
+  gap and now emit default or aliased external symbols through the production object/link/run path.
+- Next, validate direct host calls into a non-entry exported scalar symbol from a separate object.

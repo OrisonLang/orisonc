@@ -48,6 +48,9 @@ The first runnable foreign-function example passes a string literal to a C funct
 - Explicit foreign library names are deduplicated in source order and passed to the host linker as direct `-lname`
   arguments without shell command construction.
 - Host object generation uses position-independent relocation so global addresses link with default PIE toolchains.
+- Fixed non-generic `public foreign "c"` functions lower through the ordinary function emitter under either their
+  source name or explicit external name. Export bodies participate in the same string-global collection as ordinary
+  functions, and emitted symbols use the module-wide collision registry.
 
 ## Consequences
 
@@ -56,6 +59,8 @@ The first runnable foreign-function example passes a string literal to a C funct
 - C variadic source declarations are intentionally excluded. The initial adapter table is deliberately narrow;
   non-C ABIs, nonstandard library search paths, additional reviewed adapters, and general `Text` representation remain
   future work.
+- The validated export slice is fixed and non-generic. Broader aggregate ABI classification and generic export
+  instantiation remain outside this decision.
 
 ## Follow-up work
 

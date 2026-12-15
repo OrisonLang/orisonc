@@ -4848,3 +4848,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: Nested direct arrays interleaved with choice and `Maybe<T>` owners already preserve reverse lexical
   cleanup. Runtime coverage exercises active and empty payloads on early-return and backedge outcomes; IR coverage pins
   both conditional cleanup gates between their adjacent direct-array owners. No compiler, syntax, or ABI changed.
+- 2026-12-14: Fixed non-generic `public foreign "c"` functions now emit production definitions under their declared
+  default or explicit external symbols. Compile-link-run coverage proves an exported `main`, a call to a second
+  exported scalar function, export-body string collection, and a clear lowering rejection for generic exports.

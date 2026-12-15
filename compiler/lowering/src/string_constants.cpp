@@ -143,6 +143,11 @@ auto collect_string_constants(syntax::ModuleSyntax const& module) -> StringConst
             collect_statement_strings(statement, table);
         }
     }
+    for (auto const& foreign_export : module.foreign_exports) {
+        for (auto const& statement : foreign_export.function.body_statements) {
+            collect_statement_strings(statement, table);
+        }
+    }
     return table;
 }
 

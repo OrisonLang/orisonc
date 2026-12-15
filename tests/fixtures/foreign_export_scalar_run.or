@@ -1,0 +1,13 @@
+package tests.foreign_export_scalar
+
+package foreign "c"
+    function puts(text: Pointer<Byte>) -> Int32
+
+public foreign "c"
+function ffi_add(left: Int32, right: Int32) -> Int32
+    left + right
+
+public foreign "c" as "main"
+function exported_main() -> Int32
+    puts("foreign export")
+    ffi_add(20 as Int32, 22 as Int32) - 42 as Int32

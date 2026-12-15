@@ -71,6 +71,27 @@ auto main() -> int {
     auto aggregate_scalar_ffi_path = examples / "ffi_aggregate_scalar_parameters.or";
     assert_successful_command(executable.string() + " run " + aggregate_scalar_ffi_path.string() + " >/dev/null");
 
+    auto foreign_export_path = fixtures / "foreign_export_scalar_run.or";
+    auto foreign_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + foreign_export_path.string(),
+        0
+    );
+    assert(foreign_export_ir.find("define i32 @ffi_add(i32 %left, i32 %right)") != std::string::npos);
+    assert(foreign_export_ir.find("define i32 @main()") != std::string::npos);
+    assert(foreign_export_ir.find("call i32 @puts(ptr @.str.0)") != std::string::npos);
+    assert(foreign_export_ir.find("call i32 @ffi_add(i32 20, i32 22)") != std::string::npos);
+    assert_successful_command(executable.string() + " run " + foreign_export_path.string() + " >/dev/null");
+
+    auto generic_foreign_export_path = fixtures / "foreign_export_generic_rejected.or";
+    auto generic_foreign_export_output = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + generic_foreign_export_path.string() + " 2>&1",
+        1
+    );
+    assert(
+        generic_foreign_export_output.find("generic foreign exports are not supported by lowering") !=
+        std::string::npos
+    );
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(
