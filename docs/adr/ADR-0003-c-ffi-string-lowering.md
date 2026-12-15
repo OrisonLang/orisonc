@@ -63,6 +63,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   instantiation remain outside this decision.
 - Default and explicitly aliased scalar export symbols link from separately compiled C++ `extern "C"` callers without
   an Orison-defined entry point in the producer object.
+- Host-call coverage validates signed and unsigned 8-, 16-, 32-, 64-, and 128-bit integers, pointer-sized integers,
+  `Float32`, and `Float64`. The 128-bit integer types use LLVM `i128` and the host compiler's matching C ABI extension.
 
 ## Follow-up work
 

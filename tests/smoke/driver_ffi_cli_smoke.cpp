@@ -115,6 +115,57 @@ auto main() -> int {
     );
     assert_successful_command(host_caller_executable.string());
 
+    auto scalar_abi_export_path = fixtures / "foreign_export_scalar_abi_host_call.or";
+    auto scalar_abi_export_object = smoke_temp_root / "foreign_export_scalar_abi_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + scalar_abi_export_path.string() +
+        " -o " + scalar_abi_export_object.string()
+    );
+    auto scalar_abi_caller_source = smoke_temp_root / "foreign_export_scalar_abi_caller.cpp";
+    {
+        std::ofstream output(scalar_abi_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::int8_t echo_i8(std::int8_t);\n";
+        output << "extern \"C\" std::int16_t echo_i16(std::int16_t);\n";
+        output << "extern \"C\" std::int32_t echo_i32(std::int32_t);\n";
+        output << "extern \"C\" std::int64_t echo_i64(std::int64_t);\n";
+        output << "extern \"C\" __int128 echo_i128(__int128);\n";
+        output << "extern \"C\" __int128 widen_i64(std::int64_t);\n";
+        output << "extern \"C\" std::intptr_t echo_isize(std::intptr_t);\n";
+        output << "extern \"C\" std::uint8_t echo_u8(std::uint8_t);\n";
+        output << "extern \"C\" std::uint16_t echo_u16(std::uint16_t);\n";
+        output << "extern \"C\" std::uint32_t echo_u32(std::uint32_t);\n";
+        output << "extern \"C\" std::uint64_t echo_u64(std::uint64_t);\n";
+        output << "extern \"C\" unsigned __int128 echo_u128(unsigned __int128);\n";
+        output << "extern \"C\" unsigned __int128 widen_u64(std::uint64_t);\n";
+        output << "extern \"C\" std::uintptr_t echo_usize(std::uintptr_t);\n";
+        output << "extern \"C\" float echo_f32(float);\n";
+        output << "extern \"C\" double echo_f64(double);\n";
+        output << "int main() {\n";
+        output << "    if (echo_i8(-100) != -100 || echo_i16(-30000) != -30000) return 1;\n";
+        output << "    if (echo_i32(-2000000000) != -2000000000) return 2;\n";
+        output << "    if (echo_i64(-4000000000LL) != -4000000000LL) return 3;\n";
+        output << "    __int128 i128 = (static_cast<__int128>(1) << 100) + 17;\n";
+        output << "    if (echo_i128(-i128) != -i128 + 1 || widen_i64(-42) != -42) return 4;\n";
+        output << "    if (echo_isize(-42) != -42) return 5;\n";
+        output << "    if (echo_u8(250) != 250 || echo_u16(60000) != 60000) return 6;\n";
+        output << "    if (echo_u32(4000000000U) != 4000000000U) return 7;\n";
+        output << "    if (echo_u64(9000000000000000000ULL) != 9000000000000000000ULL) return 8;\n";
+        output << "    unsigned __int128 u128 = (static_cast<unsigned __int128>(1) << 120) + 19;\n";
+        output << "    if (echo_u128(u128) != u128 + 1 || widen_u64(42) != 42) return 9;\n";
+        output << "    if (echo_usize(42) != 42) return 10;\n";
+        output << "    if (echo_f32(3.75F) != 3.75F || echo_f64(-9.5) != -9.5) return 11;\n";
+        output << "    return 0;\n";
+        output << "}\n";
+    }
+    auto scalar_abi_caller_executable = smoke_temp_root / "foreign_export_scalar_abi_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + scalar_abi_caller_source.string() + " " + scalar_abi_export_object.string() +
+        " -o " + scalar_abi_caller_executable.string()
+    );
+    assert_successful_command(scalar_abi_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

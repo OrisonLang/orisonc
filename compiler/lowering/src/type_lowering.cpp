@@ -39,6 +39,8 @@ auto llvm_type_for(syntax::TypeSyntax const& type) -> std::optional<std::string_
         TypeMapping {"Int32", "i32"},
         TypeMapping {"UInt64", "i64"},
         TypeMapping {"Int64", "i64"},
+        TypeMapping {"UInt128", "i128"},
+        TypeMapping {"Int128", "i128"},
         TypeMapping {"Float32", "float"},
         TypeMapping {"Float64", "double"},
     };
@@ -56,14 +58,14 @@ auto integer_signedness_for(syntax::TypeSyntax const& type) -> IntegerSignedness
         return IntegerSignedness::not_integer;
     }
     if (type.name == "Byte" || type.name == "UIntSize" || type.name == "UInt8" || type.name == "UInt16" ||
-        type.name == "UInt32" || type.name == "UInt64") {
+        type.name == "UInt32" || type.name == "UInt64" || type.name == "UInt128") {
         return IntegerSignedness::unsigned_integer;
     }
     if (type.name == "Address") {
         return IntegerSignedness::not_integer;
     }
     if (type.name == "IntSize" || type.name == "Int8" || type.name == "Int16" || type.name == "Int32" ||
-        type.name == "Int64") {
+        type.name == "Int64" || type.name == "Int128") {
         return IntegerSignedness::signed_integer;
     }
     return IntegerSignedness::not_integer;

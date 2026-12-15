@@ -1,0 +1,65 @@
+package tests.foreign_export_scalar_abi_host_call
+
+public foreign "c"
+function echo_i8(value: Int8) -> Int8
+    value
+
+public foreign "c"
+function echo_i16(value: Int16) -> Int16
+    value
+
+public foreign "c"
+function echo_i32(value: Int32) -> Int32
+    value
+
+public foreign "c"
+function echo_i64(value: Int64) -> Int64
+    value
+
+public foreign "c"
+function echo_i128(value: Int128) -> Int128
+    value + 1 as Int128
+
+public foreign "c"
+function widen_i64(value: Int64) -> Int128
+    value as Int128
+
+public foreign "c"
+function echo_isize(value: IntSize) -> IntSize
+    value
+
+public foreign "c"
+function echo_u8(value: UInt8) -> UInt8
+    value
+
+public foreign "c"
+function echo_u16(value: UInt16) -> UInt16
+    value
+
+public foreign "c"
+function echo_u32(value: UInt32) -> UInt32
+    value
+
+public foreign "c"
+function echo_u64(value: UInt64) -> UInt64
+    value
+
+public foreign "c"
+function echo_u128(value: UInt128) -> UInt128
+    value + 1 as UInt128
+
+public foreign "c"
+function widen_u64(value: UInt64) -> UInt128
+    value as UInt128
+
+public foreign "c"
+function echo_usize(value: UIntSize) -> UIntSize
+    value
+
+public foreign "c"
+function echo_f32(value: Float32) -> Float32
+    value
+
+public foreign "c"
+function echo_f64(value: Float64) -> Float64
+    value

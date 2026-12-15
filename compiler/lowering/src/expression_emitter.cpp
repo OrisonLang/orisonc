@@ -1035,7 +1035,7 @@ auto llvm_boolean_comparison_predicate_for(
 }
 
 auto is_integer_llvm_type_impl(std::string_view type) -> bool {
-    return type == "i8" || type == "i16" || type == "i32" || type == "i64";
+    return type == "i8" || type == "i16" || type == "i32" || type == "i64" || type == "i128";
 }
 
 auto llvm_integer_bit_width(std::string_view type) -> std::optional<unsigned> {
@@ -1050,6 +1050,9 @@ auto llvm_integer_bit_width(std::string_view type) -> std::optional<unsigned> {
     }
     if (type == "i64") {
         return 64;
+    }
+    if (type == "i128") {
+        return 128;
     }
     return std::nullopt;
 }

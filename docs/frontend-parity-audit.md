@@ -4854,3 +4854,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-14: A separately compiled C++ `extern "C"` caller now links directly against an Orison object containing
   both a default-name scalar export and an explicitly aliased scalar export. The linked host executable runs without
   an Orison entry point or compiler change.
+- 2026-12-14: The C export host boundary now covers every signed and unsigned integer width through 128 bits,
+  pointer-sized integers, `Float32`, and `Float64`. `Int128` and `UInt128` now lower to LLVM `i128`; all other tested
+  scalar mappings already matched the host ABI.

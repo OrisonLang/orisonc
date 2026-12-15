@@ -21,6 +21,14 @@ int main() {
     assert(orison::lowering::llvm_type_for(uint64_type) == "i64");
     assert(orison::lowering::integer_signedness_for(uint64_type) == IntegerSignedness::unsigned_integer);
 
+    auto int128_type = TypeSyntax {.name = "Int128"};
+    assert(orison::lowering::llvm_type_for(int128_type) == "i128");
+    assert(orison::lowering::integer_signedness_for(int128_type) == IntegerSignedness::signed_integer);
+
+    auto uint128_type = TypeSyntax {.name = "UInt128"};
+    assert(orison::lowering::llvm_type_for(uint128_type) == "i128");
+    assert(orison::lowering::integer_signedness_for(uint128_type) == IntegerSignedness::unsigned_integer);
+
     auto float32_type = TypeSyntax {.name = "Float32"};
     assert(orison::lowering::llvm_type_for(float32_type) == "float");
     assert(orison::lowering::integer_signedness_for(float32_type) == IntegerSignedness::not_integer);

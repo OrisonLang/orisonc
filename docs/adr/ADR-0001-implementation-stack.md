@@ -619,6 +619,8 @@ analysis, and lowering components.
   empty payloads share one reverse-lexical CFG sequence before early returns and ordinary loop backedges.
 - Fixed non-generic C exports share ordinary function-body lowering while selecting either their source name or an
   explicit external name as the emitted LLVM definition symbol. Their bodies participate in module string collection.
+- The scalar LLVM type map includes spec-defined signed and unsigned integers through 128 bits. Integer expression
+  lowering recognizes `i128` for arithmetic, comparisons, and width-changing casts.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

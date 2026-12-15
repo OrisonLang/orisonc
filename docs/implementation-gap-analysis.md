@@ -384,3 +384,7 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Separately compiled C++ host code now links and calls default-name and explicitly aliased scalar exports from an
   Orison object. No compiler change was required.
 - Next, validate signed, unsigned, width-specific, and floating-point scalar exports through the same host boundary.
+- The host export matrix now passes for signed and unsigned fixed-width integers through 128 bits, `IntSize`,
+  `UIntSize`, `Float32`, and `Float64`. Lowering gained the previously missing LLVM `i128` mapping.
+- Next, validate the remaining non-numeric scalar export boundary: `Bool`, `Byte`, `Char`, `Address`, `Pointer<T>`, and
+  `Unit` where each host ABI representation is defined.
