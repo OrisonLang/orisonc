@@ -73,6 +73,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   nominal source typing in function bodies. Host coverage validates identity, raw read, and raw write operations.
 - Fixed exports also resolve renamed scalar and pointer aliases loaded from version-1 package interfaces. Interface
   emission, consumer lowering, and separately compiled host calls preserve the same nominal typing and C ABI mapping.
+- Fixed exports reuse ordinary scalar control-flow lowering. Host coverage executes both final-`if` arms and explicit
+  plus default value-pattern `switch` arms.
 
 ## Follow-up work
 

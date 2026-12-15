@@ -2,17 +2,17 @@
 
 ## Brief Snapshot
 
-Date: 2026-12-14
+Date: 2026-12-15
 
 - Grammar and tour forms have broad parser and semantic coverage. The native pipeline supports the validated lowering
   matrix, not every valid feature composition.
 - Mature lowering covers control flow, concrete generics, records, choices, arrays, packages, fixed-arity C imports,
   pointers, recurrence, automatic owned cleanup, and task/thread synchronization.
-- Fixed, non-generic C exports now lower under default or explicit external names. Compile-link-run coverage proves an
-  exported entry point, an exported scalar call, and a string-bearing C call from an exported body.
+- Fixed, non-generic C exports lower under default or explicit external names. Host coverage spans supported scalar and
+  pointer types, local and imported aliases, unsafe raw memory access, and scalar `if`/value-switch control flow.
 - Production interface values remain blocked on approved source semantics. Internal dispatch metadata and a borrowed
   existential ABI already exist.
-- Major gaps remain general C binding discovery and broader export signatures, complete async executor/cancellation
+- Major gaps remain general C binding discovery, design-gated aggregate exports, complete async executor/cancellation
   behavior, cross-target linking, richer source-span diagnostics, and unproven valid feature compositions.
 - No unapproved syntax or grammar divergence was found.
 
@@ -398,3 +398,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Fixed C exports already map renamed package-interface scalar and pointer aliases to supported host representations.
 - Aggregate C export classification remains design-gated; next, refresh the broader gap audit and choose a bounded
   non-aggregate lowering slice.
+- The 2026-12-15 refresh found no syntax divergence and selected scalar control flow inside fixed C exports.
+- Fixed C exports already compose final scalar `if` and value-pattern `switch` lowering through all host-tested arms.
+- Next, audit guard-driven early returns inside fixed scalar C exports.

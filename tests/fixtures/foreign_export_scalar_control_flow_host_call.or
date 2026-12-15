@@ -1,0 +1,14 @@
+package tests.foreign_export_scalar_control_flow_host_call
+
+public foreign "c"
+function choose_if(flag: Bool, left: Int32, right: Int32) -> Int32
+    if flag
+        left
+    else
+        right
+
+public foreign "c"
+function choose_switch(selector: UInt32, zero: Int32, other: Int32) -> Int32
+    switch selector
+        0 => zero
+        default => other

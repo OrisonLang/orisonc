@@ -353,6 +353,55 @@ auto main() -> int {
     );
     assert_successful_command(imported_alias_caller_executable.string());
 
+    auto scalar_control_flow_export_path =
+        fixtures / "foreign_export_scalar_control_flow_host_call.or";
+    auto scalar_control_flow_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + scalar_control_flow_export_path.string(),
+        0
+    );
+    assert(
+        scalar_control_flow_export_ir.find(
+            "define i32 @choose_if(i1 %flag, i32 %left, i32 %right)"
+        ) != std::string::npos
+    );
+    assert(scalar_control_flow_export_ir.find("br i1 %flag") != std::string::npos);
+    assert(
+        scalar_control_flow_export_ir.find(
+            "define i32 @choose_switch(i32 %selector, i32 %zero, i32 %other)"
+        ) != std::string::npos
+    );
+    assert(scalar_control_flow_export_ir.find("switch i32 %selector") != std::string::npos);
+
+    auto scalar_control_flow_export_object =
+        smoke_temp_root / "foreign_export_scalar_control_flow_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + scalar_control_flow_export_path.string() +
+        " -o " + scalar_control_flow_export_object.string()
+    );
+    auto scalar_control_flow_caller_source =
+        smoke_temp_root / "foreign_export_scalar_control_flow_caller.cpp";
+    {
+        std::ofstream output(scalar_control_flow_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::int32_t choose_if(bool, std::int32_t, std::int32_t);\n";
+        output << "extern \"C\" std::int32_t choose_switch(std::uint32_t, std::int32_t, std::int32_t);\n";
+        output << "int main() {\n";
+        output << "    if (choose_if(true, 11, 13) != 11) return 1;\n";
+        output << "    if (choose_if(false, 11, 13) != 13) return 2;\n";
+        output << "    if (choose_switch(0, 17, 19) != 17) return 3;\n";
+        output << "    return choose_switch(7, 17, 19) == 19 ? 0 : 4;\n";
+        output << "}\n";
+    }
+    auto scalar_control_flow_caller_executable =
+        smoke_temp_root / "foreign_export_scalar_control_flow_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + scalar_control_flow_caller_source.string() + " " +
+        scalar_control_flow_export_object.string() + " -o " +
+        scalar_control_flow_caller_executable.string()
+    );
+    assert_successful_command(scalar_control_flow_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

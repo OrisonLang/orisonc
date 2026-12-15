@@ -4869,3 +4869,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Fixed C exports already resolve renamed scalar and pointer aliases imported through version-1 package
   interfaces. IR and separately compiled host coverage prove scalar identity plus imported-alias raw read and write.
   No compiler, syntax, or ABI change was required.
+- 2026-12-15: A refreshed grammar/tour audit found no unapproved syntax divergence. Fixed C exports already reuse
+  ordinary scalar control-flow lowering; IR and separately compiled host coverage execute both final-`if` arms and
+  explicit plus default value-pattern `switch` arms. No compiler, syntax, or ABI change was required.
