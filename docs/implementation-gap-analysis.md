@@ -401,3 +401,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - The 2026-12-15 refresh found no syntax divergence and selected scalar control flow inside fixed C exports.
 - Fixed C exports already compose final scalar `if` and value-pattern `switch` lowering through all host-tested arms.
 - Next, audit guard-driven early returns inside fixed scalar C exports.
+- Fixed scalar C exports already compose guard failure early returns and successful final values through the host ABI.
+- Next, audit bounded scalar loop control inside fixed C exports.

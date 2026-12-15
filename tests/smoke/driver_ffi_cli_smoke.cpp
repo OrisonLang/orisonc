@@ -402,6 +402,43 @@ auto main() -> int {
     );
     assert_successful_command(scalar_control_flow_caller_executable.string());
 
+    auto guard_export_path = fixtures / "foreign_export_guard_host_call.or";
+    auto guard_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + guard_export_path.string(),
+        0
+    );
+    assert(
+        guard_export_ir.find(
+            "define i32 @choose_guard(i1 %valid, i32 %value, i32 %fallback)"
+        ) != std::string::npos
+    );
+    assert(guard_export_ir.find("guard.failure.") != std::string::npos);
+    assert(guard_export_ir.find("ret i32 %fallback") != std::string::npos);
+    assert(guard_export_ir.find("ret i32 %value") != std::string::npos);
+
+    auto guard_export_object = smoke_temp_root / "foreign_export_guard_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + guard_export_path.string() +
+        " -o " + guard_export_object.string()
+    );
+    auto guard_caller_source = smoke_temp_root / "foreign_export_guard_caller.cpp";
+    {
+        std::ofstream output(guard_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::int32_t choose_guard(bool, std::int32_t, std::int32_t);\n";
+        output << "int main() {\n";
+        output << "    if (choose_guard(true, 23, 29) != 23) return 1;\n";
+        output << "    return choose_guard(false, 23, 29) == 29 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto guard_caller_executable = smoke_temp_root / "foreign_export_guard_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + guard_caller_source.string() + " " + guard_export_object.string() +
+        " -o " + guard_caller_executable.string()
+    );
+    assert_successful_command(guard_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

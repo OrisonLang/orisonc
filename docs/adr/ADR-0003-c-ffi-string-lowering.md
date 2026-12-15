@@ -75,6 +75,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   emission, consumer lowering, and separately compiled host calls preserve the same nominal typing and C ABI mapping.
 - Fixed exports reuse ordinary scalar control-flow lowering. Host coverage executes both final-`if` arms and explicit
   plus default value-pattern `switch` arms.
+- Fixed exports also reuse guard failure return lowering. Host coverage executes the early fallback return and the
+  successful final-value path.
 
 ## Follow-up work
 

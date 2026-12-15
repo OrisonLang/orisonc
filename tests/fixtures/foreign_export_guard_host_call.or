@@ -1,0 +1,8 @@
+package tests.foreign_export_guard_host_call
+
+public foreign "c"
+function choose_guard(valid: Bool, value: Int32, fallback: Int32) -> Int32
+    guard valid else
+        return fallback
+
+    value
