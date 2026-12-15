@@ -1,0 +1,17 @@
+package tests.foreign_export_alias_host_call
+
+type NativeWord = UInt32
+type Word = NativeWord
+type WordPointer = Pointer<Word>
+
+public foreign "c"
+function echo_word(value: Word) -> Word
+    value
+
+public foreign "c"
+unsafe function read_alias_word(source: WordPointer) -> Word
+    raw_read(source) as Word
+
+public foreign "c"
+unsafe function write_alias_word(destination: WordPointer, value: Word) -> Unit
+    raw_write(destination, value)

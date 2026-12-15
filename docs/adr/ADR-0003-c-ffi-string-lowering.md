@@ -69,6 +69,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `ptr`, and `void`. `Char` exports remain rejected until the language defines their width and C ABI representation.
 - Unsafe fixed exports accept typed pointer parameters. Separately compiled host coverage validates `raw_read` and
   `raw_write` through LLVM load/store emission and host-visible mutation.
+- Fixed exports resolve chained local aliases to supported scalar and pointer ABI representations while retaining
+  nominal source typing in function bodies. Host coverage validates identity, raw read, and raw write operations.
 
 ## Follow-up work
 

@@ -256,6 +256,47 @@ auto main() -> int {
     );
     assert_successful_command(pointer_memory_caller_executable.string());
 
+    auto alias_export_path = fixtures / "foreign_export_alias_host_call.or";
+    auto alias_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + alias_export_path.string(),
+        0
+    );
+    assert(alias_export_ir.find("define i32 @echo_word(i32 %value)") != std::string::npos);
+    assert(alias_export_ir.find("define i32 @read_alias_word(ptr %source)") != std::string::npos);
+    assert(alias_export_ir.find("load i32, ptr %source") != std::string::npos);
+    assert(
+        alias_export_ir.find("define void @write_alias_word(ptr %destination, i32 %value)") !=
+        std::string::npos
+    );
+    assert(alias_export_ir.find("store i32 %value, ptr %destination") != std::string::npos);
+
+    auto alias_export_object = smoke_temp_root / "foreign_export_alias_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + alias_export_path.string() +
+        " -o " + alias_export_object.string()
+    );
+    auto alias_export_caller_source = smoke_temp_root / "foreign_export_alias_caller.cpp";
+    {
+        std::ofstream output(alias_export_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t echo_word(std::uint32_t);\n";
+        output << "extern \"C\" std::uint32_t read_alias_word(std::uint32_t*);\n";
+        output << "extern \"C\" void write_alias_word(std::uint32_t*, std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    std::uint32_t value = 29;\n";
+        output << "    if (echo_word(value) != 29 || read_alias_word(&value) != 29) return 1;\n";
+        output << "    write_alias_word(&value, 0x1234ABCD);\n";
+        output << "    return value == 0x1234ABCD ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto alias_export_caller_executable = smoke_temp_root / "foreign_export_alias_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + alias_export_caller_source.string() + " " +
+        alias_export_object.string() + " -o " + alias_export_caller_executable.string()
+    );
+    assert_successful_command(alias_export_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

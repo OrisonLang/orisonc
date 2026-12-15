@@ -4863,3 +4863,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: The foreign-export parser now accepts the EBNF-defined `unsafe function` modifier and retains it in the
   AST. Compile-link-run coverage proves exported `raw_read` and `raw_write` against caller-owned `UInt32` storage.
   No syntax or ABI changed.
+- 2026-12-15: Fixed C exports already resolve chained local aliases to scalar and pointer ABI representations while
+  preserving nominal body typing. IR and separately compiled host coverage prove scalar identity plus aliased raw read
+  and write. No compiler, syntax, or ABI change was required.

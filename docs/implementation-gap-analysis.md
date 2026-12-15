@@ -393,3 +393,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, validate pointer parameters through an unsafe exported read/write function while leaving `Char` blocked.
 - Unsafe pointer exports now parse, lower, link, read, and mutate caller-owned scalar storage through the C boundary.
 - Next, audit fixed C exports that use source aliases for supported scalar and pointer parameter types.
+- Fixed C exports already map chained local scalar and pointer aliases to their supported host representations.
+- Next, validate fixed C exports whose supported scalar and pointer aliases arrive through package interfaces.
