@@ -4892,3 +4892,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: The refreshed C-export body audit selected deferred pointer mutation as the next bounded non-aggregate
   boundary. Unsafe scalar exports already evaluate explicit and implicit return values before deferred pointer writes;
   IR and separately compiled host coverage execute both paths. No compiler, syntax, or ABI change was required.
+- 2026-12-15: Scalar C exports already compose with local record construction and field projection. IR and separately
+  compiled host coverage validate declaration-order construction and both field indexes while the foreign ABI remains
+  scalar-only. No compiler, syntax, or ABI change was required.

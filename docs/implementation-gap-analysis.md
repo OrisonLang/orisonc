@@ -419,3 +419,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   Aggregate foreign ABI classification, generic exports, `Char`, and concurrency remain broader or design-gated gaps.
 - Unsafe scalar C exports already compose deferred pointer writes with explicit and implicit function returns.
 - Next, audit local record construction and field projection inside scalar C exports without exposing record ABI.
+- Scalar C exports already compose local record construction and field projection without exposing record ABI.
+- Next, audit local choice construction and value switching inside scalar C exports without exposing choice ABI.

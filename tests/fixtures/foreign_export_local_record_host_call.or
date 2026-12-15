@@ -1,0 +1,10 @@
+package tests.foreign_export_local_record_host_call
+
+record ExportPair
+    public first: UInt32
+    public second: UInt32
+
+public foreign "c"
+function encode_pair(first: UInt32, second: UInt32) -> UInt32
+    let pair = ExportPair(first, second)
+    pair.first * 10 as UInt32 + pair.second

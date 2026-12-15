@@ -707,6 +707,63 @@ auto main() -> int {
     );
     assert_successful_command(defer_caller_executable.string());
 
+    auto local_record_export_path = fixtures / "foreign_export_local_record_host_call.or";
+    auto local_record_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + local_record_export_path.string(),
+        0
+    );
+    assert(
+        local_record_export_ir.find("%record.ExportPair = type { i32, i32 }") !=
+        std::string::npos
+    );
+    assert(
+        local_record_export_ir.find(
+            "define i32 @encode_pair(i32 %first, i32 %second)"
+        ) != std::string::npos
+    );
+    assert(
+        local_record_export_ir.find(
+            "insertvalue %record.ExportPair undef, i32 %first, 0"
+        ) != std::string::npos
+    );
+    assert(
+        local_record_export_ir.find("insertvalue %record.ExportPair %tmp0, i32 %second, 1") !=
+        std::string::npos
+    );
+    assert(
+        local_record_export_ir.find(
+            "getelementptr %record.ExportPair, ptr %pair.addr, i32 0, i32 0"
+        ) != std::string::npos
+    );
+    assert(
+        local_record_export_ir.find(
+            "getelementptr %record.ExportPair, ptr %pair.addr, i32 0, i32 1"
+        ) != std::string::npos
+    );
+
+    auto local_record_export_object = smoke_temp_root / "foreign_export_local_record_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + local_record_export_path.string() +
+        " -o " + local_record_export_object.string()
+    );
+    auto local_record_caller_source = smoke_temp_root / "foreign_export_local_record_caller.cpp";
+    {
+        std::ofstream output(local_record_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t encode_pair(std::uint32_t, std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (encode_pair(2, 3) != 23) return 1;\n";
+        output << "    return encode_pair(4, 7) == 47 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto local_record_caller_executable = smoke_temp_root / "foreign_export_local_record_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + local_record_caller_source.string() + " " +
+        local_record_export_object.string() + " -o " + local_record_caller_executable.string()
+    );
+    assert_successful_command(local_record_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(
