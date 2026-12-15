@@ -1,0 +1,16 @@
+package tests.foreign_export_fixed_array_for_host_call
+
+public foreign "c"
+function sum_selected(seed: UInt32) -> UInt32
+    var total = seed
+
+    for item in [1 as UInt32, 2 as UInt32, 3 as UInt32, 4 as UInt32]
+        switch item
+            2 =>
+                continue
+            4 =>
+                break
+            default =>
+                total += item
+
+    total

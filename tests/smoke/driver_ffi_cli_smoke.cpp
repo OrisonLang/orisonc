@@ -523,6 +523,47 @@ auto main() -> int {
     );
     assert_successful_command(repeat_loop_caller_executable.string());
 
+    auto fixed_array_for_export_path = fixtures / "foreign_export_fixed_array_for_host_call.or";
+    auto fixed_array_for_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + fixed_array_for_export_path.string(),
+        0
+    );
+    assert(
+        fixed_array_for_export_ir.find("define i32 @sum_selected(i32 %seed)") !=
+        std::string::npos
+    );
+    assert(fixed_array_for_export_ir.find("for.iteration.0.0") != std::string::npos);
+    assert(fixed_array_for_export_ir.find("for.iteration.0.3") != std::string::npos);
+    assert(fixed_array_for_export_ir.find("br label %for.iteration.0.2") != std::string::npos);
+    assert(fixed_array_for_export_ir.find("br label %for.exit.0") != std::string::npos);
+
+    auto fixed_array_for_export_object =
+        smoke_temp_root / "foreign_export_fixed_array_for_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + fixed_array_for_export_path.string() +
+        " -o " + fixed_array_for_export_object.string()
+    );
+    auto fixed_array_for_caller_source =
+        smoke_temp_root / "foreign_export_fixed_array_for_caller.cpp";
+    {
+        std::ofstream output(fixed_array_for_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t sum_selected(std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (sum_selected(0) != 4) return 1;\n";
+        output << "    return sum_selected(10) == 14 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto fixed_array_for_caller_executable =
+        smoke_temp_root / "foreign_export_fixed_array_for_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + fixed_array_for_caller_source.string() + " " +
+        fixed_array_for_export_object.string() + " -o " +
+        fixed_array_for_caller_executable.string()
+    );
+    assert_successful_command(fixed_array_for_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

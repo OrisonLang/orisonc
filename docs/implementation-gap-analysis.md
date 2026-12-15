@@ -407,3 +407,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit fixed scalar `repeat` loop control inside C exports.
 - Fixed scalar C exports already compose finite `repeat` loops, `continue`, and `break` through the host ABI.
 - Next, audit fixed-array `for` iteration inside scalar C exports.
+- Scalar C exports already compose inline fixed-array `for` iteration, `continue`, and `break` without widening the
+  foreign ABI surface.
+- Next, audit early returns from fixed-array `for` iteration inside scalar C exports.

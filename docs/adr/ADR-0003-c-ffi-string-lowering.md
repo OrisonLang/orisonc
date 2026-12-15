@@ -81,6 +81,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   `break` paths through a finite `while` loop.
 - Fixed exports also reuse post-test scalar loop lowering. Host coverage executes mandatory first-entry, exhaustion,
   `continue`, and `break` paths through a finite `repeat` loop.
+- Scalar exports reuse inline fixed-array `for` lowering. Host coverage executes every selected element plus
+  `continue` and `break` paths without exposing an aggregate through the C ABI.
 
 ## Follow-up work
 

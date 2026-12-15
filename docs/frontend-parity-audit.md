@@ -4880,3 +4880,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Fixed C exports already reuse scalar `repeat`, `continue`, and `break` lowering. IR and separately
   compiled host coverage execute mandatory first-entry, exhaustion, continue, and break paths. No compiler, syntax,
   or ABI change was required.
+- 2026-12-15: Scalar C exports already reuse inline fixed-array `for`, `continue`, and `break` lowering. IR and
+  separately compiled host coverage execute selected-element accumulation without exposing aggregate values through
+  the C ABI. No compiler, syntax, or ABI change was required.
