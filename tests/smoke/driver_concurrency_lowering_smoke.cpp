@@ -203,6 +203,77 @@ auto main() -> int {
     assert(direct_record_join_return_run.stdout_text.empty());
     assert(direct_record_join_return_run.stderr_text.empty());
 
+    auto direct_choice_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_choice_join_return_run.or";
+    auto direct_choice_join_return_ir = run_emit_llvm(app, direct_choice_join_return_path);
+    assert_success_with_stdout_contains(
+        direct_choice_join_return_ir,
+        {
+            "define { i32, i32 } @joined_failure(i32 %code)",
+            "define { i32, i32 } @joined_success(i32 %value)",
+            "%worker.thread.result = alloca { i32, i32 }",
+            ", ptr %worker.thread.result, i64 8, ptr ",
+            "insertvalue { i32, i32 } undef, i32 0, 0",
+            "insertvalue { i32, i32 } undef, i32 1, 0",
+            "load { i32, i32 }, ptr %worker.thread.result",
+            "ret { i32, i32 } %tmp",
+            "switch i32 %tmp",
+            "call { i32, i32 } @joined_failure(i32 7)",
+            "call { i32, i32 } @joined_success(i32 42)",
+        }
+    );
+    auto direct_choice_failure_function = direct_choice_join_return_ir.stdout_text.find(
+        "define { i32, i32 } @joined_failure"
+    );
+    auto direct_choice_success_function = direct_choice_join_return_ir.stdout_text.find(
+        "define { i32, i32 } @joined_success"
+    );
+    auto direct_choice_failure_join = direct_choice_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_choice_failure_function
+    );
+    auto direct_choice_failure_load = direct_choice_join_return_ir.stdout_text.find(
+        "load { i32, i32 }, ptr %worker.thread.result",
+        direct_choice_failure_join
+    );
+    auto direct_choice_failure_destroy = direct_choice_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_choice_failure_load
+    );
+    auto direct_choice_failure_return = direct_choice_join_return_ir.stdout_text.find(
+        "ret { i32, i32 } %tmp",
+        direct_choice_failure_destroy
+    );
+    auto direct_choice_success_join = direct_choice_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_choice_success_function
+    );
+    auto direct_choice_success_load = direct_choice_join_return_ir.stdout_text.find(
+        "load { i32, i32 }, ptr %worker.thread.result",
+        direct_choice_success_join
+    );
+    auto direct_choice_success_destroy = direct_choice_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_choice_success_load
+    );
+    auto direct_choice_success_return = direct_choice_join_return_ir.stdout_text.find(
+        "ret { i32, i32 } %tmp",
+        direct_choice_success_destroy
+    );
+    assert(direct_choice_failure_function != std::string::npos);
+    assert(direct_choice_success_function != std::string::npos);
+    assert(direct_choice_failure_join < direct_choice_failure_load);
+    assert(direct_choice_failure_load < direct_choice_failure_destroy);
+    assert(direct_choice_failure_destroy < direct_choice_failure_return);
+    assert(direct_choice_failure_return < direct_choice_success_function);
+    assert(direct_choice_success_join < direct_choice_success_load);
+    assert(direct_choice_success_load < direct_choice_success_destroy);
+    assert(direct_choice_success_destroy < direct_choice_success_return);
+    auto direct_choice_join_return_run = run_program(app, direct_choice_join_return_path);
+    assert(direct_choice_join_return_run.exit_code == 0);
+    assert(direct_choice_join_return_run.stdout_text.empty());
+    assert(direct_choice_join_return_run.stderr_text.empty());
+
     auto emit_thread_abandoned_path = std::filesystem::temp_directory_path() / "emit_thread_abandoned.or";
     write_fixture(
         emit_thread_abandoned_path,

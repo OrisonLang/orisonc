@@ -29,6 +29,8 @@ Date: 2026-12-16
   typed result loading, handle destruction, and direct return order without syntax or runtime ABI changes.
 - Direct final named-record thread joins now have matching checked-in coverage. Typed aggregate result storage, join,
   load, handle destruction, function return, and caller field projection compose through the unchanged runtime ABI.
+- Direct final scalar-payload choice joins now cover both variants. Tagged result storage, join, load, destruction,
+  aggregate return, and caller-side switching preserve each tag and payload through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -461,3 +463,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   execution while retaining the existing finite concurrency runtime ABI.
 - A transferable named record now crosses the same direct-return path. The runtime remains untyped while compiler-owned
   `%record.Pair` storage and the ordinary aggregate function ABI preserve both fields.
+- A transferable `{ i32, i32 }` choice now crosses the path for payload variants with tags `0` and `1`; caller-side
+  switching reconstructs both payloads after the ordinary function return.
