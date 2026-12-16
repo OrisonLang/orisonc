@@ -939,6 +939,65 @@ auto main() -> int {
     );
     assert_successful_command(helper_record_caller_executable.string());
 
+    auto helper_choice_export_path =
+        fixtures / "foreign_export_helper_returned_choice_host_call.or";
+    auto helper_choice_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + helper_choice_export_path.string(),
+        0
+    );
+    assert(
+        helper_choice_export_ir.find(
+            "define { i32, i32 } @make_status(i1 %has_value, i32 %code)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_choice_export_ir.find(
+            "define i32 @encode_helper_status(i1 %has_value, i32 %code)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_choice_export_ir.find(
+            "call { i32, i32 } @make_status(i1 %has_value, i32 %code)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_choice_export_ir.find(
+            "extractvalue { i32, i32 } %tmp0, 0"
+        ) != std::string::npos
+    );
+    assert(helper_choice_export_ir.find("switch i32 %tmp1") != std::string::npos);
+    assert(
+        helper_choice_export_ir.find(
+            "extractvalue { i32, i32 } %tmp0, 1"
+        ) != std::string::npos
+    );
+
+    auto helper_choice_export_object =
+        smoke_temp_root / "foreign_export_helper_returned_choice_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + helper_choice_export_path.string() +
+        " -o " + helper_choice_export_object.string()
+    );
+    auto helper_choice_caller_source =
+        smoke_temp_root / "foreign_export_helper_returned_choice_caller.cpp";
+    {
+        std::ofstream output(helper_choice_caller_source);
+        assert(output.is_open());
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t encode_helper_status(bool, std::uint32_t);\n";
+        output << "int main() {\n";
+        output << "    if (encode_helper_status(true, 7) != 17) return 1;\n";
+        output << "    return encode_helper_status(false, 7) == 99 ? 0 : 2;\n";
+        output << "}\n";
+    }
+    auto helper_choice_caller_executable =
+        smoke_temp_root / "foreign_export_helper_returned_choice_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + helper_choice_caller_source.string() + " " +
+        helper_choice_export_object.string() + " -o " + helper_choice_caller_executable.string()
+    );
+    assert_successful_command(helper_choice_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

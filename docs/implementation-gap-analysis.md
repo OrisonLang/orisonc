@@ -428,3 +428,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit helper-returned record projection inside scalar C exports without exposing record ABI.
 - Scalar C exports already compose helper-returned record projection without exposing record ABI.
 - Next, audit helper-returned choice switching inside scalar C exports without exposing choice ABI.
+- Scalar C exports already compose helper-returned choice switching without exposing choice ABI.
+- Next, audit runtime indexing of helper-returned fixed arrays inside scalar C exports without exposing array ABI.

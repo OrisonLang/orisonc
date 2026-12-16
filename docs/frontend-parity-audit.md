@@ -4904,3 +4904,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Scalar C exports already compose with helper-returned records and local field projection. IR and
   separately compiled host coverage validate the internal aggregate return call and both field indexes while the
   foreign ABI remains scalar-only. No compiler, syntax, or ABI change was required.
+- 2026-12-15: Scalar C exports already compose with helper-returned choices and constructor-pattern switching. IR and
+  separately compiled host coverage validate the internal choice return call plus payload and payload-free results
+  while the foreign ABI remains scalar-only. No compiler, syntax, or ABI change was required.

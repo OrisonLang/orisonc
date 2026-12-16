@@ -1,0 +1,17 @@
+package tests.foreign_export_helper_returned_choice_host_call
+
+choice ExportStatus
+    Ready(code: UInt32)
+    Empty
+
+function make_status(has_value: Bool, code: UInt32) -> ExportStatus
+    if has_value
+        return Ready(code)
+    Empty
+
+public foreign "c"
+function encode_helper_status(has_value: Bool, code: UInt32) -> UInt32
+    let status = make_status(has_value, code)
+    switch status
+        Ready(value) => value + 10 as UInt32
+        Empty => 99 as UInt32
