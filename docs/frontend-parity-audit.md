@@ -4934,3 +4934,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Direct final scalar-payload choice joins now cover both variants through compile-link-run tests. IR
   assertions prove tagged storage, join, load, destruction, aggregate return, and caller switching; linked execution
   validates both tags and payloads. No compiler, syntax, semantic, or ABI change was required.
+- 2026-12-16: Direct final fixed-array thread joins now have compile-link-run coverage. IR assertions prove typed inline
+  result storage, join, load, destruction, aggregate return, and caller indexing through the unchanged runtime ABI. No
+  compiler, syntax, semantic, or ABI change was required.

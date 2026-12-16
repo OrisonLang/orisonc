@@ -274,6 +274,57 @@ auto main() -> int {
     assert(direct_choice_join_return_run.stdout_text.empty());
     assert(direct_choice_join_return_run.stderr_text.empty());
 
+    auto direct_array_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_array_join_return_run.or";
+    auto direct_array_join_return_ir = run_emit_llvm(app, direct_array_join_return_path);
+    assert_success_with_stdout_contains(
+        direct_array_join_return_ir,
+        {
+            "define [2 x i32] @joined(i32 %first)",
+            "%worker.thread.result = alloca [2 x i32]",
+            ", ptr %worker.thread.result, i64 8, ptr ",
+            "store [2 x i32] %tmp4, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "load [2 x i32], ptr %worker.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "ret [2 x i32] %tmp2",
+            "call [2 x i32] @joined(i32 20)",
+            "getelementptr [2 x i32], ptr %result.addr, i64 0, i64 0",
+            "getelementptr [2 x i32], ptr %result.addr, i64 0, i64 1",
+        }
+    );
+    auto direct_array_join_function = direct_array_join_return_ir.stdout_text.find(
+        "define [2 x i32] @joined"
+    );
+    auto direct_array_join_call = direct_array_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_array_join_function
+    );
+    auto direct_array_join_load = direct_array_join_return_ir.stdout_text.find(
+        "load [2 x i32], ptr %worker.thread.result",
+        direct_array_join_call
+    );
+    auto direct_array_join_destroy = direct_array_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_array_join_load
+    );
+    auto direct_array_join_return = direct_array_join_return_ir.stdout_text.find(
+        "ret [2 x i32] %tmp2",
+        direct_array_join_destroy
+    );
+    assert(direct_array_join_function != std::string::npos);
+    assert(direct_array_join_call != std::string::npos);
+    assert(direct_array_join_load != std::string::npos);
+    assert(direct_array_join_destroy != std::string::npos);
+    assert(direct_array_join_return != std::string::npos);
+    assert(direct_array_join_call < direct_array_join_load);
+    assert(direct_array_join_load < direct_array_join_destroy);
+    assert(direct_array_join_destroy < direct_array_join_return);
+    auto direct_array_join_return_run = run_program(app, direct_array_join_return_path);
+    assert(direct_array_join_return_run.exit_code == 0);
+    assert(direct_array_join_return_run.stdout_text.empty());
+    assert(direct_array_join_return_run.stderr_text.empty());
+
     auto emit_thread_abandoned_path = std::filesystem::temp_directory_path() / "emit_thread_abandoned.or";
     write_fixture(
         emit_thread_abandoned_path,

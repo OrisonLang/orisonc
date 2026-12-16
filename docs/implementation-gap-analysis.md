@@ -31,6 +31,8 @@ Date: 2026-12-16
   load, handle destruction, function return, and caller field projection compose through the unchanged runtime ABI.
 - Direct final scalar-payload choice joins now cover both variants. Tagged result storage, join, load, destruction,
   aggregate return, and caller-side switching preserve each tag and payload through the unchanged runtime ABI.
+- Direct final fixed-array thread joins now preserve typed inline storage, synchronization and destruction order,
+  aggregate return, and caller-side indexing through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -465,3 +467,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   `%record.Pair` storage and the ordinary aggregate function ABI preserve both fields.
 - A transferable `{ i32, i32 }` choice now crosses the path for payload variants with tags `0` and `1`; caller-side
   switching reconstructs both payloads after the ordinary function return.
+- A transferable `[2 x i32]` fixed array now crosses the same direct-return path; caller-side indexed reads preserve
+  both elements after the ordinary aggregate return.
