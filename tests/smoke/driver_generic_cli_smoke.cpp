@@ -8548,6 +8548,44 @@ auto main(int argc, char** argv) -> int {
     assert(repeat_or_ir.find("phi i1 [1, %repeat.condition.0]") != std::string::npos);
     assert(repeat_or_ir.find("label %repeat.body.0, label %repeat.exit.0") != std::string::npos);
 
+    auto repeat_negated_helper_condition_path =
+        fixtures / "repeat_negated_helper_condition_run.or";
+    assert_cli_run_fixture_success(executable, repeat_negated_helper_condition_path);
+    auto repeat_negated_helper_condition_ir = read_command_output(
+        executable.string() + " --emit-llvm " + repeat_negated_helper_condition_path.string()
+    );
+    auto negated_repeat_function = repeat_negated_helper_condition_ir.find("define i32 @poll");
+    auto negated_repeat_body = repeat_negated_helper_condition_ir.find(
+        "repeat.body.0:",
+        negated_repeat_function
+    );
+    auto negated_repeat_condition = repeat_negated_helper_condition_ir.find(
+        "repeat.condition.0:",
+        negated_repeat_body
+    );
+    auto negated_repeat_call = repeat_negated_helper_condition_ir.find(
+        "call i1 @ready(i32",
+        negated_repeat_condition
+    );
+    auto negated_repeat_not = repeat_negated_helper_condition_ir.find(
+        "xor i1",
+        negated_repeat_call
+    );
+    auto negated_repeat_branch = repeat_negated_helper_condition_ir.find(
+        "label %repeat.body.0, label %repeat.exit.0",
+        negated_repeat_not
+    );
+    assert(negated_repeat_function != std::string::npos);
+    assert(negated_repeat_body != std::string::npos);
+    assert(negated_repeat_condition != std::string::npos);
+    assert(negated_repeat_call != std::string::npos);
+    assert(negated_repeat_not != std::string::npos);
+    assert(negated_repeat_branch != std::string::npos);
+    assert(negated_repeat_body < negated_repeat_condition);
+    assert(negated_repeat_condition < negated_repeat_call);
+    assert(negated_repeat_call < negated_repeat_not);
+    assert(negated_repeat_not < negated_repeat_branch);
+
     auto while_early_return_path = fixtures / "while_early_return_run.or";
     assert_cli_run_fixture_success(executable, while_early_return_path);
     auto while_early_return_ir = read_command_output(

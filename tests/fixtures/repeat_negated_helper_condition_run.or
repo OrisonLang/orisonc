@@ -1,0 +1,22 @@
+package tests.repeat_negated_helper_condition
+
+function ready(value: UInt32, limit: UInt32) -> Bool
+    value >= limit
+
+function poll(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    repeat
+        current += 1 as UInt32
+    while not ready(current, limit)
+
+    current
+
+function main() -> Int32
+    let already_ready = poll(0 as UInt32)
+    let ready_later = poll(3 as UInt32)
+
+    if already_ready == 1 as UInt32 and ready_later == 3 as UInt32
+        return 0
+
+    1

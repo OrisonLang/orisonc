@@ -4919,3 +4919,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Short-circuit `and` and `or` loop conditions already compose RHS helper calls with both `while` and
   `repeat`. Compile-link-run coverage exercises skipped and evaluated RHS paths; IR coverage pins RHS blocks, PHIs,
   and enclosing loop branches. No compiler, syntax, semantic, or ABI change was required.
+- 2026-12-15: The tour's `repeat ... while not ready()` shape already lowers through the production pipeline.
+  Compile-link-run coverage proves mandatory entry and later readiness; IR coverage pins helper call, Boolean negation,
+  and repeat branching in condition order. No compiler, syntax, semantic, or ABI change was required.

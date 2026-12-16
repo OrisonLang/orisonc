@@ -21,6 +21,8 @@ Date: 2026-12-15
   loop proves zero-entry behavior; the post-test loop proves mandatory first entry. No compiler change was required.
 - Short-circuit `and` and `or` loop conditions now compose helper calls with `while` and `repeat`. Runtime coverage
   exercises skipped and evaluated RHS paths; IR coverage pins RHS isolation, PHI values, and outer loop branching.
+- The tour's `repeat ... while not ready()` composition now has direct compile-link-run and IR coverage. The helper
+  result is negated in the condition block before selecting the repeat body or exit.
 
 Date: 2026-11-27
 
@@ -445,3 +447,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   mandatory-entry `repeat`, helper invocation in each condition block, and condition-result branching.
 - Short-circuit helper-call conditions also lower in both loop forms. Their nested logical CFGs merge into the enclosing
   loop condition without losing the correct pre-test or post-test backedge.
+- Negated helper-call conditions also lower in `repeat`, matching the tour's polling-loop shape and preserving mandatory
+  first entry plus condition-driven repetition.
