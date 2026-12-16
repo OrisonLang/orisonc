@@ -109,11 +109,13 @@ Semantic scalar validation rejects ordered comparisons containing Boolean operan
 operands for `+` and `bit_not`, signed integer operands for `-`, and Boolean operands for `not`. Diagnostics retain
 source alias names and run before LLVM lowering. Boolean equality, ordered floating-point comparisons, and valid unary
 integer or Boolean operations remain unchanged. Lowering retains defensive guards for malformed internal trees.
-Binary arithmetic, bitwise, and shift operators require compatible integer operands under the existing contextual
-literal and equal-width compatibility rules. Binary `and` and `or` require Boolean operands. Constant-expression
-validation retains its documented `Address + integer` and floating-point arithmetic paths. Operand diagnostics retain
-source alias names, while lowering keeps defensive checks for malformed internal trees. Unresolved generic operand
-types defer to specialization or the primary type diagnostic rather than masking that diagnostic with a scalar error.
+Binary bitwise, remainder, and shift operators require compatible integer operands under the existing contextual
+literal and equal-width compatibility rules. Binary `+`, `-`, `*`, and `/` also accept compatible `Float32` or
+`Float64` operands; a bare floating literal adopts the other operand's concrete Float type. LLVM lowering emits the
+matching `fadd`, `fsub`, `fmul`, or `fdiv` instruction. Binary `and` and `or` require Boolean operands. Constant
+`Address + integer` remains a separate documented path. Operand diagnostics retain source alias names, while lowering
+keeps defensive checks for malformed internal trees. Unresolved generic operand types defer to specialization or the
+primary type diagnostic rather than masking that diagnostic with a scalar error.
 Equality accepts compatible Boolean, integer, or Float operands. Ordered comparisons accept compatible integer or
 Float operands and continue to reject Boolean ordering. Bare numeric literals adopt a compatible concrete operand
 type; unresolved generic operands continue to defer. Text, Unit, aggregate, pointer, and address comparison remain

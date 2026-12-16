@@ -41,6 +41,9 @@ Date: 2026-12-16
   synchronization, destruction, aggregate return, and caller switching preserve each tag and payload.
 - Direct final fixed-array task awaits now complete the basic helper-return shape matrix. Typed inline storage,
   synchronization, destruction, aggregate return, and caller indexing compose through the unchanged runtime ABI.
+- Ordinary compatible `Float32` and `Float64` arithmetic now lowers through `fadd`, `fsub`, `fmul`, and `fdiv`.
+  Semantic, IR, object, C ABI, and host execution coverage validate all four operators without defining floating-point
+  comparison policy, remainder, or implicit mixed-width conversion.
 
 Date: 2026-11-27
 

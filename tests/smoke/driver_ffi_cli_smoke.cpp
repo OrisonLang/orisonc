@@ -116,6 +116,18 @@ auto main() -> int {
     assert_successful_command(host_caller_executable.string());
 
     auto scalar_abi_export_path = fixtures / "foreign_export_scalar_abi_host_call.or";
+    auto scalar_abi_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + scalar_abi_export_path.string(),
+        0
+    );
+    assert(scalar_abi_export_ir.find("fadd float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fsub float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fmul float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fdiv float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fadd double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fsub double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fmul double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fdiv double") != std::string::npos);
     auto scalar_abi_export_object = smoke_temp_root / "foreign_export_scalar_abi_host_call.o";
     assert_successful_command(
         executable.string() + " --emit-object " + scalar_abi_export_path.string() +
@@ -142,6 +154,8 @@ auto main() -> int {
         output << "extern \"C\" std::uintptr_t echo_usize(std::uintptr_t);\n";
         output << "extern \"C\" float echo_f32(float);\n";
         output << "extern \"C\" double echo_f64(double);\n";
+        output << "extern \"C\" float arithmetic_f32(float);\n";
+        output << "extern \"C\" double arithmetic_f64(double);\n";
         output << "int main() {\n";
         output << "    if (echo_i8(-100) != -100 || echo_i16(-30000) != -30000) return 1;\n";
         output << "    if (echo_i32(-2000000000) != -2000000000) return 2;\n";
@@ -156,6 +170,8 @@ auto main() -> int {
         output << "    if (echo_u128(u128) != u128 + 1 || widen_u64(42) != 42) return 9;\n";
         output << "    if (echo_usize(42) != 42) return 10;\n";
         output << "    if (echo_f32(3.75F) != 3.75F || echo_f64(-9.5) != -9.5) return 11;\n";
+        output << "    if (arithmetic_f32(3.5F) != 2.0F) return 12;\n";
+        output << "    if (arithmetic_f64(7.5) != 4.0) return 13;\n";
         output << "    return 0;\n";
         output << "}\n";
     }

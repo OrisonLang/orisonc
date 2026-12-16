@@ -997,6 +997,24 @@ auto llvm_binary_instruction_for(
     return std::nullopt;
 }
 
+auto llvm_float_binary_instruction_for(
+    std::string_view operator_text
+) -> std::optional<std::string_view> {
+    if (operator_text == "+") {
+        return "fadd";
+    }
+    if (operator_text == "-") {
+        return "fsub";
+    }
+    if (operator_text == "*") {
+        return "fmul";
+    }
+    if (operator_text == "/") {
+        return "fdiv";
+    }
+    return std::nullopt;
+}
+
 auto llvm_integer_comparison_predicate_for(
     std::string_view operator_text,
     IntegerSignedness signedness
@@ -1282,7 +1300,12 @@ auto inferred_expression_type(
                 .signedness = IntegerSignedness::not_integer,
             };
         }
-        if (llvm_binary_instruction_for(expression.text, left->signedness).has_value()) {
+        if ((left->type == "float" || left->type == "double") &&
+            llvm_float_binary_instruction_for(expression.text).has_value()) {
+            return left;
+        }
+        if (left->signedness != IntegerSignedness::not_integer &&
+            llvm_binary_instruction_for(expression.text, left->signedness).has_value()) {
             return left;
         }
     }
@@ -5490,7 +5513,9 @@ auto lowered_expression(
             }
         }
 
-        auto instruction = llvm_binary_instruction_for(expression.text, expected_signedness);
+        auto instruction = expected_llvm_type == "float" || expected_llvm_type == "double"
+            ? llvm_float_binary_instruction_for(expression.text)
+            : llvm_binary_instruction_for(expression.text, expected_signedness);
         if (!instruction.has_value()) {
             record_expression_lowering_failure(
                 failures,

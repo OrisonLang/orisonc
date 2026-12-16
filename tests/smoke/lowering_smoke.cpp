@@ -3940,6 +3940,30 @@ void test_emit_mutable_uint32_assignment_return() {
     assert(result.ir_text == expected);
 }
 
+void test_emit_float_arithmetic() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_arithmetic.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function narrow(value: Float32) -> Float32\n"
+        "    (value + 1.5) * 2.0 / 4.0 - 0.5\n"
+        "\n"
+        "function wide(value: Float64) -> Float64\n"
+        "    (value + 1.5) * 2.0 / 4.0 - 0.5\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "fadd float %value, 1.5");
+    assert_ir_contains(result, "fmul float");
+    assert_ir_contains(result, "fdiv float");
+    assert_ir_contains(result, "fsub float");
+    assert_ir_contains(result, "fadd double %value, 1.5");
+    assert_ir_contains(result, "fmul double");
+    assert_ir_contains(result, "fdiv double");
+    assert_ir_contains(result, "fsub double");
+}
+
 void test_emit_mutable_uint32_compound_assignment_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_mutable_uint32_compound.or";
     auto result = lower_source(
@@ -16419,6 +16443,7 @@ auto main() -> int {
     test_emit_carries_semantic_owned_cleanup_lowering_authorization_metadata();
     test_emit_let_bound_uint32_return();
     test_emit_mutable_uint32_assignment_return();
+    test_emit_float_arithmetic();
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();

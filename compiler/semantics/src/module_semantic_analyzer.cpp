@@ -479,6 +479,32 @@ private:
         return {};
     }
 
+    auto merge_compatible_float_type_names(
+        std::string const& left_type_name,
+        std::string const& right_type_name,
+        bool left_is_literal,
+        bool right_is_literal
+    ) const -> std::string {
+        auto resolved_left_type_name = resolve_type_alias_target_name(left_type_name);
+        auto resolved_right_type_name = resolve_type_alias_target_name(right_type_name);
+        if (!resolved_left_type_name.has_value() || !resolved_right_type_name.has_value() ||
+            !is_float_type_name(*resolved_left_type_name) ||
+            !is_float_type_name(*resolved_right_type_name)) {
+            return {};
+        }
+
+        if (*resolved_left_type_name == *resolved_right_type_name) {
+            return left_is_literal && !right_is_literal ? right_type_name : left_type_name;
+        }
+        if (left_is_literal) {
+            return right_type_name;
+        }
+        if (right_is_literal) {
+            return left_type_name;
+        }
+        return {};
+    }
+
     auto pointer_pointee_type_name(std::string const& type_name) const -> std::string {
         auto resolved_type_name = resolve_type_alias_target_name(type_name);
         if (!resolved_type_name.has_value() ||
@@ -2082,6 +2108,17 @@ private:
             if (expression.text == "+" || expression.text == "-" || expression.text == "*" ||
                 expression.text == "/" || expression.text == "%" || expression.text == "bit_and" ||
                 expression.text == "bit_or" || expression.text == "bit_xor") {
+                if (expression.text != "%") {
+                    auto merged_float_type_name = merge_compatible_float_type_names(
+                        infer_expression_type_name(*expression.left),
+                        infer_expression_type_name(*expression.right),
+                        expression.left->kind == syntax::ExpressionKind::float_literal,
+                        expression.right->kind == syntax::ExpressionKind::float_literal
+                    );
+                    if (!merged_float_type_name.empty()) {
+                        return merged_float_type_name;
+                    }
+                }
                 return merge_compatible_integer_type_names(
                     infer_expression_type_name(*expression.left),
                     infer_expression_type_name(*expression.right)
@@ -2946,16 +2983,9 @@ private:
             return;
         }
 
-        if (analyzing_constant_initializer_) {
-            if (expression.text == "+" && is_address_type_name(*resolved_left_type_name)) {
-                return;
-            }
-            if ((expression.text == "+" || expression.text == "-" || expression.text == "*" ||
-                 expression.text == "/") &&
-                is_float_type_name(*resolved_left_type_name) &&
-                is_float_type_name(*resolved_right_type_name)) {
-                return;
-            }
+        if (analyzing_constant_initializer_ && expression.text == "+" &&
+            is_address_type_name(*resolved_left_type_name)) {
+            return;
         }
 
         if (expression.text == "and" || expression.text == "or") {
@@ -2964,6 +2994,29 @@ private:
                     expression.line,
                     "binary operator '" + expression.text +
                         "' requires Bool operands, received '" + left_type_name + "' and '" +
+                        right_type_name + "'"
+                );
+            }
+            return;
+        }
+
+        auto const is_float_arithmetic_operator =
+            expression.text == "+" || expression.text == "-" || expression.text == "*" ||
+            expression.text == "/";
+        auto const has_float_operand =
+            is_float_type_name(*resolved_left_type_name) || is_float_type_name(*resolved_right_type_name);
+        if (is_float_arithmetic_operator && has_float_operand) {
+            auto merged_float_type_name = merge_compatible_float_type_names(
+                left_type_name,
+                right_type_name,
+                expression.left->kind == syntax::ExpressionKind::float_literal,
+                expression.right->kind == syntax::ExpressionKind::float_literal
+            );
+            if (merged_float_type_name.empty()) {
+                diagnostics_.error(
+                    expression.line,
+                    "binary operator '" + expression.text +
+                        "' requires compatible Float operands, received '" + left_type_name + "' and '" +
                         right_type_name + "'"
                 );
             }

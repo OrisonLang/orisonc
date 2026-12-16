@@ -15577,6 +15577,42 @@ void test_valid_binary_operand_types_success() {
     assert_fixture_success(path);
 }
 
+void test_valid_float_arithmetic_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_float_arithmetic.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Scalar = Float32",
+            "function narrow(value: Scalar) -> Scalar",
+            "    let adjusted = (value + 1.5) * 2.0",
+            "    adjusted / 4.0 - 0.5",
+            "function wide(left: Float64, right: Float64) -> Float64",
+            "    left + right * 2.0 / 4.0 - 0.5",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_incompatible_float_arithmetic_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_float_arithmetic.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function add(left: Float32, right: Float64) -> Float32",
+            "    left + right",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        3,
+        "binary operator '+' requires compatible Float operands, received 'Float32' and 'Float64'"
+    );
+}
+
 void test_boolean_arithmetic_failure() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_boolean_arithmetic.or";
     write_concurrency_fixture(
@@ -16144,6 +16180,8 @@ int main() {
     test_integer_boolean_not_failure();
     test_aliased_boolean_unary_plus_failure();
     test_valid_binary_operand_types_success();
+    test_valid_float_arithmetic_operand_types_success();
+    test_incompatible_float_arithmetic_failure();
     test_boolean_arithmetic_failure();
     test_incompatible_integer_arithmetic_failure();
     test_boolean_bitwise_binary_failure();

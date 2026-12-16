@@ -4949,3 +4949,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Direct final fixed-array task awaits now have async-helper compile-link-run coverage. IR assertions prove
   typed inline storage, await, load, destruction, aggregate return, and caller indexing, completing the basic scalar,
   record, choice, and fixed-array helper-return matrix without a compiler, syntax, semantic, or ABI change.
+- 2026-12-16: Ordinary `Float32` and `Float64` `+`, `-`, `*`, and `/` expressions now preserve compatible source types
+  and emit LLVM floating-point opcodes. Mixed concrete widths remain rejected, bare literals adopt the compatible
+  operand type, and C++ host coverage validates both scalar ABIs. No syntax or ABI change was introduced.
