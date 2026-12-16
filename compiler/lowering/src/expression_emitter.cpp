@@ -1040,6 +1040,30 @@ auto llvm_integer_comparison_predicate_for(
     return std::nullopt;
 }
 
+auto llvm_float_comparison_predicate_for(
+    std::string_view operator_text
+) -> std::optional<std::string_view> {
+    if (operator_text == "==") {
+        return "oeq";
+    }
+    if (operator_text == "!=") {
+        return "une";
+    }
+    if (operator_text == "<") {
+        return "olt";
+    }
+    if (operator_text == "<=") {
+        return "ole";
+    }
+    if (operator_text == ">") {
+        return "ogt";
+    }
+    if (operator_text == ">=") {
+        return "oge";
+    }
+    return std::nullopt;
+}
+
 auto llvm_boolean_comparison_predicate_for(
     std::string_view operator_text
 ) -> std::optional<std::string_view> {
@@ -5468,6 +5492,54 @@ auto lowered_expression(
             auto operand_type = inferred_expression_type(*expression.left, context, state);
             if (!operand_type.has_value()) {
                 operand_type = inferred_expression_type(*expression.right, context, state);
+            }
+            if (!operand_type.has_value() &&
+                expression.left->kind == syntax::ExpressionKind::float_literal &&
+                expression.right->kind == syntax::ExpressionKind::float_literal) {
+                operand_type = LoweredType {
+                    .type = "double",
+                    .signedness = IntegerSignedness::not_integer,
+                };
+            }
+            if (operand_type.has_value() &&
+                (operand_type->type == "float" || operand_type->type == "double")) {
+                auto predicate = llvm_float_comparison_predicate_for(expression.text);
+                if (!predicate.has_value()) {
+                    record_expression_lowering_failure(
+                        failures,
+                        ExpressionLoweringFailureReason::unsupported_operator,
+                        expression.text
+                    );
+                    return std::nullopt;
+                }
+                auto left = lowered_expression(
+                    *expression.left,
+                    operand_type->type,
+                    IntegerSignedness::not_integer,
+                    context,
+                    session,
+                    output
+                );
+                auto right = lowered_expression(
+                    *expression.right,
+                    operand_type->type,
+                    IntegerSignedness::not_integer,
+                    context,
+                    session,
+                    output
+                );
+                if (!left.has_value() || !right.has_value() || left->type != right->type) {
+                    return std::nullopt;
+                }
+
+                auto temporary_name = next_llvm_temporary_name(state.next_temporary_index);
+                output << "  " << temporary_name << " = fcmp " << *predicate << " " << left->type << " ";
+                output << left->value << ", " << right->value << "\n";
+                return LoweredExpression {
+                    .type = "i1",
+                    .value = std::move(temporary_name),
+                    .signedness = IntegerSignedness::not_integer,
+                };
             }
             if (!operand_type.has_value() || !is_integer_llvm_type_impl(operand_type->type) ||
                 operand_type->signedness == IntegerSignedness::not_integer) {

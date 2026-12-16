@@ -42,8 +42,11 @@ Date: 2026-12-16
 - Direct final fixed-array task awaits now complete the basic helper-return shape matrix. Typed inline storage,
   synchronization, destruction, aggregate return, and caller indexing compose through the unchanged runtime ABI.
 - Ordinary compatible `Float32` and `Float64` arithmetic now lowers through `fadd`, `fsub`, `fmul`, and `fdiv`.
-  Semantic, IR, object, C ABI, and host execution coverage validate all four operators without defining floating-point
-  comparison policy, remainder, or implicit mixed-width conversion.
+  Semantic, IR, object, C ABI, and host execution coverage validate all four operators. Floating remainder and
+  implicit mixed-width conversion remain unsupported.
+- Compatible `Float32` and `Float64` comparisons now lower through IEEE-style partial predicates. Equality and ordered
+  relations are false for NaN, while inequality is true; C++ host execution validates finite and NaN behavior at both
+  widths. Floating remainder and implicit mixed-width conversion remain unsupported.
 
 Date: 2026-11-27
 

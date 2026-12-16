@@ -533,7 +533,7 @@ auto constant_comparison_instruction(
     if (operator_text == "==") {
         predicate = operand_type.type == "float" || operand_type.type == "double" ? "oeq" : "eq";
     } else if (operator_text == "!=") {
-        predicate = operand_type.type == "float" || operand_type.type == "double" ? "one" : "ne";
+        predicate = operand_type.type == "float" || operand_type.type == "double" ? "une" : "ne";
     } else if (operator_text == "<") {
         predicate = operand_type.type == "float" || operand_type.type == "double"
             ? "olt"

@@ -128,6 +128,18 @@ auto main() -> int {
     assert(scalar_abi_export_ir.find("fsub double") != std::string::npos);
     assert(scalar_abi_export_ir.find("fmul double") != std::string::npos);
     assert(scalar_abi_export_ir.find("fdiv double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp oeq float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp une float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp olt float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp ole float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp ogt float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp oge float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp oeq double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp une double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp olt double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp ole double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp ogt double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fcmp oge double") != std::string::npos);
     auto scalar_abi_export_object = smoke_temp_root / "foreign_export_scalar_abi_host_call.o";
     assert_successful_command(
         executable.string() + " --emit-object " + scalar_abi_export_path.string() +
@@ -138,6 +150,7 @@ auto main() -> int {
         std::ofstream output(scalar_abi_caller_source);
         assert(output.is_open());
         output << "#include <cstdint>\n";
+        output << "#include <limits>\n";
         output << "extern \"C\" std::int8_t echo_i8(std::int8_t);\n";
         output << "extern \"C\" std::int16_t echo_i16(std::int16_t);\n";
         output << "extern \"C\" std::int32_t echo_i32(std::int32_t);\n";
@@ -156,6 +169,18 @@ auto main() -> int {
         output << "extern \"C\" double echo_f64(double);\n";
         output << "extern \"C\" float arithmetic_f32(float);\n";
         output << "extern \"C\" double arithmetic_f64(double);\n";
+        output << "extern \"C\" bool equal_f32(float, float);\n";
+        output << "extern \"C\" bool not_equal_f32(float, float);\n";
+        output << "extern \"C\" bool less_f32(float, float);\n";
+        output << "extern \"C\" bool less_equal_f32(float, float);\n";
+        output << "extern \"C\" bool greater_f32(float, float);\n";
+        output << "extern \"C\" bool greater_equal_f32(float, float);\n";
+        output << "extern \"C\" bool equal_f64(double, double);\n";
+        output << "extern \"C\" bool not_equal_f64(double, double);\n";
+        output << "extern \"C\" bool less_f64(double, double);\n";
+        output << "extern \"C\" bool less_equal_f64(double, double);\n";
+        output << "extern \"C\" bool greater_f64(double, double);\n";
+        output << "extern \"C\" bool greater_equal_f64(double, double);\n";
         output << "int main() {\n";
         output << "    if (echo_i8(-100) != -100 || echo_i16(-30000) != -30000) return 1;\n";
         output << "    if (echo_i32(-2000000000) != -2000000000) return 2;\n";
@@ -172,6 +197,18 @@ auto main() -> int {
         output << "    if (echo_f32(3.75F) != 3.75F || echo_f64(-9.5) != -9.5) return 11;\n";
         output << "    if (arithmetic_f32(3.5F) != 2.0F) return 12;\n";
         output << "    if (arithmetic_f64(7.5) != 4.0) return 13;\n";
+        output << "    if (!equal_f32(2.0F, 2.0F) || equal_f32(2.0F, 3.0F)) return 14;\n";
+        output << "    if (!not_equal_f64(2.0, 3.0) || not_equal_f64(2.0, 2.0)) return 15;\n";
+        output << "    if (!less_f32(2.0F, 3.0F) || !less_equal_f32(2.0F, 2.0F)) return 16;\n";
+        output << "    if (!greater_f64(3.0, 2.0) || !greater_equal_f64(2.0, 2.0)) return 17;\n";
+        output << "    float nan32 = std::numeric_limits<float>::quiet_NaN();\n";
+        output << "    double nan64 = std::numeric_limits<double>::quiet_NaN();\n";
+        output << "    if (equal_f32(nan32, 1.0F) || !not_equal_f32(nan32, 1.0F)) return 18;\n";
+        output << "    if (less_f32(nan32, 1.0F) || less_equal_f32(nan32, 1.0F)) return 19;\n";
+        output << "    if (greater_f32(nan32, 1.0F) || greater_equal_f32(nan32, 1.0F)) return 20;\n";
+        output << "    if (equal_f64(nan64, 1.0) || !not_equal_f64(nan64, 1.0)) return 21;\n";
+        output << "    if (less_f64(nan64, 1.0) || less_equal_f64(nan64, 1.0)) return 22;\n";
+        output << "    if (greater_f64(nan64, 1.0) || greater_equal_f64(nan64, 1.0)) return 23;\n";
         output << "    return 0;\n";
         output << "}\n";
     }

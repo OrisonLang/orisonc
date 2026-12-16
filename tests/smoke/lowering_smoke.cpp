@@ -3964,6 +3964,56 @@ void test_emit_float_arithmetic() {
     assert_ir_contains(result, "fsub double");
 }
 
+void test_emit_float_comparisons() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_comparisons.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function equal32(left: Float32, right: Float32) -> Bool\n"
+        "    left == right\n"
+        "function not_equal32(left: Float32, right: Float32) -> Bool\n"
+        "    left != right\n"
+        "function less32(value: Float32) -> Bool\n"
+        "    value < 1.0\n"
+        "function less_equal32(value: Float32) -> Bool\n"
+        "    1.0 <= value\n"
+        "function greater32(left: Float32, right: Float32) -> Bool\n"
+        "    left > right\n"
+        "function greater_equal32(left: Float32, right: Float32) -> Bool\n"
+        "    left >= right\n"
+        "function equal64(left: Float64, right: Float64) -> Bool\n"
+        "    left == right\n"
+        "function not_equal64(left: Float64, right: Float64) -> Bool\n"
+        "    left != right\n"
+        "function less64(value: Float64) -> Bool\n"
+        "    value < 1.0\n"
+        "function less_equal64(value: Float64) -> Bool\n"
+        "    1.0 <= value\n"
+        "function greater64(left: Float64, right: Float64) -> Bool\n"
+        "    left > right\n"
+        "function greater_equal64(left: Float64, right: Float64) -> Bool\n"
+        "    left >= right\n"
+        "function literal_not_equal() -> Bool\n"
+        "    1.0 != 2.0\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "fcmp oeq float");
+    assert_ir_contains(result, "fcmp une float");
+    assert_ir_contains(result, "fcmp olt float");
+    assert_ir_contains(result, "fcmp ole float");
+    assert_ir_contains(result, "fcmp ogt float");
+    assert_ir_contains(result, "fcmp oge float");
+    assert_ir_contains(result, "fcmp oeq double");
+    assert_ir_contains(result, "fcmp une double");
+    assert_ir_contains(result, "fcmp olt double");
+    assert_ir_contains(result, "fcmp ole double");
+    assert_ir_contains(result, "fcmp ogt double");
+    assert_ir_contains(result, "fcmp oge double");
+    assert_ir_contains(result, "fcmp une double 1.0, 2.0");
+}
+
 void test_emit_mutable_uint32_compound_assignment_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_mutable_uint32_compound.or";
     auto result = lower_source(
@@ -16444,6 +16494,7 @@ auto main() -> int {
     test_emit_let_bound_uint32_return();
     test_emit_mutable_uint32_assignment_return();
     test_emit_float_arithmetic();
+    test_emit_float_comparisons();
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();

@@ -119,7 +119,10 @@ primary type diagnostic rather than masking that diagnostic with a scalar error.
 Equality accepts compatible Boolean, integer, or Float operands. Ordered comparisons accept compatible integer or
 Float operands and continue to reject Boolean ordering. Bare numeric literals adopt a compatible concrete operand
 type; unresolved generic operands continue to defer. Text, Unit, aggregate, pointer, and address comparison remain
-unavailable without an approved comparison protocol or lowering path.
+unavailable without an approved comparison protocol or lowering path. Float equality and ordering use IEEE-style
+partial comparison semantics: `==` is ordered equal, `!=` is unordered not equal, and relational predicates are
+ordered. A NaN operand therefore makes `==` and every relational comparison false while making `!=` true. Runtime
+LLVM emission and constant evaluation use the same policy.
 Compound `+=`, `-=`, `*=`, `/=`, and `%=` assignment requires compatible integer target and value operands under the
 same contextual-literal and equal-width rules as binary integer operators. Diagnostics retain source alias names,
 unresolved generic operands defer, and successful compound assignment preserves the target binding's type and value

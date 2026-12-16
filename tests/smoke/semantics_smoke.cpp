@@ -15736,8 +15736,12 @@ void test_valid_comparison_operand_types_success() {
             "    left == right",
             "function float_order(value: Float32) -> Bool",
             "    value >= 1.0",
+            "function reverse_float_order(value: Float32) -> Bool",
+            "    1.0 < value",
             "function float_equal(left: Float64, right: Float64) -> Bool",
             "    left == right",
+            "function float_literal_not_equal() -> Bool",
+            "    1.0 != 2.0",
         }
     );
 

@@ -4952,3 +4952,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Ordinary `Float32` and `Float64` `+`, `-`, `*`, and `/` expressions now preserve compatible source types
   and emit LLVM floating-point opcodes. Mixed concrete widths remain rejected, bare literals adopt the compatible
   operand type, and C++ host coverage validates both scalar ABIs. No syntax or ABI change was introduced.
+- 2026-12-16: Compatible `Float32` and `Float64` equality and ordered comparisons now emit `fcmp` with approved
+  IEEE-style partial predicates. NaN makes equality and relations false and inequality true. Direct IR and C++ host
+  coverage validate all six operators at both widths without syntax or ABI changes.
