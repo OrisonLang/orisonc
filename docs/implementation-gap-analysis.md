@@ -27,6 +27,8 @@ Date: 2026-12-16
   Generated-source IR coverage already existed; checked-in compile-link-run coverage was absent.
 - Direct final scalar thread joins now have checked-in compile-link-run coverage. IR assertions pin synchronization,
   typed result loading, handle destruction, and direct return order without syntax or runtime ABI changes.
+- Direct final named-record thread joins now have matching checked-in coverage. Typed aggregate result storage, join,
+  load, handle destruction, function return, and caller field projection compose through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -457,3 +459,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   contain the required operations and generated-source IR coverage; checked-in end-to-end runtime proof was absent.
 - A checked-in direct-return fixture now proves the complete scalar join path through production compile, link, and
   execution while retaining the existing finite concurrency runtime ABI.
+- A transferable named record now crosses the same direct-return path. The runtime remains untyped while compiler-owned
+  `%record.Pair` storage and the ordinary aggregate function ABI preserve both fields.

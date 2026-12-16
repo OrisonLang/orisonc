@@ -1,0 +1,22 @@
+package tests.concurrency_direct_record_join_return
+
+record Pair
+    public first: UInt32
+    public second: UInt32
+
+implements Transferable for Pair
+    function placeholder(this: shared This) -> Unit
+        return
+
+function joined(first: UInt32) -> Pair
+    let worker = thread
+        Pair(first, first + 2 as UInt32)
+
+    worker.join()
+
+function main() -> Int32
+    let result: Pair = joined(20 as UInt32)
+    if result.first == 20 as UInt32 and result.second == 22 as UInt32
+        return 0
+
+    1

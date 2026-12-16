@@ -4928,3 +4928,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Direct final scalar thread joins now have checked-in compile-link-run coverage. IR assertions prove join,
   typed result load, handle destruction, and direct return order; linked execution validates the returned value. No
   compiler, syntax, semantic, or ABI change was required.
+- 2026-12-16: Direct final named-record thread joins now have matching compile-link-run coverage. IR assertions prove
+  typed aggregate storage, join, load, handle destruction, record return, and caller field projection through the
+  unchanged runtime ABI. No compiler, syntax, semantic, or ABI change was required.

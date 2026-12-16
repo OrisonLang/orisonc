@@ -152,6 +152,57 @@ auto main() -> int {
     assert(direct_join_return_run.stdout_text.empty());
     assert(direct_join_return_run.stderr_text.empty());
 
+    auto direct_record_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_record_join_return_run.or";
+    auto direct_record_join_return_ir = run_emit_llvm(app, direct_record_join_return_path);
+    assert_success_with_stdout_contains(
+        direct_record_join_return_ir,
+        {
+            "%record.Pair = type { i32, i32 }",
+            "define %record.Pair @joined(i32 %first)",
+            "%worker.thread.result = alloca %record.Pair",
+            ", ptr %worker.thread.result, i64 8, ptr ",
+            "call void @__orison_thread_join(ptr %worker)",
+            "load %record.Pair, ptr %worker.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "ret %record.Pair %tmp",
+            "call %record.Pair @joined(i32 20)",
+            "getelementptr %record.Pair, ptr %result.addr, i32 0, i32 0",
+            "getelementptr %record.Pair, ptr %result.addr, i32 0, i32 1",
+        }
+    );
+    auto direct_record_join_function = direct_record_join_return_ir.stdout_text.find(
+        "define %record.Pair @joined"
+    );
+    auto direct_record_join_call = direct_record_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_record_join_function
+    );
+    auto direct_record_join_load = direct_record_join_return_ir.stdout_text.find(
+        "load %record.Pair, ptr %worker.thread.result",
+        direct_record_join_call
+    );
+    auto direct_record_join_destroy = direct_record_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_record_join_load
+    );
+    auto direct_record_join_return = direct_record_join_return_ir.stdout_text.find(
+        "ret %record.Pair %tmp",
+        direct_record_join_destroy
+    );
+    assert(direct_record_join_function != std::string::npos);
+    assert(direct_record_join_call != std::string::npos);
+    assert(direct_record_join_load != std::string::npos);
+    assert(direct_record_join_destroy != std::string::npos);
+    assert(direct_record_join_return != std::string::npos);
+    assert(direct_record_join_call < direct_record_join_load);
+    assert(direct_record_join_load < direct_record_join_destroy);
+    assert(direct_record_join_destroy < direct_record_join_return);
+    auto direct_record_join_return_run = run_program(app, direct_record_join_return_path);
+    assert(direct_record_join_return_run.exit_code == 0);
+    assert(direct_record_join_return_run.stdout_text.empty());
+    assert(direct_record_join_return_run.stderr_text.empty());
+
     auto emit_thread_abandoned_path = std::filesystem::temp_directory_path() / "emit_thread_abandoned.or";
     write_fixture(
         emit_thread_abandoned_path,
