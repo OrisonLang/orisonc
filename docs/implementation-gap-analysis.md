@@ -33,6 +33,8 @@ Date: 2026-12-16
   aggregate return, and caller-side switching preserve each tag and payload through the unchanged runtime ABI.
 - Direct final fixed-array thread joins now preserve typed inline storage, synchronization and destruction order,
   aggregate return, and caller-side indexing through the unchanged runtime ABI.
+- Direct final scalar task awaits now cross an async helper's ordinary function return boundary. Typed result storage,
+  await, load, destruction, scalar return, and caller use compose through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -469,3 +471,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   switching reconstructs both payloads after the ordinary function return.
 - A transferable `[2 x i32]` fixed array now crosses the same direct-return path; caller-side indexed reads preserve
   both elements after the ordinary aggregate return.
+- A scalar task result now crosses a direct final `await` in an async helper. The helper synchronizes and destroys the
+  task handle before returning the loaded value through the current ordinary function ABI.

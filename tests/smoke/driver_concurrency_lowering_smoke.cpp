@@ -387,6 +387,55 @@ auto main() -> int {
         }
     );
 
+    auto direct_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_task_await_return_run.or";
+    auto direct_task_await_return_ir = run_emit_llvm(app, direct_task_await_return_path);
+    assert_success_with_stdout_contains(
+        direct_task_await_return_ir,
+        {
+            "define i32 @awaited(i32 %value)",
+            "%pending.task.result = alloca i32",
+            ", ptr %pending.task.result, i64 4, ptr ",
+            "store i32 %tmp2, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)",
+            "load i32, ptr %pending.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "ret i32 %tmp2",
+            "call i32 @awaited(i32 41)",
+        }
+    );
+    auto direct_task_await_function = direct_task_await_return_ir.stdout_text.find(
+        "define i32 @awaited"
+    );
+    auto direct_task_await_call = direct_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_task_await_function
+    );
+    auto direct_task_await_load = direct_task_await_return_ir.stdout_text.find(
+        "load i32, ptr %pending.task.result",
+        direct_task_await_call
+    );
+    auto direct_task_await_destroy = direct_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_task_await_load
+    );
+    auto direct_task_await_return = direct_task_await_return_ir.stdout_text.find(
+        "ret i32 %tmp2",
+        direct_task_await_destroy
+    );
+    assert(direct_task_await_function != std::string::npos);
+    assert(direct_task_await_call != std::string::npos);
+    assert(direct_task_await_load != std::string::npos);
+    assert(direct_task_await_destroy != std::string::npos);
+    assert(direct_task_await_return != std::string::npos);
+    assert(direct_task_await_call < direct_task_await_load);
+    assert(direct_task_await_load < direct_task_await_destroy);
+    assert(direct_task_await_destroy < direct_task_await_return);
+    auto direct_task_await_return_run = run_program(app, direct_task_await_return_path);
+    assert(direct_task_await_return_run.exit_code == 0);
+    assert(direct_task_await_return_run.stdout_text.empty());
+    assert(direct_task_await_return_run.stderr_text.empty());
+
     auto record_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_record_task_main.or";
     auto record_task_ir = run_emit_llvm(app, record_task_path);
