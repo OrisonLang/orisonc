@@ -1,0 +1,18 @@
+package tests.concurrency_direct_array_task_await_return
+
+implements Shareable for Array<UInt32, 2>
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function awaited(first: UInt32) -> Array<UInt32, 2>
+    let pending = task
+        [first, first + 2 as UInt32]
+
+    await pending
+
+async function main() -> Int32
+    let result: Array<UInt32, 2> = awaited(20 as UInt32)
+    if result[0] == 20 as UInt32 and result[1] == 22 as UInt32
+        return 0
+
+    1

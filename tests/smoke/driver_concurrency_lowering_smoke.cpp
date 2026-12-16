@@ -559,6 +559,57 @@ auto main() -> int {
     assert(direct_choice_task_await_return_run.stdout_text.empty());
     assert(direct_choice_task_await_return_run.stderr_text.empty());
 
+    auto direct_array_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_array_task_await_return_run.or";
+    auto direct_array_task_await_return_ir = run_emit_llvm(app, direct_array_task_await_return_path);
+    assert_success_with_stdout_contains(
+        direct_array_task_await_return_ir,
+        {
+            "define [2 x i32] @awaited(i32 %first)",
+            "%pending.task.result = alloca [2 x i32]",
+            ", ptr %pending.task.result, i64 8, ptr ",
+            "store [2 x i32] %tmp4, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)",
+            "load [2 x i32], ptr %pending.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "ret [2 x i32] %tmp2",
+            "call [2 x i32] @awaited(i32 20)",
+            "getelementptr [2 x i32], ptr %result.addr, i64 0, i64 0",
+            "getelementptr [2 x i32], ptr %result.addr, i64 0, i64 1",
+        }
+    );
+    auto direct_array_task_await_function = direct_array_task_await_return_ir.stdout_text.find(
+        "define [2 x i32] @awaited"
+    );
+    auto direct_array_task_await_call = direct_array_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_array_task_await_function
+    );
+    auto direct_array_task_await_load = direct_array_task_await_return_ir.stdout_text.find(
+        "load [2 x i32], ptr %pending.task.result",
+        direct_array_task_await_call
+    );
+    auto direct_array_task_await_destroy = direct_array_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_array_task_await_load
+    );
+    auto direct_array_task_await_return = direct_array_task_await_return_ir.stdout_text.find(
+        "ret [2 x i32] %tmp2",
+        direct_array_task_await_destroy
+    );
+    assert(direct_array_task_await_function != std::string::npos);
+    assert(direct_array_task_await_call != std::string::npos);
+    assert(direct_array_task_await_load != std::string::npos);
+    assert(direct_array_task_await_destroy != std::string::npos);
+    assert(direct_array_task_await_return != std::string::npos);
+    assert(direct_array_task_await_call < direct_array_task_await_load);
+    assert(direct_array_task_await_load < direct_array_task_await_destroy);
+    assert(direct_array_task_await_destroy < direct_array_task_await_return);
+    auto direct_array_task_await_return_run = run_program(app, direct_array_task_await_return_path);
+    assert(direct_array_task_await_return_run.exit_code == 0);
+    assert(direct_array_task_await_return_run.stdout_text.empty());
+    assert(direct_array_task_await_return_run.stderr_text.empty());
+
     auto record_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_record_task_main.or";
     auto record_task_ir = run_emit_llvm(app, record_task_path);

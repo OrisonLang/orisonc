@@ -39,6 +39,8 @@ Date: 2026-12-16
   destruction, aggregate return, and caller field projection compose through the unchanged runtime ABI.
 - Direct final scalar-payload choice task awaits now cross the helper boundary for both variants. Tagged storage,
   synchronization, destruction, aggregate return, and caller switching preserve each tag and payload.
+- Direct final fixed-array task awaits now complete the basic helper-return shape matrix. Typed inline storage,
+  synchronization, destruction, aggregate return, and caller indexing compose through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -481,3 +483,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   storage, direct final `await`, ordinary aggregate return, and caller projection.
 - A `{ i32, i32 }` choice task result now crosses the async-helper boundary with tags `0` and `1`; caller-side
   switching reconstructs both payloads after each ordinary aggregate return.
+- A `[2 x i32]` task result now crosses the async-helper boundary; caller-side indexed reads preserve both elements
+  after the ordinary aggregate return.
