@@ -8435,6 +8435,58 @@ auto main(int argc, char** argv) -> int {
     assert(while_switch_loop_control_ir.find("br label %while.condition.") != std::string::npos);
     assert(while_switch_loop_control_ir.find("br label %while.exit.") != std::string::npos);
 
+    auto loop_helper_call_condition_path =
+        fixtures / "loop_helper_call_condition_run.or";
+    assert_cli_run_fixture_success(executable, loop_helper_call_condition_path);
+    auto loop_helper_call_condition_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_helper_call_condition_path.string()
+    );
+    auto helper_while_function = loop_helper_call_condition_ir.find("define i32 @count_while");
+    auto helper_while_condition = loop_helper_call_condition_ir.find(
+        "while.condition.0:",
+        helper_while_function
+    );
+    auto helper_while_call = loop_helper_call_condition_ir.find(
+        "call i1 @below(i32",
+        helper_while_condition
+    );
+    auto helper_while_branch = loop_helper_call_condition_ir.find(
+        "br i1",
+        helper_while_call
+    );
+    auto helper_repeat_function = loop_helper_call_condition_ir.find("define i32 @count_repeat");
+    auto helper_repeat_body = loop_helper_call_condition_ir.find(
+        "repeat.body.0:",
+        helper_repeat_function
+    );
+    auto helper_repeat_condition = loop_helper_call_condition_ir.find(
+        "repeat.condition.0:",
+        helper_repeat_body
+    );
+    auto helper_repeat_call = loop_helper_call_condition_ir.find(
+        "call i1 @below(i32",
+        helper_repeat_condition
+    );
+    auto helper_repeat_branch = loop_helper_call_condition_ir.find(
+        "br i1",
+        helper_repeat_call
+    );
+    assert(helper_while_function != std::string::npos);
+    assert(helper_while_condition != std::string::npos);
+    assert(helper_while_call != std::string::npos);
+    assert(helper_while_branch != std::string::npos);
+    assert(helper_while_condition < helper_while_call);
+    assert(helper_while_call < helper_while_branch);
+    assert(helper_while_branch < helper_repeat_function);
+    assert(helper_repeat_function != std::string::npos);
+    assert(helper_repeat_body != std::string::npos);
+    assert(helper_repeat_condition != std::string::npos);
+    assert(helper_repeat_call != std::string::npos);
+    assert(helper_repeat_branch != std::string::npos);
+    assert(helper_repeat_body < helper_repeat_condition);
+    assert(helper_repeat_condition < helper_repeat_call);
+    assert(helper_repeat_call < helper_repeat_branch);
+
     auto while_early_return_path = fixtures / "while_early_return_run.or";
     assert_cli_run_fixture_success(executable, while_early_return_path);
     auto while_early_return_ir = read_command_output(

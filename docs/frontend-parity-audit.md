@@ -4913,3 +4913,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: The broader grammar/tour audit found no unapproved syntax divergence. Large remaining gaps are either
   design-gated or infrastructure-scale. Helper-call `Bool` conditions in `while` and `repeat` are the next bounded
   lowering proof; they require no new syntax, ownership policy, foreign ABI, or interface-value design.
+- 2026-12-15: Helper-call `Bool` conditions already lower through production `while` and `repeat` CFGs. Compile-link-run
+  coverage proves zero-entry and mandatory-entry behavior; IR coverage pins helper invocation and branching in both
+  condition blocks. No compiler, syntax, semantic, or ABI change was required.

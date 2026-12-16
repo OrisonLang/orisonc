@@ -1,0 +1,32 @@
+package tests.loop_helper_call_condition
+
+function below(value: UInt32, limit: UInt32) -> Bool
+    value < limit
+
+function count_while(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    while below(current, limit)
+        current += 1 as UInt32
+
+    current
+
+function count_repeat(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    repeat
+        current += 1 as UInt32
+    while below(current, limit)
+
+    current
+
+function main() -> Int32
+    let while_zero = count_while(0 as UInt32)
+    let while_three = count_while(3 as UInt32)
+    let repeat_zero = count_repeat(0 as UInt32)
+    let repeat_three = count_repeat(3 as UInt32)
+
+    if while_zero == 0 as UInt32 and while_three == 3 as UInt32 and repeat_zero == 1 as UInt32 and repeat_three == 3 as UInt32
+        return 0
+
+    1

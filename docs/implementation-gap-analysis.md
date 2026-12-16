@@ -17,6 +17,8 @@ Date: 2026-12-15
 - No unapproved syntax or grammar divergence was found.
 - The next bounded lowering proof is helper-call `Bool` conditions in `while` and `repeat`. This is approved expression
   composition with no new syntax, ownership policy, foreign ABI, or interface-value design.
+- Helper-call `Bool` conditions now have compile-link-run and IR coverage in both `while` and `repeat`. The pre-test
+  loop proves zero-entry behavior; the post-test loop proves mandatory first entry. No compiler change was required.
 
 Date: 2026-11-27
 
@@ -437,3 +439,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   C-export composition matrix.
 - The broader 2026-12-15 audit found no protected-language divergence. Large remaining gaps are design-gated or
   infrastructure-scale; helper-call `Bool` conditions in `while` and `repeat` are the selected bounded lowering proof.
+- Helper-call `Bool` conditions already lower in both loop forms. Runtime and IR coverage now pin zero-entry `while`,
+  mandatory-entry `repeat`, helper invocation in each condition block, and condition-result branching.
