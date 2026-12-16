@@ -426,3 +426,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Next, audit local fixed-array indexing inside scalar C exports without exposing array ABI.
 - Scalar C exports now compose bounds-checked local fixed-array indexing without exposing array ABI.
 - Next, audit helper-returned record projection inside scalar C exports without exposing record ABI.
+- Scalar C exports already compose helper-returned record projection without exposing record ABI.
+- Next, audit helper-returned choice switching inside scalar C exports without exposing choice ABI.
