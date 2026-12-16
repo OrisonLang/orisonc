@@ -15,6 +15,8 @@ Date: 2026-12-15
 - Major gaps remain general C binding discovery, design-gated aggregate exports, complete async executor/cancellation
   behavior, cross-target linking, richer source-span diagnostics, and unproven valid feature compositions.
 - No unapproved syntax or grammar divergence was found.
+- The next bounded lowering proof is helper-call `Bool` conditions in `while` and `repeat`. This is approved expression
+  composition with no new syntax, ownership policy, foreign ABI, or interface-value design.
 
 Date: 2026-11-27
 
@@ -433,3 +435,5 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Scalar C exports already compose runtime indexing of helper-returned fixed arrays without exposing array ABI.
 - Next, refresh the broader lowering gap analysis and select a bounded implementation outside the now-covered scalar
   C-export composition matrix.
+- The broader 2026-12-15 audit found no protected-language divergence. Large remaining gaps are design-gated or
+  infrastructure-scale; helper-call `Bool` conditions in `while` and `repeat` are the selected bounded lowering proof.
