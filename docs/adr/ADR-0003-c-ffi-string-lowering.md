@@ -99,6 +99,8 @@ The first runnable foreign-function example passes a string literal to a C funct
   aggregate return call and both field indexes while the foreign ABI remains scalar-only.
 - Scalar exports compose with helper-returned choices and constructor-pattern switching. Host coverage validates the
   internal choice return call plus payload and payload-free results while the foreign ABI remains scalar-only.
+- Scalar exports compose with runtime indexing of helper-returned fixed arrays. Host coverage validates the internal
+  aggregate return call, temporary bounds check, and every valid index while the foreign ABI remains scalar-only.
 
 ## Follow-up work
 

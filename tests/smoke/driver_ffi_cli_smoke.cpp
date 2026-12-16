@@ -998,6 +998,70 @@ auto main() -> int {
     );
     assert_successful_command(helper_choice_caller_executable.string());
 
+    auto helper_fixed_array_index_export_path =
+        fixtures / "foreign_export_helper_returned_fixed_array_index_host_call.or";
+    auto helper_fixed_array_index_export_ir = read_command_output_with_exit_code(
+        executable.string() + " --emit-llvm " + helper_fixed_array_index_export_path.string(),
+        0
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find(
+            "define [3 x i32] @make_generated_values(i32 %seed)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find(
+            "define i32 @select_generated_value(i32 %seed, i64 %index)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find(
+            "call [3 x i32] @make_generated_values(i32 %seed)"
+        ) != std::string::npos
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find("icmp ult i64 %index, 3") !=
+        std::string::npos
+    );
+    assert(
+        helper_fixed_array_index_export_ir.find("getelementptr [3 x i32]") !=
+        std::string::npos
+    );
+
+    auto helper_fixed_array_index_export_object =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_index_host_call.o";
+    assert_successful_command(
+        executable.string() + " --emit-object " + helper_fixed_array_index_export_path.string() +
+        " -o " + helper_fixed_array_index_export_object.string()
+    );
+    auto helper_fixed_array_index_caller_source =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_index_caller.cpp";
+    {
+        std::ofstream output(helper_fixed_array_index_caller_source);
+        assert(output.is_open());
+        output << "#include <cstddef>\n";
+        output << "#include <cstdint>\n";
+        output << "extern \"C\" std::uint32_t select_generated_value(std::uint32_t, std::size_t);\n";
+        output << "int main() {\n";
+        output << "    if (select_generated_value(5, 0) != 5) return 1;\n";
+        output << "    if (select_generated_value(5, 1) != 6) return 2;\n";
+        output << "    return select_generated_value(5, 2) == 7 ? 0 : 3;\n";
+        output << "}\n";
+    }
+    auto helper_fixed_array_index_caller_executable =
+        smoke_temp_root / "foreign_export_helper_returned_fixed_array_index_caller";
+    assert_successful_command(
+        "c++ -std=c++23 " + helper_fixed_array_index_caller_source.string() + " " +
+        helper_fixed_array_index_export_object.string() + " " + runtime_library.string() +
+        " -o " + helper_fixed_array_index_caller_executable.string()
+    );
+    assert_successful_command(helper_fixed_array_index_caller_executable.string());
+
     auto alias_types_path = fixtures / "ffi_alias_types.or";
     auto alias_interface_path = smoke_temp_root / "ffi_alias_types.opi";
     assert_successful_command(

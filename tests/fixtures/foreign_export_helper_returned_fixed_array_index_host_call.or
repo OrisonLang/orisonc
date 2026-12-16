@@ -1,0 +1,8 @@
+package tests.foreign_export_helper_returned_fixed_array_index_host_call
+
+function make_generated_values(seed: UInt32) -> Array<UInt32, 3>
+    [seed, seed + 1 as UInt32, seed + 2 as UInt32]
+
+public foreign "c"
+function select_generated_value(seed: UInt32, index: UIntSize) -> UInt32
+    make_generated_values(seed)[index]
