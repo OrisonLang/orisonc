@@ -35,6 +35,8 @@ Date: 2026-12-16
   aggregate return, and caller-side indexing through the unchanged runtime ABI.
 - Direct final scalar task awaits now cross an async helper's ordinary function return boundary. Typed result storage,
   await, load, destruction, scalar return, and caller use compose through the unchanged runtime ABI.
+- Direct final named-record task awaits now cross the same helper boundary. Nominal result storage, synchronization,
+  destruction, aggregate return, and caller field projection compose through the unchanged runtime ABI.
 
 Date: 2026-11-27
 
@@ -473,3 +475,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   both elements after the ordinary aggregate return.
 - A scalar task result now crosses a direct final `await` in an async helper. The helper synchronizes and destroys the
   task handle before returning the loaded value through the current ordinary function ABI.
+- A `%record.Pair` task result now crosses the same async-helper boundary; both fields remain intact through typed
+  storage, direct final `await`, ordinary aggregate return, and caller projection.

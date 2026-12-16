@@ -1,0 +1,22 @@
+package tests.concurrency_direct_record_task_await_return
+
+record Pair
+    public first: UInt32
+    public second: UInt32
+
+implements Shareable for Pair
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function awaited(first: UInt32) -> Pair
+    let pending = task
+        Pair(first, first + 2 as UInt32)
+
+    await pending
+
+async function main() -> Int32
+    let result: Pair = awaited(20 as UInt32)
+    if result.first == 20 as UInt32 and result.second == 22 as UInt32
+        return 0
+
+    1

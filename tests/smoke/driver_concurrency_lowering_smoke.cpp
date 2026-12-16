@@ -436,6 +436,58 @@ auto main() -> int {
     assert(direct_task_await_return_run.stdout_text.empty());
     assert(direct_task_await_return_run.stderr_text.empty());
 
+    auto direct_record_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_record_task_await_return_run.or";
+    auto direct_record_task_await_return_ir = run_emit_llvm(app, direct_record_task_await_return_path);
+    assert_success_with_stdout_contains(
+        direct_record_task_await_return_ir,
+        {
+            "%record.Pair = type { i32, i32 }",
+            "define %record.Pair @awaited(i32 %first)",
+            "%pending.task.result = alloca %record.Pair",
+            ", ptr %pending.task.result, i64 8, ptr ",
+            "store %record.Pair %tmp4, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)",
+            "load %record.Pair, ptr %pending.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "ret %record.Pair %tmp2",
+            "call %record.Pair @awaited(i32 20)",
+            "getelementptr %record.Pair, ptr %result.addr, i32 0, i32 0",
+            "getelementptr %record.Pair, ptr %result.addr, i32 0, i32 1",
+        }
+    );
+    auto direct_record_task_await_function = direct_record_task_await_return_ir.stdout_text.find(
+        "define %record.Pair @awaited"
+    );
+    auto direct_record_task_await_call = direct_record_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_record_task_await_function
+    );
+    auto direct_record_task_await_load = direct_record_task_await_return_ir.stdout_text.find(
+        "load %record.Pair, ptr %pending.task.result",
+        direct_record_task_await_call
+    );
+    auto direct_record_task_await_destroy = direct_record_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_record_task_await_load
+    );
+    auto direct_record_task_await_return = direct_record_task_await_return_ir.stdout_text.find(
+        "ret %record.Pair %tmp2",
+        direct_record_task_await_destroy
+    );
+    assert(direct_record_task_await_function != std::string::npos);
+    assert(direct_record_task_await_call != std::string::npos);
+    assert(direct_record_task_await_load != std::string::npos);
+    assert(direct_record_task_await_destroy != std::string::npos);
+    assert(direct_record_task_await_return != std::string::npos);
+    assert(direct_record_task_await_call < direct_record_task_await_load);
+    assert(direct_record_task_await_load < direct_record_task_await_destroy);
+    assert(direct_record_task_await_destroy < direct_record_task_await_return);
+    auto direct_record_task_await_return_run = run_program(app, direct_record_task_await_return_path);
+    assert(direct_record_task_await_return_run.exit_code == 0);
+    assert(direct_record_task_await_return_run.stdout_text.empty());
+    assert(direct_record_task_await_return_run.stderr_text.empty());
+
     auto record_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_record_task_main.or";
     auto record_task_ir = run_emit_llvm(app, record_task_path);

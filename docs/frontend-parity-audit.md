@@ -4940,3 +4940,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Direct final scalar task awaits now have compile-link-run coverage through an async helper. IR assertions
   prove typed result storage, await, load, destruction, scalar return, and ordinary caller use. This exercises the
   current synchronous async-function lowering and does not introduce a coroutine ABI.
+- 2026-12-16: Direct final named-record task awaits now have matching async-helper compile-link-run coverage. IR
+  assertions prove nominal result storage, await, load, destruction, aggregate return, and caller field projection
+  through the current synchronous async-function lowering. No compiler, syntax, semantic, or ABI change was required.
