@@ -4943,3 +4943,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Direct final named-record task awaits now have matching async-helper compile-link-run coverage. IR
   assertions prove nominal result storage, await, load, destruction, aggregate return, and caller field projection
   through the current synchronous async-function lowering. No compiler, syntax, semantic, or ABI change was required.
+- 2026-12-16: Direct final scalar-payload choice task awaits now cover both variants through async helpers. IR assertions
+  prove tagged storage, await, load, destruction, aggregate return, and caller switching; linked execution validates
+  both tags and payloads. No compiler, syntax, semantic, or ABI change was required.

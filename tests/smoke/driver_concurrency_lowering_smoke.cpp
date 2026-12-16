@@ -488,6 +488,77 @@ auto main() -> int {
     assert(direct_record_task_await_return_run.stdout_text.empty());
     assert(direct_record_task_await_return_run.stderr_text.empty());
 
+    auto direct_choice_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_choice_task_await_return_run.or";
+    auto direct_choice_task_await_return_ir = run_emit_llvm(app, direct_choice_task_await_return_path);
+    assert_success_with_stdout_contains(
+        direct_choice_task_await_return_ir,
+        {
+            "define { i32, i32 } @awaited_failure(i32 %code)",
+            "define { i32, i32 } @awaited_success(i32 %value)",
+            "%pending.task.result = alloca { i32, i32 }",
+            ", ptr %pending.task.result, i64 8, ptr ",
+            "insertvalue { i32, i32 } undef, i32 0, 0",
+            "insertvalue { i32, i32 } undef, i32 1, 0",
+            "load { i32, i32 }, ptr %pending.task.result",
+            "ret { i32, i32 } %tmp2",
+            "switch i32 %tmp0",
+            "call { i32, i32 } @awaited_failure(i32 7)",
+            "call { i32, i32 } @awaited_success(i32 42)",
+        }
+    );
+    auto direct_choice_task_failure_function = direct_choice_task_await_return_ir.stdout_text.find(
+        "define { i32, i32 } @awaited_failure"
+    );
+    auto direct_choice_task_success_function = direct_choice_task_await_return_ir.stdout_text.find(
+        "define { i32, i32 } @awaited_success"
+    );
+    auto direct_choice_task_failure_await = direct_choice_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_choice_task_failure_function
+    );
+    auto direct_choice_task_failure_load = direct_choice_task_await_return_ir.stdout_text.find(
+        "load { i32, i32 }, ptr %pending.task.result",
+        direct_choice_task_failure_await
+    );
+    auto direct_choice_task_failure_destroy = direct_choice_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_choice_task_failure_load
+    );
+    auto direct_choice_task_failure_return = direct_choice_task_await_return_ir.stdout_text.find(
+        "ret { i32, i32 } %tmp2",
+        direct_choice_task_failure_destroy
+    );
+    auto direct_choice_task_success_await = direct_choice_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_choice_task_success_function
+    );
+    auto direct_choice_task_success_load = direct_choice_task_await_return_ir.stdout_text.find(
+        "load { i32, i32 }, ptr %pending.task.result",
+        direct_choice_task_success_await
+    );
+    auto direct_choice_task_success_destroy = direct_choice_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_choice_task_success_load
+    );
+    auto direct_choice_task_success_return = direct_choice_task_await_return_ir.stdout_text.find(
+        "ret { i32, i32 } %tmp2",
+        direct_choice_task_success_destroy
+    );
+    assert(direct_choice_task_failure_function != std::string::npos);
+    assert(direct_choice_task_success_function != std::string::npos);
+    assert(direct_choice_task_failure_await < direct_choice_task_failure_load);
+    assert(direct_choice_task_failure_load < direct_choice_task_failure_destroy);
+    assert(direct_choice_task_failure_destroy < direct_choice_task_failure_return);
+    assert(direct_choice_task_failure_return < direct_choice_task_success_function);
+    assert(direct_choice_task_success_await < direct_choice_task_success_load);
+    assert(direct_choice_task_success_load < direct_choice_task_success_destroy);
+    assert(direct_choice_task_success_destroy < direct_choice_task_success_return);
+    auto direct_choice_task_await_return_run = run_program(app, direct_choice_task_await_return_path);
+    assert(direct_choice_task_await_return_run.exit_code == 0);
+    assert(direct_choice_task_await_return_run.stdout_text.empty());
+    assert(direct_choice_task_await_return_run.stderr_text.empty());
+
     auto record_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_record_task_main.or";
     auto record_task_ir = run_emit_llvm(app, record_task_path);

@@ -1,0 +1,37 @@
+package tests.concurrency_direct_choice_task_await_return
+
+choice Result
+    Failure(code: UInt32)
+    Success(value: UInt32)
+
+implements Shareable for Result
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function awaited_failure(code: UInt32) -> Result
+    let pending = task
+        Failure(code)
+
+    await pending
+
+async function awaited_success(value: UInt32) -> Result
+    let pending = task
+        Success(value)
+
+    await pending
+
+function unpack(result: Result) -> UInt32
+    switch result
+        Failure(code) => code + 100 as UInt32
+        Success(value) => value
+
+async function main() -> Int32
+    let failure: Result = awaited_failure(7 as UInt32)
+    let success: Result = awaited_success(42 as UInt32)
+    let failure_value = unpack(failure)
+    let success_value = unpack(success)
+
+    if failure_value == 107 as UInt32 and success_value == 42 as UInt32
+        return 0
+
+    1
