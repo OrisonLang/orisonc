@@ -8487,6 +8487,67 @@ auto main(int argc, char** argv) -> int {
     assert(helper_repeat_condition < helper_repeat_call);
     assert(helper_repeat_call < helper_repeat_branch);
 
+    auto loop_short_circuit_helper_condition_path =
+        fixtures / "loop_short_circuit_helper_condition_run.or";
+    assert_cli_run_fixture_success(executable, loop_short_circuit_helper_condition_path);
+    auto loop_short_circuit_helper_condition_ir = read_command_output(
+        executable.string() + " --emit-llvm " + loop_short_circuit_helper_condition_path.string()
+    );
+    auto while_and_start = loop_short_circuit_helper_condition_ir.find("define i32 @count_while_and");
+    auto repeat_and_start = loop_short_circuit_helper_condition_ir.find("define i32 @count_repeat_and");
+    auto while_or_start = loop_short_circuit_helper_condition_ir.find("define i32 @count_while_or");
+    auto repeat_or_start = loop_short_circuit_helper_condition_ir.find("define i32 @count_repeat_or");
+    auto short_circuit_main_start = loop_short_circuit_helper_condition_ir.find("define i32 @main");
+    assert(while_and_start != std::string::npos);
+    assert(repeat_and_start != std::string::npos);
+    assert(while_or_start != std::string::npos);
+    assert(repeat_or_start != std::string::npos);
+    assert(short_circuit_main_start != std::string::npos);
+    assert(while_and_start < repeat_and_start);
+    assert(repeat_and_start < while_or_start);
+    assert(while_or_start < repeat_or_start);
+    assert(repeat_or_start < short_circuit_main_start);
+
+    auto while_and_ir = loop_short_circuit_helper_condition_ir.substr(
+        while_and_start,
+        repeat_and_start - while_and_start
+    );
+    assert(while_and_ir.find("while.condition.0:") != std::string::npos);
+    assert(while_and_ir.find("logical.and.rhs.1:") != std::string::npos);
+    assert(while_and_ir.find("call i1 @below(i32") != std::string::npos);
+    assert(while_and_ir.find("phi i1 [0, %while.condition.0]") != std::string::npos);
+    assert(while_and_ir.find("label %while.body.0, label %while.exit.0") != std::string::npos);
+
+    auto repeat_and_ir = loop_short_circuit_helper_condition_ir.substr(
+        repeat_and_start,
+        while_or_start - repeat_and_start
+    );
+    assert(repeat_and_ir.find("repeat.condition.0:") != std::string::npos);
+    assert(repeat_and_ir.find("logical.and.rhs.1:") != std::string::npos);
+    assert(repeat_and_ir.find("call i1 @below(i32") != std::string::npos);
+    assert(repeat_and_ir.find("phi i1 [0, %repeat.condition.0]") != std::string::npos);
+    assert(repeat_and_ir.find("label %repeat.body.0, label %repeat.exit.0") != std::string::npos);
+
+    auto while_or_ir = loop_short_circuit_helper_condition_ir.substr(
+        while_or_start,
+        repeat_or_start - while_or_start
+    );
+    assert(while_or_ir.find("while.condition.0:") != std::string::npos);
+    assert(while_or_ir.find("logical.or.rhs.1:") != std::string::npos);
+    assert(while_or_ir.find("call i1 @below(i32") != std::string::npos);
+    assert(while_or_ir.find("phi i1 [1, %while.condition.0]") != std::string::npos);
+    assert(while_or_ir.find("label %while.body.0, label %while.exit.0") != std::string::npos);
+
+    auto repeat_or_ir = loop_short_circuit_helper_condition_ir.substr(
+        repeat_or_start,
+        short_circuit_main_start - repeat_or_start
+    );
+    assert(repeat_or_ir.find("repeat.condition.0:") != std::string::npos);
+    assert(repeat_or_ir.find("logical.or.rhs.1:") != std::string::npos);
+    assert(repeat_or_ir.find("call i1 @below(i32") != std::string::npos);
+    assert(repeat_or_ir.find("phi i1 [1, %repeat.condition.0]") != std::string::npos);
+    assert(repeat_or_ir.find("label %repeat.body.0, label %repeat.exit.0") != std::string::npos);
+
     auto while_early_return_path = fixtures / "while_early_return_run.or";
     assert_cli_run_fixture_success(executable, while_early_return_path);
     auto while_early_return_ir = read_command_output(

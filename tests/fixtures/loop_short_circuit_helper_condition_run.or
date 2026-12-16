@@ -1,0 +1,53 @@
+package tests.loop_short_circuit_helper_condition
+
+function below(value: UInt32, limit: UInt32) -> Bool
+    value < limit
+
+function count_while_and(limit: UInt32, stop: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    while current < limit and below(current, stop)
+        current += 1 as UInt32
+
+    current
+
+function count_repeat_and(limit: UInt32, stop: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    repeat
+        current += 1 as UInt32
+    while current < limit and below(current, stop)
+
+    current
+
+function count_while_or(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    while current == 0 as UInt32 or below(current, limit)
+        current += 1 as UInt32
+
+    current
+
+function count_repeat_or(limit: UInt32) -> UInt32
+    var current = 0 as UInt32
+
+    repeat
+        current += 1 as UInt32
+    while current == 1 as UInt32 or below(current, limit)
+
+    current
+
+function main() -> Int32
+    let while_and_zero = count_while_and(0 as UInt32, 4 as UInt32)
+    let while_and_two = count_while_and(4 as UInt32, 2 as UInt32)
+    let repeat_and_zero = count_repeat_and(0 as UInt32, 4 as UInt32)
+    let repeat_and_two = count_repeat_and(4 as UInt32, 2 as UInt32)
+    let while_or_one = count_while_or(0 as UInt32)
+    let while_or_three = count_while_or(3 as UInt32)
+    let repeat_or_two = count_repeat_or(0 as UInt32)
+    let repeat_or_three = count_repeat_or(3 as UInt32)
+
+    if while_and_zero == 0 as UInt32 and while_and_two == 2 as UInt32 and repeat_and_zero == 1 as UInt32 and repeat_and_two == 2 as UInt32 and while_or_one == 1 as UInt32 and while_or_three == 3 as UInt32 and repeat_or_two == 2 as UInt32 and repeat_or_three == 3 as UInt32
+        return 0
+
+    1

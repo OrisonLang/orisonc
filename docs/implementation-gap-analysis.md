@@ -19,6 +19,8 @@ Date: 2026-12-15
   composition with no new syntax, ownership policy, foreign ABI, or interface-value design.
 - Helper-call `Bool` conditions now have compile-link-run and IR coverage in both `while` and `repeat`. The pre-test
   loop proves zero-entry behavior; the post-test loop proves mandatory first entry. No compiler change was required.
+- Short-circuit `and` and `or` loop conditions now compose helper calls with `while` and `repeat`. Runtime coverage
+  exercises skipped and evaluated RHS paths; IR coverage pins RHS isolation, PHI values, and outer loop branching.
 
 Date: 2026-11-27
 
@@ -441,3 +443,5 @@ This note is an implementation snapshot. It does not define language syntax or s
   infrastructure-scale; helper-call `Bool` conditions in `while` and `repeat` are the selected bounded lowering proof.
 - Helper-call `Bool` conditions already lower in both loop forms. Runtime and IR coverage now pin zero-entry `while`,
   mandatory-entry `repeat`, helper invocation in each condition block, and condition-result branching.
+- Short-circuit helper-call conditions also lower in both loop forms. Their nested logical CFGs merge into the enclosing
+  loop condition without losing the correct pre-test or post-test backedge.

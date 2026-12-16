@@ -4916,3 +4916,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-15: Helper-call `Bool` conditions already lower through production `while` and `repeat` CFGs. Compile-link-run
   coverage proves zero-entry and mandatory-entry behavior; IR coverage pins helper invocation and branching in both
   condition blocks. No compiler, syntax, semantic, or ABI change was required.
+- 2026-12-15: Short-circuit `and` and `or` loop conditions already compose RHS helper calls with both `while` and
+  `repeat`. Compile-link-run coverage exercises skipped and evaluated RHS paths; IR coverage pins RHS blocks, PHIs,
+  and enclosing loop branches. No compiler, syntax, semantic, or ABI change was required.
