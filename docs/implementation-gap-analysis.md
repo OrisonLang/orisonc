@@ -2,7 +2,7 @@
 
 ## Brief Snapshot
 
-Date: 2026-12-15
+Date: 2026-12-16
 
 - Grammar and tour forms have broad parser and semantic coverage. The native pipeline supports the validated lowering
   matrix, not every valid feature composition.
@@ -24,8 +24,9 @@ Date: 2026-12-15
 - The tour's `repeat ... while not ready()` composition now has direct compile-link-run and IR coverage. The helper
   result is negated in the condition block before selecting the repeat body or exit.
 - The next bounded non-loop slice is a fixed scalar thread `.join()` used directly as a function's final value.
-  Thread-result bindings already work; this audit will prove or repair synchronization, result loading, handle
-  destruction, and direct return composition without changing syntax or the runtime ABI.
+  Generated-source IR coverage already existed; checked-in compile-link-run coverage was absent.
+- Direct final scalar thread joins now have checked-in compile-link-run coverage. IR assertions pin synchronization,
+  typed result loading, handle destruction, and direct return order without syntax or runtime ABI changes.
 
 Date: 2026-11-27
 
@@ -453,5 +454,6 @@ This note is an implementation snapshot. It does not define language syntax or s
 - Negated helper-call conditions also lower in `repeat`, matching the tour's polling-loop shape and preserving mandatory
   first entry plus condition-driven repetition.
 - The refreshed non-loop audit selected direct final scalar thread joins. Existing expression and runtime emitters
-  contain the required operations, but top-level direct-return coverage is absent and a targeted fallback rejection
-  remains in function lowering.
+  contain the required operations and generated-source IR coverage; checked-in end-to-end runtime proof was absent.
+- A checked-in direct-return fixture now proves the complete scalar join path through production compile, link, and
+  execution while retaining the existing finite concurrency runtime ABI.

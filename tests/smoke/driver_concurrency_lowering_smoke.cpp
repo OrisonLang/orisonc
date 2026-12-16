@@ -109,6 +109,49 @@ auto main() -> int {
         }
     );
 
+    auto direct_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_join_return_run.or";
+    auto direct_join_return_ir = run_emit_llvm(app, direct_join_return_path);
+    assert_success_with_stdout_contains(
+        direct_join_return_ir,
+        {
+            "define i32 @joined(i32 %value)",
+            "call void @__orison_thread_join(ptr %worker)",
+            "load i32, ptr %worker.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "ret i32 %tmp",
+        }
+    );
+    auto direct_join_function = direct_join_return_ir.stdout_text.find("define i32 @joined");
+    auto direct_join_call = direct_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_join_function
+    );
+    auto direct_join_load = direct_join_return_ir.stdout_text.find(
+        "load i32, ptr %worker.thread.result",
+        direct_join_call
+    );
+    auto direct_join_destroy = direct_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_join_load
+    );
+    auto direct_join_return = direct_join_return_ir.stdout_text.find(
+        "ret i32 %tmp",
+        direct_join_destroy
+    );
+    assert(direct_join_function != std::string::npos);
+    assert(direct_join_call != std::string::npos);
+    assert(direct_join_load != std::string::npos);
+    assert(direct_join_destroy != std::string::npos);
+    assert(direct_join_return != std::string::npos);
+    assert(direct_join_call < direct_join_load);
+    assert(direct_join_load < direct_join_destroy);
+    assert(direct_join_destroy < direct_join_return);
+    auto direct_join_return_run = run_program(app, direct_join_return_path);
+    assert(direct_join_return_run.exit_code == 0);
+    assert(direct_join_return_run.stdout_text.empty());
+    assert(direct_join_return_run.stderr_text.empty());
+
     auto emit_thread_abandoned_path = std::filesystem::temp_directory_path() / "emit_thread_abandoned.or";
     write_fixture(
         emit_thread_abandoned_path,

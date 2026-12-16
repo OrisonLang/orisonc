@@ -4923,5 +4923,8 @@ This file tracks which source-language frontend slices are reflected in the curr
   Compile-link-run coverage proves mandatory entry and later readiness; IR coverage pins helper call, Boolean negation,
   and repeat branching in condition order. No compiler, syntax, semantic, or ABI change was required.
 - 2026-12-15: The refreshed non-loop audit selected a fixed scalar thread `.join()` used directly as a function's
-  final value. Local join bindings, expression emission, and the runtime ABI already exist; top-level direct-return
-  coverage is absent. The slice requires no new syntax, semantic rule, or ABI decision.
+  final value. Local join bindings, expression emission, the runtime ABI, and generated-source IR coverage already
+  exist; checked-in end-to-end runtime coverage was absent. No new syntax, semantic rule, or ABI decision is needed.
+- 2026-12-16: Direct final scalar thread joins now have checked-in compile-link-run coverage. IR assertions prove join,
+  typed result load, handle destruction, and direct return order; linked execution validates the returned value. No
+  compiler, syntax, semantic, or ABI change was required.
