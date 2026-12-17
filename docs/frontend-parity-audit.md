@@ -4963,3 +4963,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Explicit Float literal widths and representation-preserving Float alias casts now have direct IR and C++
   host coverage. Cross-width Float and integer/Float conversions remain rejected with source-to-target diagnostics;
   no LLVM conversion policy was introduced without approved language semantics.
+- 2026-12-16: Float record fields and fixed arrays now have direct IR and compile-link-run coverage for construction,
+  projection, constant and runtime indexing, plain and compound mutation, and bounds checks. Existing aggregate
+  lowering preserves both Float widths without syntax, semantic, or ABI changes.

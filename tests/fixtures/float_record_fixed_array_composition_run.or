@@ -1,0 +1,30 @@
+package tests.float_record_fixed_array_composition_run
+
+record Measurements
+    narrow: Float32
+    wide: Float64
+    narrow_samples: Array<Float32, 3>
+    wide_samples: Array<Float64, 2>
+
+unsafe function verify() -> Bool
+    var values = Measurements(1.5 as Float32, 2.5 as Float64, [3.0 as Float32, 4.0 as Float32, 5.0 as Float32], [6.0 as Float64, 8.0 as Float64])
+    let index = 1 as UInt64
+    values.narrow += 0.5
+    values.wide *= 2.0
+    values.narrow_samples[0 as UInt64] = 7.0 as Float32
+    values.narrow_samples[index] += 0.5
+    values.wide_samples[index] /= 2.0
+    if values.narrow != 2.0
+        return false
+    if values.wide != 5.0
+        return false
+    if values.narrow_samples[0 as UInt64] != 7.0
+        return false
+    if values.narrow_samples[index] != 4.5
+        return false
+    values.wide_samples[index] == 4.0
+
+unsafe function main() -> Int32
+    if verify()
+        return 0
+    1

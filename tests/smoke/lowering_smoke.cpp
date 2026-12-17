@@ -4404,6 +4404,43 @@ void test_emit_float_compound_assignments() {
     assert_ir_contains(result, "fdiv double");
 }
 
+void test_emit_float_record_fixed_array_composition() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_aggregate_composition.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "record Measurements\n"
+        "    narrow: Float32\n"
+        "    wide: Float64\n"
+        "    narrow_samples: Array<Float32, 3>\n"
+        "    wide_samples: Array<Float64, 2>\n"
+        "\n"
+        "unsafe function update(index: UInt64) -> Bool\n"
+        "    var values = Measurements(1.5 as Float32, 2.5 as Float64, [3.0 as Float32, 4.0 as Float32, 5.0 as Float32], [6.0 as Float64, 8.0 as Float64])\n"
+        "    values.narrow += 0.5\n"
+        "    values.wide *= 2.0\n"
+        "    values.narrow_samples[0 as UInt64] = 7.0 as Float32\n"
+        "    values.narrow_samples[index] += 0.5\n"
+        "    values.wide_samples[index] /= 2.0\n"
+        "    values.narrow_samples[0 as UInt64] == 7.0 and values.wide_samples[index] == 4.0\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "%record.Measurements = type { float, double, [3 x float], [2 x double] }");
+    assert_ir_contains(result, "insertvalue %record.Measurements undef, float 1.5, 0");
+    assert_ir_contains(result, "insertvalue %record.Measurements %tmp");
+    assert_ir_contains(result, "getelementptr %record.Measurements");
+    assert_ir_contains(result, "getelementptr [3 x float]");
+    assert_ir_contains(result, "getelementptr [2 x double]");
+    assert_ir_contains(result, "store float 7.0, ptr");
+    assert_ir_contains(result, "fadd float");
+    assert_ir_contains(result, "fmul double");
+    assert_ir_contains(result, "fdiv double");
+    assert_ir_contains(result, "fcmp oeq float");
+    assert_ir_contains(result, "fcmp oeq double");
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -16656,6 +16693,7 @@ auto main() -> int {
     test_reject_unapproved_numeric_casts();
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_float_compound_assignments();
+    test_emit_float_record_fixed_array_composition();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

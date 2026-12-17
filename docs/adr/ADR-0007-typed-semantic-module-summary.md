@@ -142,6 +142,9 @@ Member and index assignment resolves a named root through the current binding an
 `shared` access fail as read-only, including shared receivers and shared views; constant roots fail as non-writable
 storage. Exclusive receivers, exclusive views, mutable locals, owned roots, and pointer-backed unsafe paths remain
 eligible for their existing semantic and lowering checks. A fixed `let` binding is not treated as deep immutability.
+Float record fields and fixed-array elements use these same aggregate paths without a separate ABI. Construction,
+field projection, constant and runtime indexing, plain assignment, and compound assignment preserve `Float32` and
+`Float64` LLVM representations; runtime indexes retain the existing fixed-array bounds checks.
 Lowering passes exclusive record receivers by pointer, binds `this` to that addressable caller storage, and permits the
 semantically approved member assignment path to store through it. Shared record receiver ABI and rejection are
 unchanged. Addressable member and fixed-array index receiver projections use the same pointer ABI; computed fixed-array

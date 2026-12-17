@@ -56,6 +56,9 @@ Date: 2026-12-16
 - Explicit Float literals and same-representation Float or Float-alias casts lower without conversion instructions and
   have C ABI host coverage. Cross-width Float and integer/Float casts remain blocked pending explicit rounding,
   overflow, NaN, infinity, and out-of-range semantics; diagnostics identify both source and target types.
+- Float record fields and fixed-array elements now have direct IR and compile-link-run coverage for construction,
+  projection, constant and runtime indexing, plain mutation, compound mutation, and bounds-checked storage access at
+  both widths. Existing aggregate lowering required no compiler or ABI change.
 
 Date: 2026-11-27
 
