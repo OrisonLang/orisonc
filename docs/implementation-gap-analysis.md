@@ -2,6 +2,12 @@
 
 ## Brief Snapshot
 
+Date: 2026-12-17
+
+- Float control-flow composition now has direct IR and compile-link-run coverage. Ternary, final `if`, and final
+  `switch` values preserve both Float widths through LLVM PHIs, while statement branches preserve widths through
+  mutable storage. Existing lowering required no compiler or ABI change.
+
 Date: 2026-12-16
 
 - Grammar and tour forms have broad parser and semantic coverage. The native pipeline supports the validated lowering

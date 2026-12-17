@@ -1,0 +1,55 @@
+package tests.float_control_flow_composition_run
+
+function ternary_narrow(flag: Bool) -> Float32
+    flag ? 1.5 as Float32 : 2.5 as Float32
+
+function final_if_wide(flag: Bool) -> Float64
+    if flag
+        3.5 as Float64
+    else
+        4.5 as Float64
+
+function final_switch_narrow(flag: Bool) -> Float32
+    switch flag
+        true => 5.5 as Float32
+        false => 6.5 as Float32
+
+function assigned_if_wide(flag: Bool) -> Float64
+    var value: Float64 = 7.5
+    if flag
+        value = 8.5
+    else
+        value = 9.5
+    value
+
+function assigned_switch_narrow(flag: Bool) -> Float32
+    var value: Float32 = 10.5
+    switch flag
+        true =>
+            value = 11.5
+        false =>
+            value = 12.5
+    value
+
+function main() -> Int32
+    if ternary_narrow(true) != 1.5
+        return 1
+    if ternary_narrow(false) != 2.5
+        return 2
+    if final_if_wide(true) != 3.5
+        return 3
+    if final_if_wide(false) != 4.5
+        return 4
+    if final_switch_narrow(true) != 5.5
+        return 5
+    if final_switch_narrow(false) != 6.5
+        return 6
+    if assigned_if_wide(true) != 8.5
+        return 7
+    if assigned_if_wide(false) != 9.5
+        return 8
+    if assigned_switch_narrow(true) != 11.5
+        return 9
+    if assigned_switch_narrow(false) != 12.5
+        return 10
+    0

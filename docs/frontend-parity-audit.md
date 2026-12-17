@@ -4969,3 +4969,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Float choice payloads now have direct IR and compile-link-run coverage through heterogeneous custom
   choices and built-in `Maybe<Float32>` and `Maybe<Float64>`. Construction, empty variants, exhaustive switches, and
   typed payload bindings preserve both Float widths without syntax, semantic, or ABI changes.
+- 2026-12-17: Float control-flow values now have direct IR and compile-link-run coverage through ternary expressions,
+  final `if` and `switch` merges, and branch-driven mutable assignment. LLVM PHIs and storage preserve `Float32` and
+  `Float64` without syntax, semantic, or ABI changes.

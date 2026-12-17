@@ -4496,6 +4496,56 @@ void test_emit_float_choice_maybe_composition() {
     assert_ir_contains(result, "fcmp oeq double");
 }
 
+void test_emit_float_control_flow_composition() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_control_flow_composition.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function ternary_narrow(flag: Bool) -> Float32\n"
+        "    flag ? 1.5 as Float32 : 2.5 as Float32\n"
+        "\n"
+        "function final_if_wide(flag: Bool) -> Float64\n"
+        "    if flag\n"
+        "        3.5 as Float64\n"
+        "    else\n"
+        "        4.5 as Float64\n"
+        "\n"
+        "function final_switch_narrow(flag: Bool) -> Float32\n"
+        "    switch flag\n"
+        "        true => 5.5 as Float32\n"
+        "        false => 6.5 as Float32\n"
+        "\n"
+        "function assigned_if_wide(flag: Bool) -> Float64\n"
+        "    var value: Float64 = 7.5\n"
+        "    if flag\n"
+        "        value = 8.5\n"
+        "    else\n"
+        "        value = 9.5\n"
+        "    value\n"
+        "\n"
+        "function assigned_switch_narrow(flag: Bool) -> Float32\n"
+        "    var value: Float32 = 10.5\n"
+        "    switch flag\n"
+        "        true =>\n"
+        "            value = 11.5\n"
+        "        false =>\n"
+        "            value = 12.5\n"
+        "    value\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "phi float [1.5, %ternary.then.0], [2.5, %ternary.else.0]");
+    assert_ir_contains(result, "phi double [3.5, %if.then.0], [4.5, %if.else.0]");
+    assert_ir_contains(result, "phi float [5.5, %switch.case.0.0], [6.5, %switch.case.0.1]");
+    assert_ir_contains(result, "store double 8.5, ptr %value.addr");
+    assert_ir_contains(result, "store double 9.5, ptr %value.addr");
+    assert_ir_contains(result, "load double, ptr %value.addr");
+    assert_ir_contains(result, "store float 11.5, ptr %value.addr");
+    assert_ir_contains(result, "store float 12.5, ptr %value.addr");
+    assert_ir_contains(result, "load float, ptr %value.addr");
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -16750,6 +16800,7 @@ auto main() -> int {
     test_emit_float_compound_assignments();
     test_emit_float_record_fixed_array_composition();
     test_emit_float_choice_maybe_composition();
+    test_emit_float_control_flow_composition();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

@@ -107,6 +107,7 @@ auto main() -> int {
     }
     assert_run_success(executable, fixtures / "float_record_fixed_array_composition_run.or");
     assert_run_success(executable, fixtures / "float_choice_maybe_composition_run.or");
+    assert_run_success(executable, fixtures / "float_control_flow_composition_run.or");
 
     std::filesystem::remove_all(smoke_temp_root);
     return 0;
