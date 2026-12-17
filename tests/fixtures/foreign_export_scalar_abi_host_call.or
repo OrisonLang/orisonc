@@ -135,3 +135,21 @@ function identity_f64(value: Float64) -> Float64
 public foreign "c"
 function negate_f64(value: Float64) -> Float64
     -value
+
+public foreign "c"
+function compound_f32(value: Float32) -> Float32
+    var result: Float32 = value
+    result += 1.5
+    result *= 2.0
+    result -= 1.0
+    result /= 4.0
+    result
+
+public foreign "c"
+function compound_f64(value: Float64) -> Float64
+    var result: Float64 = value
+    result += 1.5
+    result *= 2.0
+    result -= 1.0
+    result /= 4.0
+    result

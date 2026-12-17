@@ -125,8 +125,9 @@ unavailable without an approved comparison protocol or lowering path. Float equa
 partial comparison semantics: `==` is ordered equal, `!=` is unordered not equal, and relational predicates are
 ordered. A NaN operand therefore makes `==` and every relational comparison false while making `!=` true. Runtime
 LLVM emission and constant evaluation use the same policy.
-Compound `+=`, `-=`, `*=`, `/=`, and `%=` assignment requires compatible integer target and value operands under the
-same contextual-literal and equal-width rules as binary integer operators. Diagnostics retain source alias names,
+Compound `+=`, `-=`, `*=`, and `/=` assignment accepts compatible integer or Float target and value operands under the
+same contextual-literal and equal-width rules as their binary operators. Float lowering emits `fadd`, `fsub`, `fmul`,
+or `fdiv`; `%=` remains integer-only and emits signed or unsigned remainder. Diagnostics retain source alias names,
 unresolved generic operands defer, and successful compound assignment preserves the target binding's type and value
 origin. Plain `=` assignment retains its existing compatibility and binding-update behavior.
 Direct-name assignment requires a reassignable local binding. Mutable `var` locals remain writable; fixed `let`

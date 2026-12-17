@@ -4957,3 +4957,6 @@ This file tracks which source-language frontend slices are reflected in the curr
   coverage validate all six operators at both widths without syntax or ABI changes.
 - 2026-12-16: Unary Float `+` now lowers as typed identity and unary Float `-` emits `fneg`. Semantic, direct IR, and
   C++ host coverage validate `Float32`, `Float64`, aliases, literals, and negative zero without syntax or ABI changes.
+- 2026-12-16: Float `+=`, `-=`, `*=`, and `/=` now use the existing compound-assignment syntax and emit `fadd`, `fsub`,
+  `fmul`, and `fdiv`. Both widths, aliases, contextual literals, mixed-width diagnostics, and integer-only `%=` are
+  covered without syntax or ABI changes.

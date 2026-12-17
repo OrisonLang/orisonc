@@ -858,18 +858,23 @@ auto seed_local_cleanup_plans(
 
 auto binary_instruction_for_assignment_operator(
     std::string const& assignment_operator,
+    std::string const& llvm_type,
     IntegerSignedness signedness
 ) -> std::optional<std::string_view> {
+    auto const is_float = llvm_type == "float" || llvm_type == "double";
     if (assignment_operator == "+=") {
-        return std::string_view {"add"};
+        return is_float ? std::string_view {"fadd"} : std::string_view {"add"};
     }
     if (assignment_operator == "-=") {
-        return std::string_view {"sub"};
+        return is_float ? std::string_view {"fsub"} : std::string_view {"sub"};
     }
     if (assignment_operator == "*=") {
-        return std::string_view {"mul"};
+        return is_float ? std::string_view {"fmul"} : std::string_view {"mul"};
     }
     if (assignment_operator == "/=") {
+        if (is_float) {
+            return std::string_view {"fdiv"};
+        }
         if (signedness == IntegerSignedness::not_integer) {
             return std::nullopt;
         }
@@ -3195,14 +3200,21 @@ auto lower_assignment_statement(
     if (statement.assignment_operator != "=") {
         auto instruction = binary_instruction_for_assignment_operator(
             statement.assignment_operator,
+            target->type.type,
             target->type.signedness
         );
-        if (!instruction.has_value() || !is_integer_llvm_type(target->type.type) ||
-            target->type.signedness == IntegerSignedness::not_integer) {
+        auto const is_integer_target = is_integer_llvm_type(target->type.type) &&
+            target->type.signedness != IntegerSignedness::not_integer;
+        auto const is_float_target =
+            target->type.type == "float" || target->type.type == "double";
+        if (!instruction.has_value() || (!is_integer_target && !is_float_target)) {
+            auto const requirement = statement.assignment_operator == "%="
+                ? "integer assignment target"
+                : "integer or Float assignment target";
             diagnostics.error(
                 statement.line,
                 "lowering compound assignment operator '" + statement.assignment_operator +
-                    "' requires an integer assignment target"
+                    "' requires an " + requirement
             );
             return false;
         }

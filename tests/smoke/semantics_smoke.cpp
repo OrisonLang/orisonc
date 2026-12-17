@@ -15898,6 +15898,73 @@ void test_valid_compound_assignment_operand_types_success() {
     assert_fixture_success(path);
 }
 
+void test_valid_float_compound_assignment_operand_types_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_valid_float_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Scalar = Float32",
+            "function adjust32(seed: Scalar, amount: Scalar) -> Scalar",
+            "    var current: Scalar = seed",
+            "    current += 1.5",
+            "    current -= amount",
+            "    current *= 2.0",
+            "    current /= 4.0",
+            "    current",
+            "function adjust64(seed: Float64, amount: Float64) -> Float64",
+            "    var current: Float64 = seed",
+            "    current += amount",
+            "    current -= 1.0",
+            "    current *= 3.0",
+            "    current /= 2.0",
+            "    current",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_incompatible_float_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_incompatible_float_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function combine(seed: Float32, value: Float64) -> Float32",
+            "    var current: Float32 = seed",
+            "    current += value",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "compound assignment operator '+=' requires compatible Float operands, received 'Float32' and 'Float64'"
+    );
+}
+
+void test_float_remainder_compound_assignment_failure() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_float_remainder_compound_assignment.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "function combine(seed: Float64, value: Float64) -> Float64",
+            "    var current: Float64 = seed",
+            "    current %= value",
+            "    current",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        4,
+        "compound assignment operator '%=' requires integer operands, received 'Float64' and 'Float64'"
+    );
+}
+
 void test_generic_compound_assignment_operand_types_defer_success() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_generic_compound_assignment_operands.or";
     write_concurrency_fixture(
@@ -15930,7 +15997,7 @@ void test_boolean_compound_assignment_failure() {
     assert_fixture_single_diagnostic(
         path,
         4,
-        "compound assignment operator '+=' requires integer operands, received 'Bool' and 'Bool'"
+        "compound assignment operator '+=' requires integer or Float operands, received 'Bool' and 'Bool'"
     );
 }
 
@@ -15971,7 +16038,7 @@ void test_aliased_boolean_compound_assignment_failure() {
     assert_fixture_single_diagnostic(
         path,
         5,
-        "compound assignment operator '*=' requires integer operands, received 'Flag' and 'Flag'"
+        "compound assignment operator '*=' requires integer or Float operands, received 'Flag' and 'Flag'"
     );
 }
 
@@ -16220,6 +16287,9 @@ int main() {
     test_text_ordering_failure();
     test_aliased_comparison_operand_failure();
     test_valid_compound_assignment_operand_types_success();
+    test_valid_float_compound_assignment_operand_types_success();
+    test_incompatible_float_compound_assignment_failure();
+    test_float_remainder_compound_assignment_failure();
     test_generic_compound_assignment_operand_types_defer_success();
     test_boolean_compound_assignment_failure();
     test_incompatible_integer_compound_assignment_failure();

@@ -4276,6 +4276,39 @@ void test_emit_mutable_int32_compound_assignment_return() {
     assert(result.ir_text == expected);
 }
 
+void test_emit_float_compound_assignments() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_compound_assignment.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function adjust32(seed: Float32) -> Float32\n"
+        "    var value: Float32 = seed\n"
+        "    value += 1.5\n"
+        "    value -= 0.5\n"
+        "    value *= 2.0\n"
+        "    value /= 4.0\n"
+        "    value\n"
+        "function adjust64(seed: Float64) -> Float64\n"
+        "    var value: Float64 = seed\n"
+        "    value += 1.5\n"
+        "    value -= 0.5\n"
+        "    value *= 2.0\n"
+        "    value /= 4.0\n"
+        "    value\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "fadd float");
+    assert_ir_contains(result, "fsub float");
+    assert_ir_contains(result, "fmul float");
+    assert_ir_contains(result, "fdiv float");
+    assert_ir_contains(result, "fadd double");
+    assert_ir_contains(result, "fsub double");
+    assert_ir_contains(result, "fmul double");
+    assert_ir_contains(result, "fdiv double");
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -4293,7 +4326,7 @@ void test_defensively_reject_bool_compound_assignment() {
     assert(result.diagnostics.entries().size() == 1);
     assert(
         result.diagnostics.entries().front().message ==
-        "lowering compound assignment operator '+=' requires an integer assignment target"
+        "lowering compound assignment operator '+=' requires an integer or Float assignment target"
     );
 }
 
@@ -4317,7 +4350,7 @@ void test_defensively_reject_bool_aggregate_compound_assignment() {
     assert(result.diagnostics.entries().size() == 1);
     assert(
         result.diagnostics.entries().front().message ==
-        "lowering compound assignment operator '+=' requires an integer assignment target"
+        "lowering compound assignment operator '+=' requires an integer or Float assignment target"
     );
 }
 
@@ -16525,6 +16558,7 @@ auto main() -> int {
     test_emit_float_comparisons();
     test_emit_float_unary_operators();
     test_emit_mutable_uint32_compound_assignment_return();
+    test_emit_float_compound_assignments();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

@@ -50,6 +50,9 @@ Date: 2026-12-16
 - Unary Float `+` now preserves its operand directly, while unary Float `-` emits `fneg` for both widths. Semantic,
   IR, C ABI, and C++ host coverage validate aliases, literals, ordinary values, and negative zero without syntax or
   ABI changes.
+- Float `+=`, `-=`, `*=`, and `/=` now preserve target width and emit the matching LLVM floating-point instruction.
+  Semantic, IR, C ABI, and host coverage validate aliases, contextual literals, both widths, and mixed-width rejection;
+  `%=` remains integer-only.
 
 Date: 2026-11-27
 

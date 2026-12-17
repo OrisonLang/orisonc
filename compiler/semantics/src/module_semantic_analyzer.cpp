@@ -7410,28 +7410,54 @@ private:
                             current_generic_scope_,
                             receiver_context_active_
                         );
-                    if (has_concrete_operand_types &&
-                        (!is_integer_type_name(*resolved_target_type_name) ||
-                         !is_integer_type_name(*resolved_value_type_name))) {
-                        diagnostics_.error(
-                            statement.line,
-                            "compound assignment operator '" + statement.assignment_operator +
-                                "' requires integer operands, received '" + target_type_name +
-                                "' and '" + value_type_name + "'"
-                        );
-                        assignment_type_mismatch = true;
-                    } else if (has_concrete_operand_types &&
-                               merge_compatible_integer_type_names(
-                                   target_type_name,
-                                   value_type_name
-                               ).empty()) {
-                        diagnostics_.error(
-                            statement.line,
-                            "compound assignment operator '" + statement.assignment_operator +
-                                "' requires compatible integer operands, received '" +
-                                target_type_name + "' and '" + value_type_name + "'"
-                        );
-                        assignment_type_mismatch = true;
+                    if (has_concrete_operand_types) {
+                        auto const is_float_compound_operator =
+                            statement.assignment_operator == "+=" ||
+                            statement.assignment_operator == "-=" ||
+                            statement.assignment_operator == "*=" ||
+                            statement.assignment_operator == "/=";
+                        auto const has_float_operand =
+                            is_float_type_name(*resolved_target_type_name) ||
+                            is_float_type_name(*resolved_value_type_name);
+                        if (is_float_compound_operator && has_float_operand) {
+                            if (merge_compatible_float_type_names(
+                                    target_type_name,
+                                    value_type_name,
+                                    false,
+                                    statement.expression.kind == syntax::ExpressionKind::float_literal
+                                ).empty()) {
+                                diagnostics_.error(
+                                    statement.line,
+                                    "compound assignment operator '" + statement.assignment_operator +
+                                        "' requires compatible Float operands, received '" +
+                                        target_type_name + "' and '" + value_type_name + "'"
+                                );
+                                assignment_type_mismatch = true;
+                            }
+                        } else if (!is_integer_type_name(*resolved_target_type_name) ||
+                                   !is_integer_type_name(*resolved_value_type_name)) {
+                            auto const requirement = is_float_compound_operator
+                                ? "integer or Float operands"
+                                : "integer operands";
+                            diagnostics_.error(
+                                statement.line,
+                                "compound assignment operator '" + statement.assignment_operator +
+                                    "' requires " + requirement + ", received '" + target_type_name +
+                                    "' and '" + value_type_name + "'"
+                            );
+                            assignment_type_mismatch = true;
+                        } else if (merge_compatible_integer_type_names(
+                                       target_type_name,
+                                       value_type_name
+                                   ).empty()) {
+                            diagnostics_.error(
+                                statement.line,
+                                "compound assignment operator '" + statement.assignment_operator +
+                                    "' requires compatible integer operands, received '" +
+                                    target_type_name + "' and '" + value_type_name + "'"
+                            );
+                            assignment_type_mismatch = true;
+                        }
                     }
                 }
             }
