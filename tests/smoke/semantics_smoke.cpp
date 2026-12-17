@@ -15457,7 +15457,7 @@ void test_unsigned_unary_negation_failure() {
     assert_fixture_single_diagnostic(
         path,
         3,
-        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+        "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
     );
 }
 
@@ -15475,7 +15475,7 @@ void test_boolean_unary_plus_failure() {
     assert_fixture_single_diagnostic(
         path,
         3,
-        "unary operator '+' requires an integer operand, received 'Bool'"
+        "unary operator '+' requires an integer or Float operand, received 'Bool'"
     );
 }
 
@@ -15493,7 +15493,7 @@ void test_boolean_unary_negation_failure() {
     assert_fixture_single_diagnostic(
         path,
         3,
-        "unary operator '-' requires a signed integer operand, received 'Bool'"
+        "unary operator '-' requires a signed integer or Float operand, received 'Bool'"
     );
 }
 
@@ -15548,8 +15548,27 @@ void test_aliased_boolean_unary_plus_failure() {
     assert_fixture_single_diagnostic(
         path,
         4,
-        "unary operator '+' requires an integer operand, received 'Flag'"
+        "unary operator '+' requires an integer or Float operand, received 'Flag'"
     );
+}
+
+void test_float_unary_operators_success() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_float_unary_operators.or";
+    write_concurrency_fixture(
+        path,
+        "demo.operators",
+        {
+            "type Scalar = Float32",
+            "function identity(value: Scalar) -> Scalar",
+            "    +value",
+            "function negate(value: Float64) -> Float64",
+            "    -value",
+            "function negate_literal() -> Float64",
+            "    -1.5",
+        }
+    );
+
+    assert_fixture_success(path);
 }
 
 void test_valid_binary_operand_types_success() {
@@ -16183,6 +16202,7 @@ int main() {
     test_boolean_bitwise_not_failure();
     test_integer_boolean_not_failure();
     test_aliased_boolean_unary_plus_failure();
+    test_float_unary_operators_success();
     test_valid_binary_operand_types_success();
     test_valid_float_arithmetic_operand_types_success();
     test_incompatible_float_arithmetic_failure();

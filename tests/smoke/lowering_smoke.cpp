@@ -4014,6 +4014,34 @@ void test_emit_float_comparisons() {
     assert_ir_contains(result, "fcmp une double 1.0, 2.0");
 }
 
+void test_emit_float_unary_operators() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_unary_operators.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function identity32(value: Float32) -> Float32\n"
+        "    +value\n"
+        "function negate32(value: Float32) -> Float32\n"
+        "    -value\n"
+        "function identity64(value: Float64) -> Float64\n"
+        "    +value\n"
+        "function negate64(value: Float64) -> Float64\n"
+        "    -value\n"
+        "function negate_literal() -> Float64\n"
+        "    -1.5\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "define float @identity32(float %value)");
+    assert_ir_contains(result, "ret float %value");
+    assert_ir_contains(result, "fneg float %value");
+    assert_ir_contains(result, "define double @identity64(double %value)");
+    assert_ir_contains(result, "ret double %value");
+    assert_ir_contains(result, "fneg double %value");
+    assert_ir_contains(result, "fneg double 1.5");
+}
+
 void test_emit_mutable_uint32_compound_assignment_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_mutable_uint32_compound.or";
     auto result = lower_source(
@@ -16495,6 +16523,7 @@ auto main() -> int {
     test_emit_mutable_uint32_assignment_return();
     test_emit_float_arithmetic();
     test_emit_float_comparisons();
+    test_emit_float_unary_operators();
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();

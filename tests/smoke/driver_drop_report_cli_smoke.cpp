@@ -508,18 +508,18 @@ int main() {
         run_owned_cleanup_readiness_summary(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_owned_cleanup_readiness_summary_failure,
-        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+        "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
     );
     auto unary_emitted_drops_failure = run_emitted_drops(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_emitted_drops_failure,
-        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+        "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
     );
     auto unary_owned_cleanup_readiness_relations_failure =
         run_drop_readiness_relations(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_owned_cleanup_readiness_relations_failure,
-        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+        "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
     );
 
     auto cast_emit_failure_path =

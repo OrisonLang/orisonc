@@ -140,6 +140,8 @@ auto main() -> int {
     assert(scalar_abi_export_ir.find("fcmp ole double") != std::string::npos);
     assert(scalar_abi_export_ir.find("fcmp ogt double") != std::string::npos);
     assert(scalar_abi_export_ir.find("fcmp oge double") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fneg float") != std::string::npos);
+    assert(scalar_abi_export_ir.find("fneg double") != std::string::npos);
     auto scalar_abi_export_object = smoke_temp_root / "foreign_export_scalar_abi_host_call.o";
     assert_successful_command(
         executable.string() + " --emit-object " + scalar_abi_export_path.string() +
@@ -150,6 +152,7 @@ auto main() -> int {
         std::ofstream output(scalar_abi_caller_source);
         assert(output.is_open());
         output << "#include <cstdint>\n";
+        output << "#include <cmath>\n";
         output << "#include <limits>\n";
         output << "extern \"C\" std::int8_t echo_i8(std::int8_t);\n";
         output << "extern \"C\" std::int16_t echo_i16(std::int16_t);\n";
@@ -181,6 +184,10 @@ auto main() -> int {
         output << "extern \"C\" bool less_equal_f64(double, double);\n";
         output << "extern \"C\" bool greater_f64(double, double);\n";
         output << "extern \"C\" bool greater_equal_f64(double, double);\n";
+        output << "extern \"C\" float identity_f32(float);\n";
+        output << "extern \"C\" float negate_f32(float);\n";
+        output << "extern \"C\" double identity_f64(double);\n";
+        output << "extern \"C\" double negate_f64(double);\n";
         output << "int main() {\n";
         output << "    if (echo_i8(-100) != -100 || echo_i16(-30000) != -30000) return 1;\n";
         output << "    if (echo_i32(-2000000000) != -2000000000) return 2;\n";
@@ -209,6 +216,9 @@ auto main() -> int {
         output << "    if (equal_f64(nan64, 1.0) || !not_equal_f64(nan64, 1.0)) return 21;\n";
         output << "    if (less_f64(nan64, 1.0) || less_equal_f64(nan64, 1.0)) return 22;\n";
         output << "    if (greater_f64(nan64, 1.0) || greater_equal_f64(nan64, 1.0)) return 23;\n";
+        output << "    if (identity_f32(3.5F) != 3.5F || identity_f64(-7.25) != -7.25) return 24;\n";
+        output << "    if (negate_f32(3.5F) != -3.5F || negate_f64(-7.25) != 7.25) return 25;\n";
+        output << "    if (!std::signbit(negate_f32(0.0F)) || !std::signbit(negate_f64(0.0))) return 26;\n";
         output << "    return 0;\n";
         output << "}\n";
     }

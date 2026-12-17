@@ -102,13 +102,15 @@ remain owned by the declared concrete receiver; alias identity remains unchanged
 Scalar operator inference expands cycle-safe local and imported aliases before checking integer, signed, or boolean
 requirements. Value-producing integer operators retain the operand alias, including unannotated intermediate bindings;
 comparisons and logical operators produce `Bool`. LLVM lowering selects the resolved representation and signedness.
-Unary plus follows the grammar as a typed integer identity. Parsing accepts the existing `+` token in prefix position,
-semantic and lowering type queries preserve the operand type, constant evaluation preserves the operand value, and LLVM
-emission forwards the lowered operand without introducing an instruction.
+Unary plus follows the grammar as a typed integer or Float identity. Parsing accepts the existing `+` token in prefix
+position, semantic and lowering type queries preserve the operand type, constant evaluation preserves the operand
+value, and LLVM emission forwards the lowered operand without introducing an instruction. Unary minus accepts signed
+integers and Float operands; Float lowering uses `fneg`, preserving IEEE sign behavior including negative zero.
 Semantic scalar validation rejects ordered comparisons containing Boolean operands. Unary validation requires integer
-operands for `+` and `bit_not`, signed integer operands for `-`, and Boolean operands for `not`. Diagnostics retain
-source alias names and run before LLVM lowering. Boolean equality, ordered floating-point comparisons, and valid unary
-integer or Boolean operations remain unchanged. Lowering retains defensive guards for malformed internal trees.
+operands for `bit_not`, integer or Float operands for `+`, signed integer or Float operands for `-`, and Boolean
+operands for `not`. Diagnostics retain source alias names and run before LLVM lowering. Accepted unary integer, Float,
+and Boolean operations lower through their type-specific paths. Lowering retains defensive guards for malformed
+internal trees.
 Binary bitwise, remainder, and shift operators require compatible integer operands under the existing contextual
 literal and equal-width compatibility rules. Binary `+`, `-`, `*`, and `/` also accept compatible `Float32` or
 `Float64` operands; a bare floating literal adopts the other operand's concrete Float type. LLVM lowering emits the

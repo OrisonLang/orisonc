@@ -22052,7 +22052,7 @@ auto main() -> int {
     assert(failed_unsigned_negation_semantics.has_errors());
     assert(
         failed_unsigned_negation_semantics.error_text.find(
-            "unary operator '-' requires a signed integer operand, received 'UInt32'"
+            "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
         ) != std::string::npos
     );
     assert(owned_cleanup_readiness_snapshot_report(failed_unsigned_negation_semantics).empty());

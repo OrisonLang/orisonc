@@ -119,3 +119,19 @@ function greater_f64(left: Float64, right: Float64) -> Bool
 public foreign "c"
 function greater_equal_f64(left: Float64, right: Float64) -> Bool
     left >= right
+
+public foreign "c"
+function identity_f32(value: Float32) -> Float32
+    +value
+
+public foreign "c"
+function negate_f32(value: Float32) -> Float32
+    -value
+
+public foreign "c"
+function identity_f64(value: Float64) -> Float64
+    +value
+
+public foreign "c"
+function negate_f64(value: Float64) -> Float64
+    -value

@@ -47,6 +47,9 @@ Date: 2026-12-16
 - Compatible `Float32` and `Float64` comparisons now lower through IEEE-style partial predicates. Equality and ordered
   relations are false for NaN, while inequality is true; C++ host execution validates finite and NaN behavior at both
   widths. Floating remainder and implicit mixed-width conversion remain unsupported.
+- Unary Float `+` now preserves its operand directly, while unary Float `-` emits `fneg` for both widths. Semantic,
+  IR, C ABI, and C++ host coverage validate aliases, literals, ordinary values, and negative zero without syntax or
+  ABI changes.
 
 Date: 2026-11-27
 

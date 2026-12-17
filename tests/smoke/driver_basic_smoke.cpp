@@ -264,7 +264,7 @@ int main() {
     auto unary_emit_failure = run_emit_llvm(app, unary_emit_failure_path);
     assert_failure_with_no_stdout_contains(
         unary_emit_failure,
-        "unary operator '-' requires a signed integer operand, received 'UInt32'"
+        "unary operator '-' requires a signed integer or Float operand, received 'UInt32'"
     );
 
     auto cast_emit_failure_path =

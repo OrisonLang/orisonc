@@ -1273,8 +1273,10 @@ auto inferred_expression_type(
         }
         if (expression.text == "+") {
             auto operand = inferred_expression_type(*expression.left, context, state);
-            if (operand.has_value() && is_integer_llvm_type_impl(operand->type) &&
-                operand->signedness != IntegerSignedness::not_integer) {
+            if (operand.has_value() &&
+                ((is_integer_llvm_type_impl(operand->type) &&
+                  operand->signedness != IntegerSignedness::not_integer) ||
+                 operand->type == "float" || operand->type == "double")) {
                 return operand;
             }
         }
@@ -1287,8 +1289,10 @@ auto inferred_expression_type(
         }
         if (expression.text == "-") {
             auto operand = inferred_expression_type(*expression.left, context, state);
-            if (operand.has_value() && is_integer_llvm_type_impl(operand->type) &&
-                operand->signedness == IntegerSignedness::signed_integer) {
+            if (operand.has_value() &&
+                ((is_integer_llvm_type_impl(operand->type) &&
+                  operand->signedness == IntegerSignedness::signed_integer) ||
+                 operand->type == "float" || operand->type == "double")) {
                 return operand;
             }
         }
@@ -5085,8 +5089,10 @@ auto lowered_expression(
     }
 
     if (expression.kind == syntax::ExpressionKind::unary && expression.text == "+" &&
-        expression.left != nullptr && is_integer_llvm_type_impl(expected_llvm_type) &&
-        expected_signedness != IntegerSignedness::not_integer) {
+        expression.left != nullptr &&
+        ((is_integer_llvm_type_impl(expected_llvm_type) &&
+          expected_signedness != IntegerSignedness::not_integer) ||
+         expected_llvm_type == "float" || expected_llvm_type == "double")) {
         return lowered_expression(
             *expression.left,
             expected_llvm_type,
@@ -5096,6 +5102,31 @@ auto lowered_expression(
             output,
             expected_source_type_name
         );
+    }
+
+    if (expression.kind == syntax::ExpressionKind::unary && expression.text == "-" &&
+        expression.left != nullptr &&
+        (expected_llvm_type == "float" || expected_llvm_type == "double")) {
+        auto operand = lowered_expression(
+            *expression.left,
+            expected_llvm_type,
+            IntegerSignedness::not_integer,
+            context,
+            session,
+            output
+        );
+        if (!operand.has_value()) {
+            return std::nullopt;
+        }
+
+        auto temporary_name = next_llvm_temporary_name(state.next_temporary_index);
+        output << "  " << temporary_name << " = fneg " << operand->type << " "
+               << operand->value << "\n";
+        return LoweredExpression {
+            .type = operand->type,
+            .value = std::move(temporary_name),
+            .signedness = IntegerSignedness::not_integer,
+        };
     }
 
     if (expression.kind == syntax::ExpressionKind::unary && expression.text == "-" &&

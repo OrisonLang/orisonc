@@ -1942,9 +1942,16 @@ private:
                 is_async_boundary_value_origin(infer_expression_value_origin(*expression.left))) {
                 return infer_expression_type_name(*expression.left);
             }
-            if (expression.text == "+"
-                || expression.text == "-"
-                || expression.text == "bit_not") {
+            if (expression.text == "+" || expression.text == "-") {
+                auto operand_type_name = infer_expression_type_name(*expression.left);
+                auto resolved_operand_type_name = resolve_type_alias_target_name(operand_type_name);
+                return resolved_operand_type_name.has_value() &&
+                    (is_integer_type_name(*resolved_operand_type_name) ||
+                     is_float_type_name(*resolved_operand_type_name))
+                    ? operand_type_name
+                    : std::string {};
+            }
+            if (expression.text == "bit_not") {
                 auto operand_type_name = infer_expression_type_name(*expression.left);
                 auto resolved_operand_type_name = resolve_type_alias_target_name(operand_type_name);
                 return resolved_operand_type_name.has_value() &&
@@ -2939,12 +2946,17 @@ private:
 
             auto requirement = std::string {};
             auto accepts_operand = false;
-            if (expression.text == "+" || expression.text == "bit_not") {
+            if (expression.text == "+") {
+                requirement = "an integer or Float operand";
+                accepts_operand = is_integer_type_name(*resolved_operand_type_name) ||
+                    is_float_type_name(*resolved_operand_type_name);
+            } else if (expression.text == "bit_not") {
                 requirement = "an integer operand";
                 accepts_operand = is_integer_type_name(*resolved_operand_type_name);
             } else if (expression.text == "-") {
-                requirement = "a signed integer operand";
-                accepts_operand = is_signed_integer_type_name(*resolved_operand_type_name);
+                requirement = "a signed integer or Float operand";
+                accepts_operand = is_signed_integer_type_name(*resolved_operand_type_name) ||
+                    is_float_type_name(*resolved_operand_type_name);
             } else {
                 requirement = "a Bool operand";
                 accepts_operand = *resolved_operand_type_name == "Bool";

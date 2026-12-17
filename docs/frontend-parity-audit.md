@@ -4955,3 +4955,5 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Compatible `Float32` and `Float64` equality and ordered comparisons now emit `fcmp` with approved
   IEEE-style partial predicates. NaN makes equality and relations false and inequality true. Direct IR and C++ host
   coverage validate all six operators at both widths without syntax or ABI changes.
+- 2026-12-16: Unary Float `+` now lowers as typed identity and unary Float `-` emits `fneg`. Semantic, direct IR, and
+  C++ host coverage validate `Float32`, `Float64`, aliases, literals, and negative zero without syntax or ABI changes.
