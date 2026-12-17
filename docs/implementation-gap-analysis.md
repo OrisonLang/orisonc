@@ -59,6 +59,9 @@ Date: 2026-12-16
 - Float record fields and fixed-array elements now have direct IR and compile-link-run coverage for construction,
   projection, constant and runtime indexing, plain mutation, compound mutation, and bounds-checked storage access at
   both widths. Existing aggregate lowering required no compiler or ABI change.
+- Heterogeneous choices and built-in `Maybe<T>` now have direct IR and compile-link-run Float payload coverage.
+  Constructors, empty variants, exhaustive switches, and payload bindings preserve `Float32` and `Float64` through
+  the existing tagged ABIs without a compiler change.
 
 Date: 2026-11-27
 

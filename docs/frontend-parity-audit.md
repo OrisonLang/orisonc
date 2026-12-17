@@ -4966,3 +4966,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Float record fields and fixed arrays now have direct IR and compile-link-run coverage for construction,
   projection, constant and runtime indexing, plain and compound mutation, and bounds checks. Existing aggregate
   lowering preserves both Float widths without syntax, semantic, or ABI changes.
+- 2026-12-16: Float choice payloads now have direct IR and compile-link-run coverage through heterogeneous custom
+  choices and built-in `Maybe<Float32>` and `Maybe<Float64>`. Construction, empty variants, exhaustive switches, and
+  typed payload bindings preserve both Float widths without syntax, semantic, or ABI changes.

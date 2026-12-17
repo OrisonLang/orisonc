@@ -1,0 +1,68 @@
+package tests.float_choice_maybe_composition_run
+
+choice Reading
+    Narrow(value: Float32)
+    Wide(value: Float64)
+    Missing
+
+function is_narrow(value: Reading) -> Bool
+    switch value
+        Narrow(payload) => payload == 1.5
+        Wide(payload) => false
+        Missing => false
+
+function is_wide(value: Reading) -> Bool
+    switch value
+        Narrow(payload) => false
+        Wide(payload) => payload == 2.5
+        Missing => false
+
+function is_missing(value: Reading) -> Bool
+    switch value
+        Narrow(payload) => false
+        Wide(payload) => false
+        Missing => true
+
+function has_narrow(value: Maybe<Float32>) -> Bool
+    switch value
+        Some(payload) => payload == 3.5
+        Empty => false
+
+function has_wide(value: Maybe<Float64>) -> Bool
+    switch value
+        Some(payload) => payload == 4.5
+        Empty => false
+
+function is_empty_narrow(value: Maybe<Float32>) -> Bool
+    switch value
+        Some(payload) => false
+        Empty => true
+
+function is_empty_wide(value: Maybe<Float64>) -> Bool
+    switch value
+        Some(payload) => false
+        Empty => true
+
+function main() -> Int32
+    let narrow: Reading = Narrow(1.5 as Float32)
+    let wide: Reading = Wide(2.5 as Float64)
+    let missing: Reading = Missing
+    let some_narrow: Maybe<Float32> = Some(3.5 as Float32)
+    let some_wide: Maybe<Float64> = Some(4.5 as Float64)
+    let empty_narrow: Maybe<Float32> = Empty
+    let empty_wide: Maybe<Float64> = Empty
+    if not is_narrow(narrow)
+        return 1
+    if not is_wide(wide)
+        return 2
+    if not is_missing(missing)
+        return 3
+    if not has_narrow(some_narrow)
+        return 4
+    if not has_wide(some_wide)
+        return 5
+    if not is_empty_narrow(empty_narrow)
+        return 6
+    if not is_empty_wide(empty_wide)
+        return 7
+    0

@@ -4441,6 +4441,61 @@ void test_emit_float_record_fixed_array_composition() {
     assert_ir_contains(result, "fcmp oeq double");
 }
 
+void test_emit_float_choice_maybe_composition() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_choice_maybe_composition.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "choice Reading\n"
+        "    Narrow(value: Float32)\n"
+        "    Wide(value: Float64)\n"
+        "    Missing\n"
+        "\n"
+        "function inspect(value: Reading) -> Bool\n"
+        "    switch value\n"
+        "        Narrow(payload) => payload == 1.5\n"
+        "        Wide(payload) => payload == 2.5\n"
+        "        Missing => false\n"
+        "\n"
+        "function inspect_narrow(value: Maybe<Float32>) -> Bool\n"
+        "    switch value\n"
+        "        Some(payload) => payload == 3.5\n"
+        "        Empty => false\n"
+        "\n"
+        "function inspect_wide(value: Maybe<Float64>) -> Bool\n"
+        "    switch value\n"
+        "        Some(payload) => payload == 4.5\n"
+        "        Empty => false\n"
+        "\n"
+        "function make_narrow() -> Reading\n"
+        "    Narrow(1.5 as Float32)\n"
+        "\n"
+        "function make_wide() -> Reading\n"
+        "    Wide(2.5 as Float64)\n"
+        "\n"
+        "function make_some_narrow() -> Maybe<Float32>\n"
+        "    Some(3.5 as Float32)\n"
+        "\n"
+        "function make_empty_wide() -> Maybe<Float64>\n"
+        "    Empty\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "define i1 @inspect({ i32, [8 x i8] } %value)");
+    assert_ir_contains(result, "switch i32");
+    assert_ir_contains(result, "store float 1.5, ptr");
+    assert_ir_contains(result, "store double 2.5, ptr");
+    assert_ir_contains(result, "load float, ptr");
+    assert_ir_contains(result, "load double, ptr");
+    assert_ir_contains(result, "define i1 @inspect_narrow({ i1, float } %value)");
+    assert_ir_contains(result, "define i1 @inspect_wide({ i1, double } %value)");
+    assert_ir_contains(result, "insertvalue { i1, float } undef, i1 true, 0");
+    assert_ir_contains(result, "insertvalue { i1, double } undef, i1 false, 0");
+    assert_ir_contains(result, "fcmp oeq float");
+    assert_ir_contains(result, "fcmp oeq double");
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -16694,6 +16749,7 @@ auto main() -> int {
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_float_compound_assignments();
     test_emit_float_record_fixed_array_composition();
+    test_emit_float_choice_maybe_composition();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

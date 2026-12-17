@@ -623,6 +623,9 @@ analysis, and lowering components.
   explicit external name as the emitted LLVM definition symbol. Their bodies participate in module string collection.
 - The scalar LLVM type map includes spec-defined signed and unsigned integers through 128 bits. Integer expression
   lowering recognizes `i128` for arithmetic, comparisons, and width-changing casts.
+- Payload-bearing choices preserve Float widths through their existing tagged representations. Heterogeneous Float
+  payloads use target-sized byte storage, while `Maybe<Float32>` and `Maybe<Float64>` use typed `{ i1, payload }`
+  values; constructor-pattern switches recover the declared payload type before use.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
