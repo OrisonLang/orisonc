@@ -1,0 +1,10 @@
+package examples.recur_unit_main
+
+function count_down(count: UInt32) -> Unit
+    switch count
+        0 => unit
+        default => recur(count - 1 as UInt32)
+
+function main() -> UInt32
+    count_down(1000000 as UInt32)
+    0

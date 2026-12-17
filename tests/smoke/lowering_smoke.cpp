@@ -4594,6 +4594,28 @@ void test_emit_float_loop_recur_composition() {
     assert_ir_contains(result, "br label %recur.header");
 }
 
+void test_emit_unit_recur() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_unit_recur.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function count_down(count: UInt32) -> Unit\n"
+        "    switch count\n"
+        "        0 => unit\n"
+        "        default => recur(count - 1 as UInt32)\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "define void @count_down(i32 %count)");
+    assert_ir_contains(result, "%count.recur.current = phi i32");
+    assert_ir_contains(result, "%count.recur.next = phi i32");
+    assert_ir_contains(result, "ret void");
+    assert_ir_contains(result, "br label %recur.backedge");
+    assert_ir_contains(result, "br label %recur.header");
+    assert(result.ir_text.find("call void @count_down") == std::string::npos);
+}
+
 void test_emit_immutable_float_call_bindings() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_immutable_float_call_bindings.or";
     auto result = lower_source(
@@ -16880,6 +16902,7 @@ auto main() -> int {
     test_emit_float_choice_maybe_composition();
     test_emit_float_control_flow_composition();
     test_emit_float_loop_recur_composition();
+    test_emit_unit_recur();
     test_emit_immutable_float_call_bindings();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();

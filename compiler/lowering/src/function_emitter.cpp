@@ -3122,7 +3122,11 @@ auto lower_final_recur_value_statement(
     if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
         return StatementFlow::failed;
     }
-    output << "  ret " << lowered->type << " " << lowered->value << "\n";
+    if (lowered->type == "void") {
+        output << "  ret void\n";
+    } else {
+        output << "  ret " << lowered->type << " " << lowered->value << "\n";
+    }
     return StatementFlow::returns_from_function;
 }
 
@@ -3497,10 +3501,6 @@ void emit_function_body(
     auto const has_final_recur =
         has_direct_final_recur || final_switch_recur_count > 0 || final_if_recur_count > 0 ||
         final_unsafe_recur_count > 0;
-    if (has_final_recur && signature.return_type == "void") {
-        diagnostics.error(function.body_statements.back().line, "scalar recur lowering currently requires a non-Unit function");
-        return;
-    }
     if (has_final_recur) {
         for (auto index = std::size_t {0}; index < function.parameters.size(); ++index) {
             auto const source_type_name = index < signature.parameter_source_type_names.size()
@@ -3660,6 +3660,100 @@ void emit_function_body(
     prescan_runtime_indexed_member_cleanup_readiness(function.body_statements, context, state);
     [[maybe_unused]] auto function_scope = DeferredCleanupScope {state};
 
+    auto body_statement_pointers = statement_pointers_for(function.body_statements);
+    if (signature.return_type == "void" && has_final_recur) {
+        if (function.body_statements.size() > 1) {
+            auto prefix_statements = std::span<syntax::StatementSyntax const*> {
+                body_statement_pointers.data(),
+                body_statement_pointers.size() - 1,
+            };
+            auto prefix_flow = lower_unit_statement_block(
+                prefix_statements,
+                context,
+                session,
+                diagnostics,
+                output
+            );
+            if (prefix_flow == StatementFlow::failed) {
+                return;
+            }
+            if (terminates_current_block(prefix_flow)) {
+                diagnostics.error(
+                    function.body_statements.back().line,
+                    "lowering does not yet support recurrence after a terminating Unit statement"
+                );
+                return;
+            }
+        }
+
+        auto const& final_statement = function.body_statements.back();
+        auto return_source_type_name = signature.source_return_type_name.empty()
+            ? std::optional<std::string_view> {}
+            : std::optional<std::string_view> {signature.source_return_type_name};
+        auto flow = StatementFlow::failed;
+        if (final_statement.kind == syntax::StatementKind::recur_statement) {
+            flow = lower_direct_final_recur_statement(
+                final_statement,
+                function,
+                signature,
+                context,
+                session,
+                diagnostics,
+                output,
+                recur_backedge_incomings
+            ) ? StatementFlow::terminated : StatementFlow::failed;
+        } else if (final_statement.kind == syntax::StatementKind::switch_statement) {
+            flow = lower_final_recur_switch_statement(
+                final_statement,
+                function,
+                signature,
+                return_source_type_name,
+                context,
+                session,
+                diagnostics,
+                output,
+                recur_backedge_incomings
+            );
+        } else if (final_statement.kind == syntax::StatementKind::if_statement) {
+            flow = lower_final_recur_if_statement(
+                final_statement,
+                function,
+                signature,
+                return_source_type_name,
+                context,
+                session,
+                diagnostics,
+                output,
+                recur_backedge_incomings
+            );
+        } else if (final_statement.kind == syntax::StatementKind::unsafe_statement) {
+            flow = lower_final_recur_unsafe_statement(
+                final_statement,
+                function,
+                signature,
+                return_source_type_name,
+                context,
+                session,
+                diagnostics,
+                output,
+                recur_backedge_incomings
+            );
+        }
+        if (flow != StatementFlow::terminated ||
+            !emit_recur_backedge(
+                function,
+                signature,
+                recur_backedge_incomings,
+                session,
+                diagnostics,
+                output
+            )) {
+            return;
+        }
+        finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
+        return;
+    }
+
     if (signature.return_type == "void") {
         auto flow = lower_unit_statement_block(function.body_statements, context, session, diagnostics, output);
         if (flow == StatementFlow::failed) {
@@ -3694,7 +3788,6 @@ void emit_function_body(
         }
         return true;
     };
-    auto body_statement_pointers = statement_pointers_for(function.body_statements);
     for (auto index = std::size_t {0}; index < function.body_statements.size(); ++index) {
         auto const& statement = function.body_statements[index];
         auto is_last_statement = index + 1 == function.body_statements.size();

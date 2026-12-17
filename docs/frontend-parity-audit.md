@@ -4981,3 +4981,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: Nested `Float32` tasks and `Float64` threads now have IR and compile-link-run coverage across two
   synchronization boundaries. Each boundary preserves typed capture and result storage, handle destruction, and
   forwarding through the unchanged concurrency ABI.
+- 2026-12-17: `Unit` functions now support final `recur` through the existing recurrence-header and shared-backedge
+  CFG. Terminal `unit` arms emit `ret void`; a one-million-step linked run and IR checks prove stack-safe iteration
+  without a recursive call. No syntax, semantic, or ABI change was introduced.

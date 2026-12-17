@@ -4,6 +4,9 @@
 
 Date: 2026-12-17
 
+- `Unit` recurrence now lowers through the same parameter PHIs and shared backedge as value-returning recurrence.
+  Terminal `unit` arms emit `ret void`, and compile-link-run coverage proves one million stack-safe iterations. This
+  closes an implementation restriction that was not present in the protected language definition.
 - Float control-flow composition now has direct IR and compile-link-run coverage. Ternary, final `if`, and final
   `switch` values preserve both Float widths through LLVM PHIs, while statement branches preserve widths through
   mutable storage. Existing lowering required no compiler or ABI change.
