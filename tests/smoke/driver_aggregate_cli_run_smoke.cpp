@@ -110,6 +110,7 @@ auto main() -> int {
     assert_run_success(executable, fixtures / "float_choice_maybe_composition_run.or");
     assert_run_success(executable, fixtures / "float_control_flow_composition_run.or");
     assert_run_success(executable, fixtures / "float_loop_recur_composition_run.or");
+    assert_run_success(executable, fixtures / "recur_local_owned_record_cleanup_run.or");
 
     std::filesystem::remove_all(smoke_temp_root);
     return 0;

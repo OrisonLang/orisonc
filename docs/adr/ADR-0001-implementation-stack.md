@@ -457,8 +457,9 @@ analysis, and lowering components.
   ordinary prefix statements before their terminating value, return, nested control, or `recur(...)`. A recurrent exit
   may automatically finalize recurrence-local `DynamicArray<T>` values in stable cleanup-plan registration order,
   including authorized per-element cleanup for owned element types,
-  after evaluating recur arguments and before entering the backedge. Other pending cleanup responsibilities remain
-  explicit lowering gaps.
+  after evaluating recur arguments and before entering the backedge. A recurrence-local record that owns such a value
+  through a field uses the field's established cleanup plan in the same interval; constructor transfer suppresses the
+  former local owner. Other pending cleanup responsibilities remain explicit lowering gaps.
 - Owned DynamicArray recurrence parameters use replacement semantics. Argument lowering first transfers each next
   owner; any current parameter not consumed by that transfer is finalized before the backedge. Aggregate parameter
   storage is refreshed from the recurrence-header PHI on every iteration. Named record, fixed-array, and choice

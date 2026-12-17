@@ -4987,3 +4987,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: Guaranteed tail calls already preserve scalar-payload choice returns. Exact IR checks pin an aggregate
   `musttail call` immediately followed by the matching aggregate `ret`; linked execution validates both tags and
   payloads through caller-side switching. No compiler, syntax, semantic, or ABI change was required.
+- 2026-12-17: Recurrence-local records already finalize direct owned DynamicArray fields before the shared backedge.
+  Recur arguments evaluate first, then the field descriptor is deallocated and zeroed; 10,000 linked iterations and
+  direct IR checks prove the existing path. No compiler, syntax, semantic, or ABI change was required.

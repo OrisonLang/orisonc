@@ -4,6 +4,9 @@
 
 Date: 2026-12-17
 
+- Recurrence-local records with one direct owned DynamicArray field already lower through existing field cleanup
+  plans. Argument evaluation precedes deallocation and zeroing, which precede the shared backedge. Direct IR and
+  linked runtime coverage close the stale gap without a compiler or ABI change.
 - ABI-compatible guaranteed tail calls now have direct choice-return proof. The emitted aggregate `musttail call` is
   immediately followed by a matching aggregate return, and linked execution preserves both scalar-payload variants.
   Existing lowering required no compiler or ABI change.

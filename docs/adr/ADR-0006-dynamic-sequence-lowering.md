@@ -4360,3 +4360,6 @@ representation.
   fixed-array record leaf. Lowering derives the outer and inner field addresses, clears the moved descriptor before
   outer cleanup, preserves aggregate transfers, and finalizes every terminal leaf. Coverage required no compiler,
   syntax, or ABI change.
+- 2026-12-17 Recurrence-local records already finalize direct owned DynamicArray fields before a shared backedge.
+  Constructor transfer suppresses the former local descriptor owner; recur arguments evaluate before field
+  deallocation and zeroing. Direct IR and a 10,000-iteration linked run required no compiler, syntax, or ABI change.

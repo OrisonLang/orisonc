@@ -429,6 +429,63 @@ auto main() -> int {
     );
     read_command_output(executable.string() + " run " + unsafe_recur_path.string());
 
+    auto recur_local_record_path = smoke_temp_root / "orison_cli_recur_local_owned_record.or";
+    write_lines(
+        recur_local_record_path,
+        std::vector<std::string_view> {
+            "package demo.cli",
+            "record Holder",
+            "    public values: DynamicArray<UInt32>",
+            "function cycle(count: UInt32) -> UInt32",
+            "    switch count",
+            "        0 => 0 as UInt32",
+            "        default =>",
+            "            var values: DynamicArray<UInt32> = DynamicArray()",
+            "            values.push(count)",
+            "            var holder: Holder = Holder(values)",
+            "            recur(count - 1 as UInt32)",
+            "function main() -> UInt32",
+            "    cycle(4 as UInt32)",
+        }
+    );
+    auto recur_local_record_output = read_command_output(
+        executable.string() + " --emit-llvm " + recur_local_record_path.string()
+    );
+    auto recur_local_record_cycle = recur_local_record_output.find("define i32 @cycle");
+    auto recur_local_record_main = recur_local_record_output.find(
+        "define i32 @main",
+        recur_local_record_cycle
+    );
+    assert(recur_local_record_cycle != std::string::npos);
+    assert(recur_local_record_main != std::string::npos);
+    auto recur_local_record_cycle_ir = recur_local_record_output.substr(
+        recur_local_record_cycle,
+        recur_local_record_main - recur_local_record_cycle
+    );
+    auto recur_local_record_argument = recur_local_record_cycle_ir.find(
+        "sub i32 %count.recur.current, 1"
+    );
+    auto recur_local_record_cleanup = recur_local_record_cycle_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        recur_local_record_argument
+    );
+    auto recur_local_record_zero = recur_local_record_cycle_ir.find(
+        "store { ptr, i64, i64 } zeroinitializer",
+        recur_local_record_cleanup
+    );
+    auto recur_local_record_backedge = recur_local_record_cycle_ir.find(
+        "br label %recur.backedge",
+        recur_local_record_zero
+    );
+    assert(recur_local_record_argument != std::string::npos);
+    assert(recur_local_record_cleanup != std::string::npos);
+    assert(recur_local_record_zero != std::string::npos);
+    assert(recur_local_record_backedge != std::string::npos);
+    assert(recur_local_record_argument < recur_local_record_cleanup);
+    assert(recur_local_record_cleanup < recur_local_record_zero);
+    assert(recur_local_record_zero < recur_local_record_backedge);
+    assert(recur_local_record_cycle_ir.find("call i32 @cycle") == std::string::npos);
+
     auto recur_cleanup_path = smoke_temp_root / "orison_cli_recur_owned_record_parameter.or";
     write_lines(
         recur_cleanup_path,

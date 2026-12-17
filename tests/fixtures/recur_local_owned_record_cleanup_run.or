@@ -1,0 +1,16 @@
+package tests.recur_local_owned_record_cleanup
+
+record Holder
+    public values: DynamicArray<UInt32>
+
+function cycle(count: UInt32) -> UInt32
+    switch count
+        0 => 0 as UInt32
+        default =>
+            var values: DynamicArray<UInt32> = DynamicArray()
+            values.push(count)
+            var holder: Holder = Holder(values)
+            recur(count - 1 as UInt32)
+
+function main() -> UInt32
+    cycle(10000 as UInt32)
