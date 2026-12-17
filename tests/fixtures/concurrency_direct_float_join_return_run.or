@@ -1,0 +1,13 @@
+package tests.concurrency_direct_float_join_return
+
+function joined(value: Float64) -> Float64
+    let worker = thread
+        value + 2.0
+
+    worker.join()
+
+function main() -> Int32
+    if joined(2.5 as Float64) == 4.5
+        return 0
+
+    1

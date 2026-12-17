@@ -10,6 +10,9 @@ Date: 2026-12-17
 - Float loop-carried composition now has direct IR and compile-link-run coverage. `while` and `repeat` retain typed
   mutable storage, while scalar `recur` uses width-preserving header and backedge PHIs for stack-safe self-tail
   recurrence. Existing lowering required no compiler or ABI change.
+- Direct-final Float concurrency results now have IR and compile-link-run coverage. `Float32` task await and `Float64`
+  thread join paths use width-sized storage, typed loads, handle destruction, and direct return. Immutable Float
+  bindings now retain their SSA value instead of emitting an invalid integer naming instruction.
 
 Date: 2026-12-16
 

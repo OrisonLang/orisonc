@@ -4975,3 +4975,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: Float loop-carried values now have direct IR and compile-link-run coverage through `while`, `repeat`, and
   `recur`. Mutable loop storage and stack-safe recurrence PHIs preserve `Float32` and `Float64` without syntax,
   semantic, or ABI changes.
+- 2026-12-17: Direct-final `Float32` task awaits and `Float64` thread joins now have IR and compile-link-run coverage.
+  A corrected immutable-binding path retains Float SSA values directly; typed result storage, synchronization, load,
+  destruction, and return ordering use the existing concurrency ABI without syntax or semantic changes.

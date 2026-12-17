@@ -2980,7 +2980,8 @@ auto lower_let_statement(
         return false;
     }
     release_moved_owned_cleanup_expression(statement.expression, context.lowering, session.state);
-    auto const direct_binding = lowered->type == "ptr" || is_aggregate_llvm_type(lowered->type);
+    auto const direct_binding = lowered->type == "ptr" || lowered->type == "float" ||
+        lowered->type == "double" || is_aggregate_llvm_type(lowered->type);
     auto local_name = direct_binding
         ? lowered->value
         : next_llvm_local_value_name(statement.name, session.state.local_name_counts);

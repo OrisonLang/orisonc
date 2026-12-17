@@ -152,6 +152,54 @@ auto main() -> int {
     assert(direct_join_return_run.stdout_text.empty());
     assert(direct_join_return_run.stderr_text.empty());
 
+    auto direct_float_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_float_join_return_run.or";
+    auto direct_float_join_return_ir = run_emit_llvm(app, direct_float_join_return_path);
+    assert_success_with_stdout_contains(
+        direct_float_join_return_ir,
+        {
+            "define double @joined(double %value)",
+            "%worker.thread.result = alloca double",
+            ", ptr %worker.thread.result, i64 8, ptr ",
+            "store double %tmp2, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "load double, ptr %worker.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "ret double %tmp2",
+            "call double @joined(double 2.5)",
+            "fcmp oeq double %tmp0, 4.5",
+        }
+    );
+    auto direct_float_join_function = direct_float_join_return_ir.stdout_text.find("define double @joined");
+    auto direct_float_join_call = direct_float_join_return_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        direct_float_join_function
+    );
+    auto direct_float_join_load = direct_float_join_return_ir.stdout_text.find(
+        "load double, ptr %worker.thread.result",
+        direct_float_join_call
+    );
+    auto direct_float_join_destroy = direct_float_join_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        direct_float_join_load
+    );
+    auto direct_float_join_return = direct_float_join_return_ir.stdout_text.find(
+        "ret double %tmp2",
+        direct_float_join_destroy
+    );
+    assert(direct_float_join_function != std::string::npos);
+    assert(direct_float_join_call != std::string::npos);
+    assert(direct_float_join_load != std::string::npos);
+    assert(direct_float_join_destroy != std::string::npos);
+    assert(direct_float_join_return != std::string::npos);
+    assert(direct_float_join_call < direct_float_join_load);
+    assert(direct_float_join_load < direct_float_join_destroy);
+    assert(direct_float_join_destroy < direct_float_join_return);
+    auto direct_float_join_return_run = run_program(app, direct_float_join_return_path);
+    assert(direct_float_join_return_run.exit_code == 0);
+    assert(direct_float_join_return_run.stdout_text.empty());
+    assert(direct_float_join_return_run.stderr_text.empty());
+
     auto direct_record_join_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "concurrency_direct_record_join_return_run.or";
     auto direct_record_join_return_ir = run_emit_llvm(app, direct_record_join_return_path);
@@ -435,6 +483,56 @@ auto main() -> int {
     assert(direct_task_await_return_run.exit_code == 0);
     assert(direct_task_await_return_run.stdout_text.empty());
     assert(direct_task_await_return_run.stderr_text.empty());
+
+    auto direct_float_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_direct_float_task_await_return_run.or";
+    auto direct_float_task_await_return_ir = run_emit_llvm(app, direct_float_task_await_return_path);
+    assert_success_with_stdout_contains(
+        direct_float_task_await_return_ir,
+        {
+            "define float @awaited(float %value)",
+            "%pending.task.result = alloca float",
+            ", ptr %pending.task.result, i64 4, ptr ",
+            "store float %tmp2, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)",
+            "load float, ptr %pending.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "ret float %tmp2",
+            "call float @awaited(float 1.5)",
+            "fcmp oeq float %tmp0, 2.75",
+        }
+    );
+    auto direct_float_task_await_function = direct_float_task_await_return_ir.stdout_text.find(
+        "define float @awaited"
+    );
+    auto direct_float_task_await_call = direct_float_task_await_return_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)",
+        direct_float_task_await_function
+    );
+    auto direct_float_task_await_load = direct_float_task_await_return_ir.stdout_text.find(
+        "load float, ptr %pending.task.result",
+        direct_float_task_await_call
+    );
+    auto direct_float_task_await_destroy = direct_float_task_await_return_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        direct_float_task_await_load
+    );
+    auto direct_float_task_await_return = direct_float_task_await_return_ir.stdout_text.find(
+        "ret float %tmp2",
+        direct_float_task_await_destroy
+    );
+    assert(direct_float_task_await_function != std::string::npos);
+    assert(direct_float_task_await_call != std::string::npos);
+    assert(direct_float_task_await_load != std::string::npos);
+    assert(direct_float_task_await_destroy != std::string::npos);
+    assert(direct_float_task_await_return != std::string::npos);
+    assert(direct_float_task_await_call < direct_float_task_await_load);
+    assert(direct_float_task_await_load < direct_float_task_await_destroy);
+    assert(direct_float_task_await_destroy < direct_float_task_await_return);
+    auto direct_float_task_await_return_run = run_program(app, direct_float_task_await_return_path);
+    assert(direct_float_task_await_return_run.exit_code == 0);
+    assert(direct_float_task_await_return_run.stdout_text.empty());
+    assert(direct_float_task_await_return_run.stderr_text.empty());
 
     auto direct_record_task_await_return_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "concurrency_direct_record_task_await_return_run.or";

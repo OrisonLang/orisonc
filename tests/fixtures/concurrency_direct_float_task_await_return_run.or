@@ -1,0 +1,11 @@
+package tests.concurrency_direct_float_task_await_return
+
+async function awaited(value: Float32) -> Float32
+    let pending = task
+        value + 1.25
+
+    await pending
+
+async function main() -> Int32
+    let result = awaited(1.5 as Float32)
+    result == 2.75 ? 0 : 1

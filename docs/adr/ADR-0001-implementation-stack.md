@@ -630,6 +630,8 @@ analysis, and lowering components.
   `switch` expressions emit width-preserving Float PHIs; statement branches store and reload the declared Float width.
 - Float loop state uses the existing typed mutable storage in `while` and `repeat`. Scalar `recur` parameters retain
   their declared Float width in recurrence-header and backedge PHIs, so self-tail recurrence does not consume stack.
+- Immutable Float bindings retain the already-lowered SSA value directly. They do not use the integer-only `add 0`
+  naming operation or introduce floating arithmetic that could alter IEEE signed-zero behavior.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

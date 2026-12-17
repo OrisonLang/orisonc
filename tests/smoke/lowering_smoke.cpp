@@ -4594,6 +4594,36 @@ void test_emit_float_loop_recur_composition() {
     assert_ir_contains(result, "br label %recur.header");
 }
 
+void test_emit_immutable_float_call_bindings() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_immutable_float_call_bindings.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function identity_narrow(value: Float32) -> Float32\n"
+        "    value\n"
+        "\n"
+        "function bind_narrow(value: Float32) -> Float32\n"
+        "    let result = identity_narrow(value)\n"
+        "    result\n"
+        "\n"
+        "function identity_wide(value: Float64) -> Float64\n"
+        "    value\n"
+        "\n"
+        "function bind_wide(value: Float64) -> Float64\n"
+        "    let result = identity_wide(value)\n"
+        "    result\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "%tmp0 = call float @identity_narrow(float %value)");
+    assert_ir_contains(result, "ret float %tmp0");
+    assert_ir_contains(result, "%tmp0 = call double @identity_wide(double %value)");
+    assert_ir_contains(result, "ret double %tmp0");
+    assert(result.ir_text.find("add float 0") == std::string::npos);
+    assert(result.ir_text.find("add double 0") == std::string::npos);
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -16850,6 +16880,7 @@ auto main() -> int {
     test_emit_float_choice_maybe_composition();
     test_emit_float_control_flow_composition();
     test_emit_float_loop_recur_composition();
+    test_emit_immutable_float_call_bindings();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

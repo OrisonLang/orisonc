@@ -77,6 +77,8 @@ drop/cleanup decisions.
   crossed boundary. A `Shareable`-only value still fails when any crossed boundary is a thread.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
+- Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;
+  `Float64` threads use 8-byte result buffers. Synchronization precedes the typed load and handle destruction.
 - Semantic expression inference now preserves the result type of `await` when it appears inside a larger expression,
   not only as a final standalone statement. Nested task lowering therefore supports scalar compositions such as
   `outer_value + await inner`; the generated thunk awaits, loads, destroys the inner handle, and emits the arithmetic
