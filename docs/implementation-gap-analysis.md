@@ -13,6 +13,9 @@ Date: 2026-12-17
 - Direct-final Float concurrency results now have IR and compile-link-run coverage. `Float32` task await and `Float64`
   thread join paths use width-sized storage, typed loads, handle destruction, and direct return. Immutable Float
   bindings now retain their SSA value instead of emitting an invalid integer naming instruction.
+- Nested Float task and thread results now have IR and compile-link-run coverage across two runtime boundaries. Inner
+  synchronization, typed load, destruction, and forwarding precede the matching outer sequence; the existing runtime
+  ABI remains unchanged.
 
 Date: 2026-12-16
 

@@ -4978,3 +4978,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: Direct-final `Float32` task awaits and `Float64` thread joins now have IR and compile-link-run coverage.
   A corrected immutable-binding path retains Float SSA values directly; typed result storage, synchronization, load,
   destruction, and return ordering use the existing concurrency ABI without syntax or semantic changes.
+- 2026-12-17: Nested `Float32` tasks and `Float64` threads now have IR and compile-link-run coverage across two
+  synchronization boundaries. Each boundary preserves typed capture and result storage, handle destruction, and
+  forwarding through the unchanged concurrency ABI.

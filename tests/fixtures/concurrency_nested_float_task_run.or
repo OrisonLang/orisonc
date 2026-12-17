@@ -1,0 +1,11 @@
+package tests.concurrency_nested_float_task
+
+async function main() -> Int32
+    let base = 1.5 as Float32
+    let outer = task
+        let inner = task
+            base + 1.25
+        await inner
+
+    let result: Float32 = await outer
+    result == 2.75 ? 0 : 1

@@ -1,0 +1,11 @@
+package tests.concurrency_nested_float_thread
+
+function main() -> Int32
+    let base = 2.5 as Float64
+    let outer = thread
+        let inner = thread
+            base + 2.0
+        inner.join()
+
+    let result: Float64 = outer.join()
+    result == 4.5 ? 0 : 1

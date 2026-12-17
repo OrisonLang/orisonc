@@ -1999,6 +1999,35 @@ auto main() -> int {
     assert(nested_task.stdout_text.empty());
     assert(nested_task.stderr_text.empty());
 
+    auto nested_float_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_nested_float_task_run.or";
+    auto nested_float_task_ir = run_emit_llvm(app, nested_float_task_path);
+    assert_success_with_stdout_contains(
+        nested_float_task_ir,
+        {
+            "%outer.task.env = alloca { float }",
+            "%outer.task.result = alloca float",
+            ", ptr %outer.task.result, i64 4, ptr ",
+            "define private void @__orison_task_thunk.main.5.0(ptr %environment, ptr %result_storage)",
+            "define private void @__orison_task_thunk.__orison_task_thunk_main_5_0.6.0(ptr %environment, ptr %result_storage)",
+            "%inner.task.env = alloca { float }",
+            "%inner.task.result = alloca float",
+            ", ptr %inner.task.result, i64 4, ptr ",
+            "call void @__orison_task_await(ptr %inner)",
+            "load float, ptr %inner.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %inner)",
+            "store float %tmp4, ptr %result_storage",
+            "call void @__orison_task_await(ptr %outer)",
+            "load float, ptr %outer.task.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %outer)",
+            "fcmp oeq float %tmp2, 2.75",
+        }
+    );
+    auto nested_float_task = run_program(app, nested_float_task_path);
+    assert(nested_float_task.exit_code == 0);
+    assert(nested_float_task.stdout_text.empty());
+    assert(nested_float_task.stderr_text.empty());
+
     auto nested_thread_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_nested_thread_main.or";
     auto nested_thread_ir = run_emit_llvm(app, nested_thread_path);
@@ -2018,6 +2047,35 @@ auto main() -> int {
     assert(nested_thread.exit_code == 0);
     assert(nested_thread.stdout_text.empty());
     assert(nested_thread.stderr_text.empty());
+
+    auto nested_float_thread_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_nested_float_thread_run.or";
+    auto nested_float_thread_ir = run_emit_llvm(app, nested_float_thread_path);
+    assert_success_with_stdout_contains(
+        nested_float_thread_ir,
+        {
+            "%outer.thread.env = alloca { double }",
+            "%outer.thread.result = alloca double",
+            ", ptr %outer.thread.result, i64 8, ptr ",
+            "define private void @__orison_thread_thunk.main.5.0(ptr %environment, ptr %result_storage)",
+            "define private void @__orison_thread_thunk.__orison_thread_thunk_main_5_0.6.0(ptr %environment, ptr %result_storage)",
+            "%inner.thread.env = alloca { double }",
+            "%inner.thread.result = alloca double",
+            ", ptr %inner.thread.result, i64 8, ptr ",
+            "call void @__orison_thread_join(ptr %inner)",
+            "load double, ptr %inner.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %inner)",
+            "store double %tmp4, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %outer)",
+            "load double, ptr %outer.thread.result",
+            "call void @__orison_concurrency_handle_destroy(ptr %outer)",
+            "fcmp oeq double %tmp2, 4.5",
+        }
+    );
+    auto nested_float_thread = run_program(app, nested_float_thread_path);
+    assert(nested_float_thread.exit_code == 0);
+    assert(nested_float_thread.stdout_text.empty());
+    assert(nested_float_thread.stderr_text.empty());
 
     auto nested_local_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_nested_local_capture_task_main.or";
