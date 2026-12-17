@@ -4546,6 +4546,54 @@ void test_emit_float_control_flow_composition() {
     assert_ir_contains(result, "load float, ptr %value.addr");
 }
 
+void test_emit_float_loop_recur_composition() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_loop_recur_composition.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "function while_narrow(count: UInt32) -> Float32\n"
+        "    var index: UInt32 = 0\n"
+        "    var total: Float32 = 0.5\n"
+        "    while index < count\n"
+        "        total += 1.25\n"
+        "        index += 1\n"
+        "    total\n"
+        "\n"
+        "function repeat_wide(count: UInt32) -> Float64\n"
+        "    var index: UInt32 = 0\n"
+        "    var total: Float64 = 0.5\n"
+        "    repeat\n"
+        "        total += 2.0\n"
+        "        index += 1\n"
+        "    while index < count\n"
+        "    total\n"
+        "\n"
+        "function recur_narrow(count: UInt32, total: Float32) -> Float32\n"
+        "    switch count\n"
+        "        0 => total\n"
+        "        default => recur(count - 1 as UInt32, total + 1.25)\n"
+        "\n"
+        "function recur_wide(count: UInt32, total: Float64) -> Float64\n"
+        "    switch count\n"
+        "        0 => total\n"
+        "        default => recur(count - 1 as UInt32, total + 2.0)\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "while.condition.0:");
+    assert_ir_contains(result, "fadd float %tmp2, 1.25");
+    assert_ir_contains(result, "store float %tmp3, ptr %total.addr");
+    assert_ir_contains(result, "repeat.condition.0:");
+    assert_ir_contains(result, "fadd double %tmp0, 2.0");
+    assert_ir_contains(result, "store double %tmp1, ptr %total.addr");
+    assert_ir_contains(result, "%total.recur.current = phi float");
+    assert_ir_contains(result, "%total.recur.next = phi float");
+    assert_ir_contains(result, "%total.recur.current = phi double");
+    assert_ir_contains(result, "%total.recur.next = phi double");
+    assert_ir_contains(result, "br label %recur.header");
+}
+
 void test_defensively_reject_bool_compound_assignment() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_bool_compound_assignment.or";
     auto result = lower_source_with_semantics(
@@ -16801,6 +16849,7 @@ auto main() -> int {
     test_emit_float_record_fixed_array_composition();
     test_emit_float_choice_maybe_composition();
     test_emit_float_control_flow_composition();
+    test_emit_float_loop_recur_composition();
     test_emit_negative_int32_var_initializer_return();
     test_emit_negative_int32_let_initializer_return();
     test_reject_negative_uint32_cast_return();

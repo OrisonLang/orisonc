@@ -628,6 +628,8 @@ analysis, and lowering components.
   values; constructor-pattern switches recover the declared payload type before use.
 - Float values use the shared scalar control-flow paths without a separate merge model. Ternary, final `if`, and final
   `switch` expressions emit width-preserving Float PHIs; statement branches store and reload the declared Float width.
+- Float loop state uses the existing typed mutable storage in `while` and `repeat`. Scalar `recur` parameters retain
+  their declared Float width in recurrence-header and backedge PHIs, so self-tail recurrence does not consume stack.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

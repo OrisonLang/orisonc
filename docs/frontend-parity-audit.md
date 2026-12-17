@@ -4972,3 +4972,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: Float control-flow values now have direct IR and compile-link-run coverage through ternary expressions,
   final `if` and `switch` merges, and branch-driven mutable assignment. LLVM PHIs and storage preserve `Float32` and
   `Float64` without syntax, semantic, or ABI changes.
+- 2026-12-17: Float loop-carried values now have direct IR and compile-link-run coverage through `while`, `repeat`, and
+  `recur`. Mutable loop storage and stack-safe recurrence PHIs preserve `Float32` and `Float64` without syntax,
+  semantic, or ABI changes.

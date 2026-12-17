@@ -1,0 +1,39 @@
+package tests.float_loop_recur_composition_run
+
+function while_narrow(count: UInt32) -> Float32
+    var index: UInt32 = 0
+    var total: Float32 = 0.5
+    while index < count
+        total += 1.25
+        index += 1
+    total
+
+function repeat_wide(count: UInt32) -> Float64
+    var index: UInt32 = 0
+    var total: Float64 = 0.5
+    repeat
+        total += 2.0
+        index += 1
+    while index < count
+    total
+
+function recur_narrow(count: UInt32, total: Float32) -> Float32
+    switch count
+        0 => total
+        default => recur(count - 1 as UInt32, total + 1.25)
+
+function recur_wide(count: UInt32, total: Float64) -> Float64
+    switch count
+        0 => total
+        default => recur(count - 1 as UInt32, total + 2.0)
+
+function main() -> Int32
+    if while_narrow(3 as UInt32) != 4.25
+        return 1
+    if repeat_wide(3 as UInt32) != 6.5
+        return 2
+    if recur_narrow(3 as UInt32, 0.5 as Float32) != 4.25
+        return 3
+    if recur_wide(3 as UInt32, 0.5 as Float64) != 6.5
+        return 4
+    0
