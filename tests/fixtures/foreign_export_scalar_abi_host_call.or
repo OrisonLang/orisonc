@@ -1,5 +1,7 @@
 package tests.foreign_export_scalar_abi_host_call
 
+type Scalar32 = Float32
+
 public foreign "c"
 function echo_i8(value: Int8) -> Int8
     value
@@ -153,3 +155,19 @@ function compound_f64(value: Float64) -> Float64
     result -= 1.0
     result /= 4.0
     result
+
+public foreign "c"
+function cast_literal_f32() -> Float32
+    1.5 as Float32
+
+public foreign "c"
+function cast_literal_f64() -> Float64
+    2.5 as Float64
+
+public foreign "c"
+function cast_identity_f32(value: Float32) -> Float32
+    value as Float32
+
+public foreign "c"
+function cast_alias_f32(value: Float32) -> Scalar32
+    value as Scalar32

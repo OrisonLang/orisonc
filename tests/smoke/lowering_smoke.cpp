@@ -4042,6 +4042,101 @@ void test_emit_float_unary_operators() {
     assert_ir_contains(result, "fneg double 1.5");
 }
 
+void test_emit_representation_preserving_float_casts() {
+    auto path = std::filesystem::temp_directory_path() / "orison_lowering_float_identity_casts.or";
+    auto result = lower_source(
+        path,
+        "package demo.lowering\n"
+        "\n"
+        "type Scalar32 = Float32\n"
+        "function literal32() -> Float32\n"
+        "    1.5 as Float32\n"
+        "function literal64() -> Float64\n"
+        "    2.5 as Float64\n"
+        "function identity32(value: Float32) -> Float32\n"
+        "    value as Float32\n"
+        "function to_alias32(value: Float32) -> Scalar32\n"
+        "    value as Scalar32\n"
+        "function from_alias32(value: Scalar32) -> Float32\n"
+        "    value as Float32\n"
+    );
+
+    assert(!result.has_errors());
+    assert_ir_contains(result, "ret float 1.5");
+    assert_ir_contains(result, "ret double 2.5");
+    assert_ir_contains(result, "define float @identity32(float %value)");
+    assert_ir_contains(result, "define float @to_alias32(float %value)");
+    assert_ir_contains(result, "define float @from_alias32(float %value)");
+    assert(result.ir_text.find("fpext") == std::string::npos);
+    assert(result.ir_text.find("fptrunc") == std::string::npos);
+}
+
+void test_reject_unapproved_numeric_casts() {
+    auto float_widening_path =
+        std::filesystem::temp_directory_path() / "orison_lowering_float_widening_cast.or";
+    auto float_widening = lower_source(
+        float_widening_path,
+        "package demo.lowering\n"
+        "\n"
+        "function convert(value: Float32) -> Float64\n"
+        "    value as Float64\n"
+    );
+    assert(float_widening.has_errors());
+    assert(float_widening.diagnostics.entries().size() == 1);
+    assert(
+        float_widening.diagnostics.entries().front().message ==
+        "lowering does not yet support this return expression: unsupported cast: Float32 to Float64"
+    );
+
+    auto float_narrowing_path =
+        std::filesystem::temp_directory_path() / "orison_lowering_float_narrowing_cast.or";
+    auto float_narrowing = lower_source(
+        float_narrowing_path,
+        "package demo.lowering\n"
+        "\n"
+        "function convert(value: Float64) -> Float32\n"
+        "    value as Float32\n"
+    );
+    assert(float_narrowing.has_errors());
+    assert(float_narrowing.diagnostics.entries().size() == 1);
+    assert(
+        float_narrowing.diagnostics.entries().front().message ==
+        "lowering does not yet support this return expression: unsupported cast: Float64 to Float32"
+    );
+
+    auto integer_to_float_path =
+        std::filesystem::temp_directory_path() / "orison_lowering_integer_to_float_cast.or";
+    auto integer_to_float = lower_source(
+        integer_to_float_path,
+        "package demo.lowering\n"
+        "\n"
+        "function convert(value: Int32) -> Float32\n"
+        "    value as Float32\n"
+    );
+    assert(integer_to_float.has_errors());
+    assert(integer_to_float.diagnostics.entries().size() == 1);
+    assert(
+        integer_to_float.diagnostics.entries().front().message ==
+        "lowering does not yet support this return expression: unsupported cast: Int32 to Float32"
+    );
+
+    auto float_to_integer_path =
+        std::filesystem::temp_directory_path() / "orison_lowering_float_to_integer_cast.or";
+    auto float_to_integer = lower_source(
+        float_to_integer_path,
+        "package demo.lowering\n"
+        "\n"
+        "function convert(value: Float64) -> Int32\n"
+        "    value as Int32\n"
+    );
+    assert(float_to_integer.has_errors());
+    assert(float_to_integer.diagnostics.entries().size() == 1);
+    assert(
+        float_to_integer.diagnostics.entries().front().message ==
+        "lowering does not yet support this return expression: unsupported cast: Float64 to Int32"
+    );
+}
+
 void test_emit_mutable_uint32_compound_assignment_return() {
     auto path = std::filesystem::temp_directory_path() / "orison_lowering_mutable_uint32_compound.or";
     auto result = lower_source(
@@ -16557,6 +16652,8 @@ auto main() -> int {
     test_emit_float_arithmetic();
     test_emit_float_comparisons();
     test_emit_float_unary_operators();
+    test_emit_representation_preserving_float_casts();
+    test_reject_unapproved_numeric_casts();
     test_emit_mutable_uint32_compound_assignment_return();
     test_emit_float_compound_assignments();
     test_emit_negative_int32_var_initializer_return();

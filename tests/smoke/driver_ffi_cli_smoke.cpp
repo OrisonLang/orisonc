@@ -190,6 +190,10 @@ auto main() -> int {
         output << "extern \"C\" double negate_f64(double);\n";
         output << "extern \"C\" float compound_f32(float);\n";
         output << "extern \"C\" double compound_f64(double);\n";
+        output << "extern \"C\" float cast_literal_f32();\n";
+        output << "extern \"C\" double cast_literal_f64();\n";
+        output << "extern \"C\" float cast_identity_f32(float);\n";
+        output << "extern \"C\" float cast_alias_f32(float);\n";
         output << "int main() {\n";
         output << "    if (echo_i8(-100) != -100 || echo_i16(-30000) != -30000) return 1;\n";
         output << "    if (echo_i32(-2000000000) != -2000000000) return 2;\n";
@@ -222,6 +226,8 @@ auto main() -> int {
         output << "    if (negate_f32(3.5F) != -3.5F || negate_f64(-7.25) != 7.25) return 25;\n";
         output << "    if (!std::signbit(negate_f32(0.0F)) || !std::signbit(negate_f64(0.0))) return 26;\n";
         output << "    if (compound_f32(3.5F) != 2.25F || compound_f64(7.5) != 4.25) return 27;\n";
+        output << "    if (cast_literal_f32() != 1.5F || cast_literal_f64() != 2.5) return 28;\n";
+        output << "    if (cast_identity_f32(3.25F) != 3.25F || cast_alias_f32(4.5F) != 4.5F) return 29;\n";
         output << "    return 0;\n";
         output << "}\n";
     }

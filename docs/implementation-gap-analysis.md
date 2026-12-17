@@ -53,6 +53,9 @@ Date: 2026-12-16
 - Float `+=`, `-=`, `*=`, and `/=` now preserve target width and emit the matching LLVM floating-point instruction.
   Semantic, IR, C ABI, and host coverage validate aliases, contextual literals, both widths, and mixed-width rejection;
   `%=` remains integer-only.
+- Explicit Float literals and same-representation Float or Float-alias casts lower without conversion instructions and
+  have C ABI host coverage. Cross-width Float and integer/Float casts remain blocked pending explicit rounding,
+  overflow, NaN, infinity, and out-of-range semantics; diagnostics identify both source and target types.
 
 Date: 2026-11-27
 

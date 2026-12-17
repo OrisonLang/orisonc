@@ -5010,6 +5010,26 @@ auto lowered_expression(
                 .signedness = cast_type->signedness,
             };
         }
+        auto const source_is_numeric = operand_type.has_value() &&
+            (is_integer_llvm_type_impl(operand_type->type) || operand_type->type == "float" ||
+             operand_type->type == "double");
+        auto const target_is_numeric =
+            is_integer_llvm_type_impl(expected_llvm_type) || expected_llvm_type == "float" ||
+            expected_llvm_type == "double";
+        if (expression.left->kind != syntax::ExpressionKind::float_literal && source_is_numeric &&
+            target_is_numeric && operand_type->type != expected_llvm_type) {
+            auto operand_source_type = source_type_name_for_expression(
+                *expression.left,
+                context,
+                state
+            );
+            record_expression_lowering_failure(
+                failures,
+                ExpressionLoweringFailureReason::unsupported_cast,
+                operand_source_type.value_or(operand_type->type) + " to " + expression.text
+            );
+            return std::nullopt;
+        }
         auto operand_source_type = expression.text;
         for (auto depth = std::size_t {0}; depth < context.lowering.type_aliases.size(); ++depth) {
             auto alias = context.lowering.type_aliases.find(operand_source_type);

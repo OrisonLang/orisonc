@@ -82,6 +82,10 @@ fields, choice payloads, casts, and expression types. Aggregate aliases project 
 under the source alias while retaining the target LLVM representation. Local and imported function parameters and
 returns can therefore use distinct source aliases across separately compiled package objects without changing the
 external calling convention.
+Explicit Float casts currently cover floating literals assigned an explicit width and representation-preserving casts
+between a Float type and aliases of that same type. They emit no numeric conversion instruction. Float width changes
+and integer/Float conversions remain unsupported until source semantics define rounding, overflow, NaN, infinity, and
+out-of-range behavior. Lowering reports the source and target types instead of selecting LLVM conversion policy.
 Semantic choice-shape queries expand local alias chains with cycle detection. This permits variant construction,
 payload binding, and exhaustiveness analysis through an alias while preserving nominal alias identity for ordinary
 value compatibility and explicit conversions.

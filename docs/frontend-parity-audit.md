@@ -4960,3 +4960,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-16: Float `+=`, `-=`, `*=`, and `/=` now use the existing compound-assignment syntax and emit `fadd`, `fsub`,
   `fmul`, and `fdiv`. Both widths, aliases, contextual literals, mixed-width diagnostics, and integer-only `%=` are
   covered without syntax or ABI changes.
+- 2026-12-16: Explicit Float literal widths and representation-preserving Float alias casts now have direct IR and C++
+  host coverage. Cross-width Float and integer/Float conversions remain rejected with source-to-target diagnostics;
+  no LLVM conversion policy was introduced without approved language semantics.
