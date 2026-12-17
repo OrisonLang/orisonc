@@ -442,9 +442,11 @@ analysis, and lowering components.
   renaming through `as` changes only source lookup; the declared external symbol receives the same generated signature.
   End-to-end coverage includes renamed `strlen` and `memcmp` imports with pointer and `UIntSize` values. Fixed-to-C
   varargs adaptation remains a separate target ABI policy and must not be inferred from an arbitrary symbol name.
-  Documented `return tail f(...)` calls retain a syntax-tree marker through lowering. ABI-compatible scalar calls with
-  no pending automatic cleanup emit LLVM `musttail call`; unsupported ABI or cleanup shapes fail explicitly rather
-  than weakening the source guarantee.
+  Documented `return tail f(...)` calls retain a syntax-tree marker through lowering. ABI-compatible calls with
+  supported scalar or scalar-payload choice results emit LLVM `musttail call`; unsupported ABI or cleanup shapes fail
+  explicitly rather than weakening the source guarantee.
+  ABI-compatible scalar-payload choice returns use the same guaranteed tail-call path. The aggregate call result is
+  returned immediately with the identical LLVM choice type, preserving both tags and payloads without an adapter.
   Documented scalar `recur(...)` statements use a dedicated syntax node. A final top-level recur lowers to parameter
   PHIs at a recurrence header and one simultaneous-argument backedge. A final exhaustive switch may contain direct
   recurrent arms and one terminating statement per arm; ordinary value arms return directly and do not participate in

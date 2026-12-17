@@ -4,6 +4,9 @@
 
 Date: 2026-12-17
 
+- ABI-compatible guaranteed tail calls now have direct choice-return proof. The emitted aggregate `musttail call` is
+  immediately followed by a matching aggregate return, and linked execution preserves both scalar-payload variants.
+  Existing lowering required no compiler or ABI change.
 - `Unit` recurrence now lowers through the same parameter PHIs and shared backedge as value-returning recurrence.
   Terminal `unit` arms emit `ret void`, and compile-link-run coverage proves one million stack-safe iterations. This
   closes an implementation restriction that was not present in the protected language definition.

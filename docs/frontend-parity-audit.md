@@ -4984,3 +4984,6 @@ This file tracks which source-language frontend slices are reflected in the curr
 - 2026-12-17: `Unit` functions now support final `recur` through the existing recurrence-header and shared-backedge
   CFG. Terminal `unit` arms emit `ret void`; a one-million-step linked run and IR checks prove stack-safe iteration
   without a recursive call. No syntax, semantic, or ABI change was introduced.
+- 2026-12-17: Guaranteed tail calls already preserve scalar-payload choice returns. Exact IR checks pin an aggregate
+  `musttail call` immediately followed by the matching aggregate `ret`; linked execution validates both tags and
+  payloads through caller-side switching. No compiler, syntax, semantic, or ABI change was required.

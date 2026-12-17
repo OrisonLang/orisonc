@@ -10935,6 +10935,32 @@ auto main(int argc, char** argv) -> int {
     );
     assert(recur_nested_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
 
+    auto tail_call_choice_return_path = fixtures / "tail_call_choice_return_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_choice_return_path);
+    auto tail_call_choice_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_choice_return_path.string()
+    );
+    auto tail_choice_forward = tail_call_choice_return_ir.find(
+        "define { i32, i32 } @forward"
+    );
+    auto tail_choice_unpack = tail_call_choice_return_ir.find(
+        "define i32 @unpack",
+        tail_choice_forward
+    );
+    assert(tail_choice_forward != std::string::npos);
+    assert(tail_choice_unpack != std::string::npos);
+    auto tail_choice_forward_ir = tail_call_choice_return_ir.substr(
+        tail_choice_forward,
+        tail_choice_unpack - tail_choice_forward
+    );
+    assert(
+        tail_choice_forward_ir.find(
+            "  %tmp0 = musttail call { i32, i32 } @target(i32 %value)\n"
+            "  ret { i32, i32 } %tmp0\n"
+        ) != std::string::npos
+    );
+    assert(occurrence_count(tail_choice_forward_ir, "musttail call") == 1);
+
     auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
     assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);
     auto tail_call_deferred_cleanup_ir = read_command_output(
