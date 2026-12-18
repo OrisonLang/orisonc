@@ -1,0 +1,33 @@
+package fixtures.aggregatetworuntimeindicesnestedownedfieldtrivialsiblingaftermoverun
+
+record Box
+    public values: DynamicArray<UInt32>
+
+record Holder
+    public box: Box
+    public marker: UInt32
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_holder(value: UInt32, marker: UInt32) -> Holder
+    Holder(Box(make_values(value)), marker)
+
+function consume_values(values: DynamicArray<UInt32>) -> UInt32
+    values[0]
+
+function choose(flag: Bool, values: DynamicArray<UInt32>) -> UInt32
+    if flag
+        consume_values(values)
+    else
+        0 as UInt32
+
+function consume_and_read_sibling(row: UInt64, column: UInt64) -> UInt32
+    var rows: Array<Array<Holder, 2>, 2> = [[make_holder(97 as UInt32, 101 as UInt32), make_holder(103 as UInt32, 107 as UInt32)], [make_holder(109 as UInt32, 113 as UInt32), make_holder(127 as UInt32, 131 as UInt32)]]
+    let consumed: UInt32 = choose(true, rows[row][column].box.values)
+    consumed + rows[row][column].marker
+
+function main() -> UInt32
+    consume_and_read_sibling(1 as UInt64, 0 as UInt64) - 222 as UInt32

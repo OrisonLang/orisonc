@@ -4390,3 +4390,7 @@ representation.
 - 2026-12-18 Final `switch` has matching ownership-diagnostic behavior for a nested source path after two runtime
   fixed-array indices. Reusing `rows[row][column].box.values` after transfer to the final-switch helper reports the
   same line-bearing complete-path use-after-move error. Coverage required no compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Partial-move tracking already preserves a trivial sibling in the same runtime-selected record after two
+  fixed-array indices. Transferring `rows[row][column].box.values` zeroes only the owned descriptor; a subsequent read
+  of `rows[row][column].marker` remains valid and linked execution returns the expected value. Coverage required no
+  compiler, syntax, semantic, or ABI change.
