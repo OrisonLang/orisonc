@@ -4387,3 +4387,6 @@ representation.
   a final-control helper call. Reusing `rows[row][column].box.values` after passing it to a helper whose final `if`
   consumes the parameter reports a line-bearing use-after-move error for the complete source path. Coverage required
   no compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Final `switch` has matching ownership-diagnostic behavior for a nested source path after two runtime
+  fixed-array indices. Reusing `rows[row][column].box.values` after transfer to the final-switch helper reports the
+  same line-bearing complete-path use-after-move error. Coverage required no compiler, syntax, semantic, or ABI change.

@@ -18902,6 +18902,25 @@ auto main() -> int {
         ) != std::string::npos
     );
 
+    auto aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected.or";
+    auto aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected = pipeline.emit_llvm(
+        aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected_path,
+        orison::pipeline::CompilePipelineOptions {
+            .semantic_owned_cleanup_lowering_enabled = true,
+            .runtime_indexed_cleanup_emission_enabled = true,
+            .runtime_indexed_constructor_move_enabled = true,
+        }
+    );
+    assert(aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected.has_errors());
+    assert(
+        aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected.error_text.find(
+            "aggregate_two_runtime_indices_nested_owned_field_final_switch_reuse_rejected.or:28: error: "
+            "use after move: rows[row][column].box.values"
+        ) != std::string::npos
+    );
+
     auto aggregate_runtime_index_trivial_record_same_element_reuse_rejected_path =
         std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
         "aggregate_runtime_index_trivial_record_same_element_reuse_rejected.or";
