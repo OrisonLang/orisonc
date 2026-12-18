@@ -4375,3 +4375,7 @@ representation.
   `holders[index].box.values` performs checked transfer and nested source-slot zeroing before concrete leaf cleanup;
   the retaining arm finalizes all leaves without evaluating its unused out-of-range index. Direct IR and linked
   execution required no compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Final `if` already composes with a nested owned field after two runtime fixed-array indices. A path shaped
+  as `rows[row][column].box.values` checks both dimensions, zeroes the selected nested source slot, and finalizes all
+  concrete leaves. The retaining arm does not evaluate either unused out-of-range index. Direct IR and linked
+  execution required no compiler, syntax, semantic, or ABI change.
