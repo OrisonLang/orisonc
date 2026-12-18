@@ -721,6 +721,56 @@ auto normalize_trivially_finalizable_aggregate_path_transfers(
     }
 }
 
+auto aggregate_path_root_name(std::string_view owner_name) -> std::optional<std::string> {
+    auto const separator = owner_name.find_first_of(".[");
+    if (separator == std::string_view::npos || separator == 0) {
+        return std::nullopt;
+    }
+    return std::string {owner_name.substr(0, separator)};
+}
+
+auto normalize_finalized_aggregate_path_transfers(
+    std::vector<OwnershipTransferState>& branch_states,
+    FunctionLoweringSession const& session
+) -> void {
+    for (auto const& plan : plan_branch_local_cleanups(branch_states)) {
+        if (plan.owner_name.find('[') == std::string::npos) {
+            continue;
+        }
+        auto root_name = aggregate_path_root_name(plan.owner_name);
+        if (!root_name.has_value()) {
+            continue;
+        }
+        auto root_prefix = *root_name + ".";
+        auto cleanup_owner_names = std::vector<std::string> {};
+        for (auto const& cleanup_plan : session.state.dynamic_array_local_cleanup_plans) {
+            if (cleanup_plan.owner_name.starts_with(root_prefix)) {
+                cleanup_owner_names.push_back(cleanup_plan.owner_name);
+            }
+        }
+        if (cleanup_owner_names.empty()) {
+            continue;
+        }
+        auto const all_cleanup_leaves_finalized = std::ranges::all_of(
+            branch_states,
+            [&](OwnershipTransferState const& branch_state) {
+                return std::ranges::all_of(
+                    cleanup_owner_names,
+                    [&](std::string const& cleanup_owner_name) {
+                        return is_owned_binding_consumed(branch_state, cleanup_owner_name);
+                    }
+                );
+            }
+        );
+        if (!all_cleanup_leaves_finalized) {
+            continue;
+        }
+        for (auto& branch_state : branch_states) {
+            mark_owned_binding_consumed(branch_state, plan.owner_name);
+        }
+    }
+}
+
 auto lower_final_if_statement(
     syntax::StatementSyntax const& statement,
     std::string_view expected_llvm_type,
@@ -1060,6 +1110,10 @@ auto lower_final_if_statement(
             context,
             session
         );
+        normalize_finalized_aggregate_path_transfers(
+            arm_context.ownership_transfers_by_arm,
+            session
+        );
         merged_transfers = merge_ownership_transfer_states(arm_context.ownership_transfers_by_arm);
     }
     if (!merged_transfers.has_value()) {
@@ -1378,6 +1432,10 @@ auto lower_final_switch_statement(
         normalize_trivially_finalizable_aggregate_path_transfers(
             case_context.ownership_transfers_by_case,
             context,
+            session
+        );
+        normalize_finalized_aggregate_path_transfers(
+            case_context.ownership_transfers_by_case,
             session
         );
         merged_transfers = merge_ownership_transfer_states(case_context.ownership_transfers_by_case);

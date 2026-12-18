@@ -270,6 +270,41 @@ auto consumed_static_indexed_aggregate_projection_argument_name(
     return binding_name;
 }
 
+auto is_runtime_indexed_owned_projection_argument(
+    syntax::ExpressionSyntax const& argument,
+    std::optional<std::string_view> expected_source_type,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession const& session
+) -> bool {
+    if (!expected_source_type.has_value() ||
+        !is_owned_transfer_source_type(*expected_source_type, context.lowering) ||
+        !source_type_has_dynamic_array_cleanup_descendant(
+            *expected_source_type,
+            context.lowering
+        )) {
+        return false;
+    }
+    auto path = collect_named_aggregate_path(argument);
+    if (!path.has_value()) {
+        return false;
+    }
+    auto const has_runtime_index = std::ranges::any_of(
+        path->steps,
+        [](AggregatePathStep const& step) {
+            return step.kind == AggregatePathStepKind::index &&
+                step.index_expression != nullptr &&
+                !decimal_integer_literal_text(*step.index_expression).has_value();
+        }
+    );
+    auto candidate = runtime_indexed_partial_owner_for_constructor_argument(
+        argument,
+        *expected_source_type,
+        context.lowering,
+        session.state
+    );
+    return has_runtime_index && candidate.has_value() && !candidate->static_length_value.empty();
+}
+
 auto lower_call_arguments_impl(
     syntax::ExpressionSyntax const* receiver_expression,
     LoweredExpression const* lowered_receiver_expression,
@@ -402,17 +437,43 @@ auto lower_call_arguments_impl(
             );
             return std::nullopt;
         }
-        auto argument = lower_expression(
-            arguments[index],
-            function.parameter_types[actual_parameter_index],
-            function.parameter_signedness[actual_parameter_index],
-            context,
-            session,
-            output,
-            expected_source_type
-        );
+        auto const runtime_indexed_owned_projection =
+            is_runtime_indexed_owned_projection_argument(
+                arguments[index],
+                expected_source_type,
+                context,
+                session
+            );
+        auto ownership_transfers_before_argument = session.state.ownership_transfers;
+        auto argument = runtime_indexed_owned_projection
+            ? lower_runtime_indexed_owned_projection_transfer(
+                arguments[index],
+                *expected_source_type,
+                function.parameter_types[actual_parameter_index],
+                function.parameter_signedness[actual_parameter_index],
+                context,
+                session,
+                output
+            )
+            : lower_expression(
+                arguments[index],
+                function.parameter_types[actual_parameter_index],
+                function.parameter_signedness[actual_parameter_index],
+                context,
+                session,
+                output,
+                expected_source_type
+            );
         if (!argument.has_value()) {
             return std::nullopt;
+        }
+        if (runtime_indexed_owned_projection) {
+            // The fixed-array slot is already zeroed; concrete leaf plans own remaining cleanup.
+            auto consumed_owned_bindings =
+                std::move(session.state.ownership_transfers.consumed_owned_bindings);
+            session.state.ownership_transfers = std::move(ownership_transfers_before_argument);
+            session.state.ownership_transfers.consumed_owned_bindings =
+                std::move(consumed_owned_bindings);
         }
 
         auto promotion = actual_parameter_index >= function.fixed_abi_parameter_count

@@ -4363,3 +4363,7 @@ representation.
 - 2026-12-17 Recurrence-local records already finalize direct owned DynamicArray fields before a shared backedge.
   Constructor transfer suppresses the former local descriptor owner; recur arguments evaluate before field
   deallocation and zeroing. Direct IR and a 10,000-iteration linked run required no compiler, syntax, or ABI change.
+- 2026-12-17 Final `if` reconciliation now supports a runtime-indexed fixed-array record field that owns a
+  `DynamicArray<T>`. Ordinary call arguments use the existing checked owned-projection transfer, zero the selected
+  source slot, and discard transfer metadata once concrete aggregate leaf plans own all remaining cleanup. The
+  retaining arm does not evaluate its unused index. No syntax, semantic rule, or ABI changed.
