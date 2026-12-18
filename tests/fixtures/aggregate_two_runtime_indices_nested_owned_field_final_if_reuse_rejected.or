@@ -1,0 +1,29 @@
+package fixtures.aggregatetworuntimeindicesnestedownedfieldfinalifreuserejected
+
+record Box
+    public values: DynamicArray<UInt32>
+
+record Holder
+    public box: Box
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_holder(value: UInt32) -> Holder
+    Holder(Box(make_values(value)))
+
+function consume_values(values: DynamicArray<UInt32>) -> UInt32
+    values[0]
+
+function choose(flag: Bool, values: DynamicArray<UInt32>) -> UInt32
+    if flag
+        consume_values(values)
+    else
+        0 as UInt32
+
+function reuse(row: UInt64, column: UInt64) -> UInt32
+    var rows: Array<Array<Holder, 2>, 2> = [[make_holder(59 as UInt32), make_holder(61 as UInt32)], [make_holder(67 as UInt32), make_holder(71 as UInt32)]]
+    let first: UInt32 = choose(true, rows[row][column].box.values)
+    first + consume_values(rows[row][column].box.values)

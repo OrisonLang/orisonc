@@ -4383,3 +4383,7 @@ representation.
   case checks both dimensions, zeroes the selected nested source slot, and finalizes all concrete leaves. The retaining
   case does not evaluate either unused out-of-range index. Direct IR and linked execution required no compiler, syntax,
   semantic, or ABI change.
+- 2026-12-18 Ownership diagnostics already preserve a nested source path after two runtime fixed-array indices across
+  a final-control helper call. Reusing `rows[row][column].box.values` after passing it to a helper whose final `if`
+  consumes the parameter reports a line-bearing use-after-move error for the complete source path. Coverage required
+  no compiler, syntax, semantic, or ABI change.
