@@ -4371,3 +4371,7 @@ representation.
   `DynamicArray<T>`. Both cases use the established reconciliation path; the consuming case performs checked transfer
   and source-slot zeroing, while the retaining case finalizes concrete leaves without evaluating its unused index.
   Direct IR and linked execution required no compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Final `if` already composes with a nested owned field after a runtime fixed-array index. A path shaped as
+  `holders[index].box.values` performs checked transfer and nested source-slot zeroing before concrete leaf cleanup;
+  the retaining arm finalizes all leaves without evaluating its unused out-of-range index. Direct IR and linked
+  execution required no compiler, syntax, semantic, or ABI change.

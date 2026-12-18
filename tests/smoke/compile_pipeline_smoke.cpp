@@ -18761,6 +18761,44 @@ auto main() -> int {
         smoke_temp_root / "aggregate_runtime_index_owned_record_field_final_switch_reconciliation_run"
     );
 
+    auto aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation_run.or";
+    auto aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation = pipeline.emit_llvm(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation_path,
+        orison::pipeline::CompilePipelineOptions {
+            .semantic_owned_cleanup_lowering_enabled = true,
+            .runtime_indexed_cleanup_emission_enabled = true,
+            .runtime_indexed_constructor_move_enabled = true,
+        }
+    );
+    assert(!aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.has_errors());
+    assert_ir_contains(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.ir_text,
+        "call i32 @consume_values({ ptr, i64, i64 } %tmp"
+    );
+    assert_ir_contains(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.ir_text,
+        "store { ptr, i64, i64 } zeroinitializer, ptr %tmp"
+    );
+    assert_ir_contains(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.ir_text,
+        "%holders.element0.box.values.dynamic_array_cleanup"
+    );
+    assert_ir_contains(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.ir_text,
+        "%holders.element1.box.values.dynamic_array_cleanup"
+    );
+    assert_ir_excludes(
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation.ir_text,
+        "ownership mismatch"
+    );
+    assert_production_semantic_owned_cleanup_emit_object_link_run_success(
+        pipeline,
+        aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation_path,
+        smoke_temp_root / "aggregate_runtime_index_nested_owned_record_field_final_if_reconciliation_run"
+    );
+
     auto aggregate_runtime_index_trivial_record_same_element_reuse_rejected_path =
         std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
         "aggregate_runtime_index_trivial_record_same_element_reuse_rejected.or";
