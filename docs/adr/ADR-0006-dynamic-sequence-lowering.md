@@ -4379,3 +4379,7 @@ representation.
   as `rows[row][column].box.values` checks both dimensions, zeroes the selected nested source slot, and finalizes all
   concrete leaves. The retaining arm does not evaluate either unused out-of-range index. Direct IR and linked
   execution required no compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Final `switch` also composes with a nested owned field after two runtime fixed-array indices. The selected
+  case checks both dimensions, zeroes the selected nested source slot, and finalizes all concrete leaves. The retaining
+  case does not evaluate either unused out-of-range index. Direct IR and linked execution required no compiler, syntax,
+  semantic, or ABI change.

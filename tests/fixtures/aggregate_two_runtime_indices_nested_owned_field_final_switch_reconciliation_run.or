@@ -1,0 +1,29 @@
+package fixtures.aggregatetworuntimeindicesnestedownedfieldfinalswitchreconciliationrun
+
+record Box
+    public values: DynamicArray<UInt32>
+
+record Holder
+    public box: Box
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_holder(value: UInt32) -> Holder
+    Holder(Box(make_values(value)))
+
+function consume_values(values: DynamicArray<UInt32>) -> UInt32
+    values[0]
+
+function choose(flag: Bool, row: UInt64, column: UInt64) -> UInt32
+    var rows: Array<Array<Holder, 2>, 2> = [[make_holder(41 as UInt32), make_holder(43 as UInt32)], [make_holder(47 as UInt32), make_holder(53 as UInt32)]]
+    switch flag
+        true => consume_values(rows[row][column].box.values)
+        false => 0 as UInt32
+
+function main() -> UInt32
+    let consumed: UInt32 = choose(true, 1 as UInt64, 0 as UInt64)
+    let finalized: UInt32 = choose(false, 2 as UInt64, 2 as UInt64)
+    consumed - 47 as UInt32 + finalized
