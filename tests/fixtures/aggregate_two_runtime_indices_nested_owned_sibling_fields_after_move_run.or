@@ -1,0 +1,34 @@
+package fixtures.aggregatetworuntimeindicesnestedownedsiblingfieldsaftermoverun
+
+record Box
+    public primary: DynamicArray<UInt32>
+    public sibling: DynamicArray<UInt32>
+
+record Holder
+    public box: Box
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_holder(primary: UInt32, sibling: UInt32) -> Holder
+    Holder(Box(make_values(primary), make_values(sibling)))
+
+function consume_values(values: DynamicArray<UInt32>) -> UInt32
+    values[0]
+
+function choose(flag: Bool, values: DynamicArray<UInt32>) -> UInt32
+    if flag
+        consume_values(values)
+    else
+        0 as UInt32
+
+function consume_siblings(row: UInt64, column: UInt64) -> UInt32
+    var rows: Array<Array<Holder, 2>, 2> = [[make_holder(137 as UInt32, 139 as UInt32), make_holder(149 as UInt32, 151 as UInt32)], [make_holder(157 as UInt32, 163 as UInt32), make_holder(167 as UInt32, 173 as UInt32)]]
+    let primary: UInt32 = choose(true, rows[row][column].box.primary)
+    let sibling: UInt32 = choose(true, rows[row][column].box.sibling)
+    primary + sibling
+
+function main() -> UInt32
+    consume_siblings(1 as UInt64, 0 as UInt64) - 320 as UInt32

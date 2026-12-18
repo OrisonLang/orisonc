@@ -4394,3 +4394,7 @@ representation.
   fixed-array indices. Transferring `rows[row][column].box.values` zeroes only the owned descriptor; a subsequent read
   of `rows[row][column].marker` remains valid and linked execution returns the expected value. Coverage required no
   compiler, syntax, semantic, or ABI change.
+- 2026-12-18 Partial-move tracking also preserves an owned sibling in the same runtime-selected record after two runtime
+  fixed-array indices. Sequential transfers of `box.primary` and `box.sibling` emit two selected-descriptor zero stores
+  while concrete cleanup retains both field plans for every array leaf. Linked execution required no compiler, syntax,
+  semantic, or ABI change.

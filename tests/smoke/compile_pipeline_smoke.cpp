@@ -18925,6 +18925,58 @@ auto main() -> int {
         smoke_temp_root / "aggregate_two_runtime_indices_nested_owned_field_trivial_sibling_after_move_run"
     );
 
+    auto aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move_run.or";
+    auto aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move = pipeline.emit_llvm(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move_path,
+        orison::pipeline::CompilePipelineOptions {
+            .semantic_owned_cleanup_lowering_enabled = true,
+            .runtime_indexed_cleanup_emission_enabled = true,
+            .runtime_indexed_constructor_move_enabled = true,
+        }
+    );
+    assert(!aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.has_errors());
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "icmp ult i64 %row, 2"
+    );
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "icmp ult i64 %column, 2"
+    );
+    assert(
+        occurrence_count(
+            aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+            "store { ptr, i64, i64 } zeroinitializer, ptr %tmp"
+        ) == 2
+    );
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "%rows.element0.element0.box.primary.dynamic_array_cleanup"
+    );
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "%rows.element0.element0.box.sibling.dynamic_array_cleanup"
+    );
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "%rows.element1.element1.box.primary.dynamic_array_cleanup"
+    );
+    assert_ir_contains(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "%rows.element1.element1.box.sibling.dynamic_array_cleanup"
+    );
+    assert_ir_excludes(
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move.ir_text,
+        "use after move"
+    );
+    assert_production_semantic_owned_cleanup_emit_object_link_run_success(
+        pipeline,
+        aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move_path,
+        smoke_temp_root / "aggregate_two_runtime_indices_nested_owned_sibling_fields_after_move_run"
+    );
+
     auto aggregate_two_runtime_indices_nested_owned_field_final_if_reuse_rejected_path =
         std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
         "aggregate_two_runtime_indices_nested_owned_field_final_if_reuse_rejected.or";
