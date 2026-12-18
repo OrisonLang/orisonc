@@ -4367,3 +4367,7 @@ representation.
   `DynamicArray<T>`. Ordinary call arguments use the existing checked owned-projection transfer, zero the selected
   source slot, and discard transfer metadata once concrete aggregate leaf plans own all remaining cleanup. The
   retaining arm does not evaluate its unused index. No syntax, semantic rule, or ABI changed.
+- 2026-12-17 Final `switch` already composes with runtime-indexed fixed-array record fields owning
+  `DynamicArray<T>`. Both cases use the established reconciliation path; the consuming case performs checked transfer
+  and source-slot zeroing, while the retaining case finalizes concrete leaves without evaluating its unused index.
+  Direct IR and linked execution required no compiler, syntax, semantic, or ABI change.

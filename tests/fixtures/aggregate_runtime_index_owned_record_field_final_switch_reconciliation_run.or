@@ -1,0 +1,23 @@
+package fixtures.aggregateruntimeindexownedrecordfieldfinalswitchreconciliationrun
+
+record Holder
+    public values: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function consume_values(values: DynamicArray<UInt32>) -> UInt32
+    values[0]
+
+function choose(flag: Bool, index: UInt64) -> UInt32
+    var holders: Array<Holder, 2> = [Holder(make_values(11 as UInt32)), Holder(make_values(13 as UInt32))]
+    switch flag
+        true => consume_values(holders[index].values)
+        false => 0 as UInt32
+
+function main() -> UInt32
+    let consumed: UInt32 = choose(true, 0 as UInt64)
+    let finalized: UInt32 = choose(false, 2 as UInt64)
+    consumed - 11 as UInt32 + finalized
