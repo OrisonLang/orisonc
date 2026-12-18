@@ -10935,6 +10935,47 @@ auto main(int argc, char** argv) -> int {
     );
     assert(recur_nested_field_cycle_ir.find("call i32 @cycle") == std::string::npos);
 
+    auto recur_view_path = fixtures / "recur_view_parameters.or";
+    auto recur_view_ir = read_command_output(
+        executable.string() + " --emit-llvm " + recur_view_path.string()
+    );
+    auto recur_view_function = recur_view_ir.find("define i64 @length_after");
+    auto recur_view_main = recur_view_ir.find(
+        "define i32 @main",
+        recur_view_function
+    );
+    assert(recur_view_function != std::string::npos);
+    assert(recur_view_main != std::string::npos);
+    auto recur_view_function_ir = recur_view_ir.substr(
+        recur_view_function,
+        recur_view_main - recur_view_function
+    );
+    assert(
+        recur_view_function_ir.find(
+            "%values.recur.current = phi { ptr, i64 }"
+        ) != std::string::npos
+    );
+    assert(
+        recur_view_function_ir.find(
+            "%remaining.recur.current = phi i32"
+        ) != std::string::npos
+    );
+    assert(recur_view_function_ir.find("recur.backedge:") != std::string::npos);
+    assert(recur_view_function_ir.find("call i64 @length_after") == std::string::npos);
+    assert(
+        recur_view_ir.find(
+            "define i64 @plain_length_after({ ptr, i64 } %values, i32 %remaining)"
+        ) != std::string::npos
+    );
+    assert(
+        recur_view_ir.find(
+            "define i64 @exclusive_length_after({ ptr, i64 } %values, i32 %remaining)"
+        ) != std::string::npos
+    );
+    assert(occurrence_count(recur_view_ir, "%values.recur.current = phi { ptr, i64 }") == 3);
+    assert(recur_view_ir.find("call i64 @plain_length_after") == std::string::npos);
+    assert(recur_view_ir.find("call i64 @exclusive_length_after") == std::string::npos);
+
     auto tail_call_choice_return_path = fixtures / "tail_call_choice_return_run.or";
     assert_cli_run_fixture_success(executable, tail_call_choice_return_path);
     auto tail_call_choice_return_ir = read_command_output(

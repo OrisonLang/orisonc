@@ -3512,6 +3512,11 @@ void emit_function_body(
             auto sequence = dynamic_sequence_source_type(source_type_name);
             auto const owned_dynamic_array_parameter =
                 sequence.has_value() && sequence->kind == DynamicSequenceKind::dynamic_array;
+            auto const nonowning_view_parameter =
+                sequence.has_value() &&
+                (sequence->kind == DynamicSequenceKind::view ||
+                 sequence->kind == DynamicSequenceKind::shared_view ||
+                 sequence->kind == DynamicSequenceKind::exclusive_view);
             auto const trivially_finalizable_aggregate_parameter =
                 (context.lowering.records.contains(source_type_name) ||
                  context.lowering.choices.contains(source_type_name) ||
@@ -3524,7 +3529,8 @@ void emit_function_body(
             auto const supported_owned_choice_parameter =
                 is_supported_owned_recur_choice_parameter(source_type_name, context.lowering);
             if ((!scalar_llvm_type || !is_scalar_or_nonowning_source_type(source_type_name)) &&
-                !owned_dynamic_array_parameter && !trivially_finalizable_aggregate_parameter &&
+                !owned_dynamic_array_parameter && !nonowning_view_parameter &&
+                !trivially_finalizable_aggregate_parameter &&
                 !supported_owned_record_parameter && !supported_owned_fixed_array_parameter &&
                 !supported_owned_choice_parameter) {
                 diagnostics.error(

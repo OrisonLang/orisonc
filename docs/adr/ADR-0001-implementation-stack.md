@@ -637,6 +637,8 @@ analysis, and lowering components.
   A terminal `unit` expression emits `ret void`; recurrent paths emit no self-call and consume no additional stack.
 - Immutable Float bindings retain the already-lowered SSA value directly. They do not use the integer-only `add 0`
   naming operation or introduce floating arithmetic that could alter IEEE signed-zero behavior.
+- Non-owning `View<T>`, `shared.View<T>`, and `exclusive.View<T>` parameters can participate in `recur`. Their finite
+  `{ ptr, length }` descriptors flow through recurrence-header and shared-backedge PHIs without cleanup or allocation.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
