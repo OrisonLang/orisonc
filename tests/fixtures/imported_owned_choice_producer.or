@@ -1,0 +1,10 @@
+package external.ownedchoice
+
+public choice BufferChoice
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+public function make_buffer(value: UInt32) -> BufferChoice
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    Ready(values)

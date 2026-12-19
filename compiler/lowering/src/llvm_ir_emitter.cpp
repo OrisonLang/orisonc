@@ -3268,8 +3268,10 @@ auto has_view_index_read(
     return false;
 }
 
-auto has_dynamic_array_choice_payload(syntax::ModuleSyntax const& module) -> bool {
-    for (auto const& choice : module.choices) {
+auto has_dynamic_array_choice_payload(
+    std::vector<syntax::ChoiceSyntax> const& choices
+) -> bool {
+    for (auto const& choice : choices) {
         for (auto const& variant : choice.variants) {
             for (auto const& payload : variant.payloads) {
                 if (dynamic_array_element_source_type_name(render_source_type_name(payload.type)).has_value()) {
@@ -3279,6 +3281,10 @@ auto has_dynamic_array_choice_payload(syntax::ModuleSyntax const& module) -> boo
         }
     }
     return false;
+}
+
+auto has_dynamic_array_choice_payload(syntax::ModuleSyntax const& module) -> bool {
+    return has_dynamic_array_choice_payload(module.choices);
 }
 
 void push_dynamic_array_runtime_operation_once(
@@ -4307,7 +4313,9 @@ auto collect_dynamic_array_runtime_operations(
         has_lowerable_dynamic_array_parameter(module, options)) {
         push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
     }
-    if (dynamic_array_cleanup_emission_enabled(options) && has_dynamic_array_choice_payload(module)) {
+    if (dynamic_array_cleanup_emission_enabled(options) &&
+        (has_dynamic_array_choice_payload(module) ||
+         has_dynamic_array_choice_payload(options.imported_choice_declarations))) {
         push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
     }
     if (

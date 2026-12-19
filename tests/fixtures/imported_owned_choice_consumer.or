@@ -1,0 +1,9 @@
+package tests.importedownedchoice
+
+import
+    BufferChoice as ExternalBufferChoice from external.ownedchoice
+    make_buffer from external.ownedchoice
+
+function main() -> UInt32
+    let result: ExternalBufferChoice = make_buffer(42 as UInt32)
+    0 as UInt32

@@ -2291,6 +2291,70 @@ auto main() -> int {
     assert(!imported_aggregate_link.has_errors());
     assert(std::system(imported_aggregate_executable.string().c_str()) == 0);
 
+    auto const fixtures = std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures";
+    auto imported_owned_choice_producer = pipeline.emit_object(
+        fixtures / "imported_owned_choice_producer.or"
+    );
+    assert(!imported_owned_choice_producer.has_errors());
+    assert(!imported_owned_choice_producer.object_bytes.empty());
+    assert(
+        imported_owned_choice_producer.ir_text.find(
+            "define void @__orison_fn.external.ownedchoice.make_buffer("
+            "ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return, i32 %value)"
+        ) != std::string::npos
+    );
+
+    auto const imported_owned_choice_interface_text = orison::semantics::serialize_package_interface(
+        orison::semantics::build_package_interface(imported_owned_choice_producer.parse_result.module)
+    );
+    auto imported_owned_choice_interface = orison::semantics::parse_package_interface(
+        imported_owned_choice_interface_text
+    );
+    assert(!imported_owned_choice_interface.has_error());
+    assert(imported_owned_choice_interface.package_interface.has_value());
+    auto imported_owned_choice_options = orison::pipeline::production_compile_pipeline_options();
+    imported_owned_choice_options.available_package_interfaces = {
+        *imported_owned_choice_interface.package_interface,
+    };
+    auto imported_owned_choice_consumer = pipeline.emit_object(
+        fixtures / "imported_owned_choice_consumer.or",
+        imported_owned_choice_options
+    );
+    assert(!imported_owned_choice_consumer.has_errors());
+    assert(!imported_owned_choice_consumer.object_bytes.empty());
+    assert(
+        imported_owned_choice_consumer.ir_text.find(
+            "declare void @__orison_fn.external.ownedchoice.make_buffer("
+            "ptr sret({ i32, { ptr, i64, i64 } }), i32)"
+        ) != std::string::npos
+    );
+    assert(
+        imported_owned_choice_consumer.ir_text.find(
+            "call void @__orison_fn.external.ownedchoice.make_buffer("
+            "ptr sret({ i32, { ptr, i64, i64 } })"
+        ) != std::string::npos
+    );
+    auto const imported_choice_tag_guard = imported_owned_choice_consumer.ir_text.find(
+        "icmp eq i32"
+    );
+    auto const imported_choice_payload_deallocation = imported_owned_choice_consumer.ir_text.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    assert(imported_choice_tag_guard != std::string::npos);
+    assert(imported_choice_payload_deallocation > imported_choice_tag_guard);
+
+    auto imported_owned_choice_object_images = std::array<std::string_view, 2> {
+        imported_owned_choice_producer.object_bytes,
+        imported_owned_choice_consumer.object_bytes,
+    };
+    auto imported_owned_choice_executable = smoke_temp_root / "imported_owned_choice_consumer";
+    auto imported_owned_choice_link = orison::link::HostLinker {}.link(
+        imported_owned_choice_object_images,
+        imported_owned_choice_executable
+    );
+    assert(!imported_owned_choice_link.has_errors());
+    assert(std::system(imported_owned_choice_executable.string().c_str()) == 0);
+
     auto first_collision_producer_path = smoke_temp_root / "first_collision_producer.or";
     {
         std::ofstream output(first_collision_producer_path);

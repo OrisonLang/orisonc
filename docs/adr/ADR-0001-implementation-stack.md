@@ -656,6 +656,9 @@ analysis, and lowering components.
 - Oversized choice results use a caller-provided `sret` slot. Ordinary calls allocate and load that slot; guaranteed
   tail calls forward the enclosing slot through an adjacent `musttail call void` and `ret void`. Choices carrying
   owned `DynamicArray<T>` payloads retain tag-guarded caller cleanup for payload and payload-free variants.
+- Imported choice layouts participate in dynamic-array runtime operation discovery. A consumer that receives an
+  imported choice with a `DynamicArray<T>` payload therefore declares and invokes descriptor deallocation even when
+  the consumer contains no local dynamic-array construction.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
