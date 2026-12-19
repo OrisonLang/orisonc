@@ -56,6 +56,53 @@ int main() {
     assert(tail_result.type == "i32");
     assert(tail_result.value == "%tmp1");
 
+    auto make_choice = LoweredFunctionSignature {
+        .return_type = "{ i32, { ptr, i64, i64 } }",
+        .parameter_types = {"i32"},
+        .parameter_signedness = {IntegerSignedness::unsigned_integer},
+        .symbol_name = "make_choice",
+        .returns_via_sret = true,
+    };
+    auto choice_arguments = std::vector<LoweredExpression> {
+        LoweredExpression {
+            .type = "i32",
+            .value = "40",
+            .signedness = IntegerSignedness::unsigned_integer,
+        },
+    };
+    auto choice_output = std::ostringstream {};
+    auto choice_result = orison::lowering::emit_value_call(
+        "%tmp.choice",
+        make_choice,
+        choice_arguments,
+        choice_output
+    );
+    assert(
+        choice_output.str() ==
+        "  %tmp.choice.addr = alloca { i32, { ptr, i64, i64 } }\n"
+        "  call void @make_choice(ptr sret({ i32, { ptr, i64, i64 } }) %tmp.choice.addr, i32 40)\n"
+        "  %tmp.choice = load { i32, { ptr, i64, i64 } }, ptr %tmp.choice.addr\n"
+    );
+    assert(choice_result.type == "{ i32, { ptr, i64, i64 } }");
+    assert(choice_result.value == "%tmp.choice");
+
+    auto tail_choice_output = std::ostringstream {};
+    auto tail_choice_result = orison::lowering::emit_value_call(
+        "%tmp.tail.choice",
+        make_choice,
+        choice_arguments,
+        tail_choice_output,
+        true,
+        "%__orison_return"
+    );
+    assert(
+        tail_choice_output.str() ==
+        "  musttail call void @make_choice(ptr sret({ i32, { ptr, i64, i64 } }) "
+        "%__orison_return, i32 40)\n"
+    );
+    assert(tail_choice_result.type == "{ i32, { ptr, i64, i64 } }");
+    assert(tail_choice_result.value.empty());
+
     auto observe = LoweredFunctionSignature {
         .return_type = "void",
         .parameter_types = {"i32"},

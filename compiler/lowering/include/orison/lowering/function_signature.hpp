@@ -28,6 +28,7 @@ struct LoweredFunctionSignature {
     CAbiAdapterKind adapter = CAbiAdapterKind::none;
     std::size_t fixed_abi_parameter_count = 0;
     LoweredReceiverAccess receiver_access = LoweredReceiverAccess::none;
+    bool returns_via_sret = false;
 };
 
 auto lower_function_signature(

@@ -45,7 +45,8 @@ auto emit_value_call(
     LoweredFunctionSignature const& function,
     std::vector<LoweredExpression> const& arguments,
     std::ostringstream& output,
-    bool guaranteed_tail_call = false
+    bool guaranteed_tail_call = false,
+    std::string_view tail_result_pointer = {}
 ) -> LoweredExpression;
 
 auto emit_void_call(

@@ -9918,10 +9918,10 @@ auto main(int argc, char** argv) -> int {
         executable.string() + " --emit-llvm " + unsafe_final_mixed_choice_path.string()
     );
     auto unsafe_final_choice_select_ready = unsafe_final_mixed_choice_ir.find(
-        "define { i32, { ptr, i64, i64 } } @select_ready"
+        "define void @select_ready(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return"
     );
     auto unsafe_final_choice_select_optional = unsafe_final_mixed_choice_ir.find(
-        "define { i32, { ptr, i64, i64 } } @select_optional",
+        "define void @select_optional(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return",
         unsafe_final_choice_select_ready
     );
     auto unsafe_final_choice_consume = unsafe_final_mixed_choice_ir.find(
@@ -11326,6 +11326,118 @@ auto main(int argc, char** argv) -> int {
     assert(tail_owned_record_return_read != std::string::npos);
     assert(tail_owned_record_return_caller_cleanup != std::string::npos);
     assert(tail_owned_record_return_read < tail_owned_record_return_caller_cleanup);
+
+    auto tail_call_owned_choice_return_path =
+        fixtures / "tail_call_owned_choice_return_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_choice_return_path);
+    auto tail_call_owned_choice_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_owned_choice_return_path.string()
+    );
+    auto tail_owned_choice_return_target_ready = tail_call_owned_choice_return_ir.find(
+        "define void @target_ready(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return, "
+        "i32 %value)"
+    );
+    auto tail_owned_choice_return_target_empty = tail_call_owned_choice_return_ir.find(
+        "define void @target_empty(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return)",
+        tail_owned_choice_return_target_ready
+    );
+    auto tail_owned_choice_return_forward_ready = tail_call_owned_choice_return_ir.find(
+        "define void @forward_ready(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return, "
+        "i32 %value)",
+        tail_owned_choice_return_target_empty
+    );
+    auto tail_owned_choice_return_forward_empty = tail_call_owned_choice_return_ir.find(
+        "define void @forward_empty(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return)",
+        tail_owned_choice_return_forward_ready
+    );
+    auto tail_owned_choice_return_main = tail_call_owned_choice_return_ir.find(
+        "define i32 @main",
+        tail_owned_choice_return_forward_empty
+    );
+    assert(tail_owned_choice_return_target_ready != std::string::npos);
+    assert(tail_owned_choice_return_target_empty != std::string::npos);
+    assert(tail_owned_choice_return_forward_ready != std::string::npos);
+    assert(tail_owned_choice_return_forward_empty != std::string::npos);
+    assert(tail_owned_choice_return_main != std::string::npos);
+    auto tail_owned_choice_return_target_ready_ir = tail_call_owned_choice_return_ir.substr(
+        tail_owned_choice_return_target_ready,
+        tail_owned_choice_return_target_empty - tail_owned_choice_return_target_ready
+    );
+    auto tail_owned_choice_return_target_empty_ir = tail_call_owned_choice_return_ir.substr(
+        tail_owned_choice_return_target_empty,
+        tail_owned_choice_return_forward_ready - tail_owned_choice_return_target_empty
+    );
+    auto tail_owned_choice_return_forward_ready_ir = tail_call_owned_choice_return_ir.substr(
+        tail_owned_choice_return_forward_ready,
+        tail_owned_choice_return_forward_empty - tail_owned_choice_return_forward_ready
+    );
+    auto tail_owned_choice_return_forward_empty_ir = tail_call_owned_choice_return_ir.substr(
+        tail_owned_choice_return_forward_empty,
+        tail_owned_choice_return_main - tail_owned_choice_return_forward_empty
+    );
+    auto tail_owned_choice_return_main_ir = tail_call_owned_choice_return_ir.substr(
+        tail_owned_choice_return_main
+    );
+    assert(
+        tail_owned_choice_return_forward_ready_ir.find(
+            "  musttail call void @target_ready(ptr sret({ i32, { ptr, i64, i64 } }) "
+            "%__orison_return, i32 %value)\n"
+            "  ret void\n"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_forward_empty_ir.find(
+            "  musttail call void @target_empty(ptr sret({ i32, { ptr, i64, i64 } }) "
+            "%__orison_return)\n"
+            "  ret void\n"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_target_ready_ir.find(
+            "store { i32, { ptr, i64, i64 } } %tmp4, ptr %__orison_return"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_target_empty_ir.find(
+            "store { i32, { ptr, i64, i64 } } %tmp0, ptr %__orison_return"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_target_ready_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_forward_ready_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_forward_empty_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_main_ir.find(
+            "%empty.Ready.values.choice_dynamic_array_cleanup4.is_active = icmp eq i32 "
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_choice_return_main_ir.find(
+            "%ready.Ready.values.choice_dynamic_array_cleanup7.is_active = icmp eq i32 "
+        ) != std::string::npos
+    );
+    auto tail_owned_choice_return_ready_cleanup = tail_owned_choice_return_main_ir.find(
+        "call void @__orison_owned_cleanup.Payload",
+        tail_owned_choice_return_main_ir.find("ready.Ready.values.choice_dynamic_array_cleanup1.drop.body:")
+    );
+    auto tail_owned_choice_return_ready_deallocation = tail_owned_choice_return_main_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        tail_owned_choice_return_ready_cleanup
+    );
+    assert(tail_owned_choice_return_ready_cleanup != std::string::npos);
+    assert(tail_owned_choice_return_ready_deallocation != std::string::npos);
+    assert(tail_owned_choice_return_ready_cleanup < tail_owned_choice_return_ready_deallocation);
 
     auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
     assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);

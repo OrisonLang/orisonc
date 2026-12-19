@@ -598,9 +598,38 @@ auto emit_value_call(
     LoweredFunctionSignature const& function,
     std::vector<LoweredExpression> const& arguments,
     std::ostringstream& output,
-    bool guaranteed_tail_call
+    bool guaranteed_tail_call,
+    std::string_view tail_result_pointer
 ) -> LoweredExpression {
     auto const temporary_value = temporary_name;
+    if (function.returns_via_sret) {
+        auto result_pointer = guaranteed_tail_call
+            ? std::string(tail_result_pointer)
+            : temporary_name + ".addr";
+        if (!guaranteed_tail_call) {
+            output << "  " << result_pointer << " = alloca " << function.return_type << "\n";
+        }
+        output << "  ";
+        if (guaranteed_tail_call) {
+            output << "musttail ";
+        }
+        output << "call void @" << function.symbol_name << "(ptr sret(" << function.return_type
+               << ") " << result_pointer;
+        for (auto const& argument : arguments) {
+            output << ", " << argument.type << " " << argument.value;
+        }
+        output << ")\n";
+        if (!guaranteed_tail_call) {
+            output << "  " << temporary_name << " = load " << function.return_type << ", ptr "
+                   << result_pointer << "\n";
+        }
+        return LoweredExpression {
+            .type = function.return_type,
+            .value = guaranteed_tail_call ? std::string {} : temporary_value,
+            .signedness = function.return_signedness,
+        };
+    }
+
     output << "  " << temporary_name << " = ";
     if (guaranteed_tail_call) {
         output << "musttail ";

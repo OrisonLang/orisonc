@@ -1445,7 +1445,10 @@ auto emit_tail_call_after_function_return_cleanup(
     std::ostringstream& output
 ) -> bool {
     auto const tail_call_ir = tail_call_output.str();
-    auto const tail_call_marker = tail_call_ir.rfind(" = musttail call ");
+    auto tail_call_marker = tail_call_ir.rfind(" = musttail call ");
+    if (tail_call_marker == std::string::npos) {
+        tail_call_marker = tail_call_ir.rfind("  musttail call void ");
+    }
     if (tail_call_marker == std::string::npos) {
         diagnostics.error(line, "guaranteed tail call lowering did not emit a musttail instruction");
         return false;
@@ -1465,6 +1468,28 @@ auto emit_tail_call_after_function_return_cleanup(
     }
     output << tail_call_ir.substr(tail_call_start);
     return true;
+}
+
+void emit_lowered_function_return(
+    LoweredExpression const& lowered,
+    bool guaranteed_tail_call,
+    FunctionLoweringSession const& session,
+    std::ostringstream& output
+) {
+    auto const* signature = session.enclosing_signature;
+    if (signature != nullptr && signature->returns_via_sret) {
+        if (!guaranteed_tail_call) {
+            output << "  store " << lowered.type << " " << lowered.value
+                   << ", ptr %__orison_return\n";
+        }
+        output << "  ret void\n";
+        return;
+    }
+    if (lowered.type == "void") {
+        output << "  ret void\n";
+        return;
+    }
+    output << "  ret " << lowered.type << " " << lowered.value << "\n";
 }
 
 auto matching_dynamic_array_descriptor_summary_binding(
@@ -2324,7 +2349,7 @@ auto lower_guard_return_statement(
     } else if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
         return StatementFlow::failed;
     }
-    output << "  ret " << lowered->type << " " << lowered->value << "\n";
+    emit_lowered_function_return(*lowered, statement.expression.is_tail_call, session, output);
     return StatementFlow::returns_from_function;
 }
 
@@ -3122,11 +3147,7 @@ auto lower_final_recur_value_statement(
     if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
         return StatementFlow::failed;
     }
-    if (lowered->type == "void") {
-        output << "  ret void\n";
-    } else {
-        output << "  ret " << lowered->type << " " << lowered->value << "\n";
-    }
+    emit_lowered_function_return(*lowered, false, session, output);
     return StatementFlow::returns_from_function;
 }
 
@@ -3542,9 +3563,13 @@ void emit_function_body(
         }
     }
 
-    output << "define " << signature.return_type << " @" << signature.symbol_name << "(";
+    output << "define " << (signature.returns_via_sret ? "void" : signature.return_type) << " @"
+           << signature.symbol_name << "(";
+    if (signature.returns_via_sret) {
+        output << "ptr sret(" << signature.return_type << ") %__orison_return";
+    }
     for (auto index = std::size_t {0}; index < function.parameters.size(); ++index) {
-        if (index > 0) {
+        if (index > 0 || signature.returns_via_sret) {
             output << ", ";
         }
         output << signature.parameter_types[index] << " "
@@ -4375,7 +4400,12 @@ void emit_function_body(
     } else if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
         return;
     }
-    output << "  ret " << lowered->type << " " << lowered->value << "\n";
+    emit_lowered_function_return(
+        *lowered,
+        expression != nullptr && expression->is_tail_call,
+        session,
+        output
+    );
     finish_function_emission(state, result, consumed_descriptor_finalization_plans, output);
 }
 

@@ -81,9 +81,14 @@ auto emit_module_prelude(
     }
 
     for (auto const& declaration : imported_declarations) {
-        output << "declare " << declaration.return_type << " @" << declaration.symbol_name << "(";
+        output << "declare "
+               << (declaration.returns_via_sret ? "void" : declaration.return_type) << " @"
+               << declaration.symbol_name << "(";
+        if (declaration.returns_via_sret) {
+            output << "ptr sret(" << declaration.return_type << ")";
+        }
         for (auto index = std::size_t {0}; index < declaration.parameter_types.size(); ++index) {
-            if (index > 0) {
+            if (index > 0 || declaration.returns_via_sret) {
                 output << ", ";
             }
             output << declaration.parameter_types[index];

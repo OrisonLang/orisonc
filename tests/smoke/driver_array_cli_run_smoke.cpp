@@ -2721,8 +2721,15 @@ void assert_returned_choice_payload_owned_computed_dynamic_array_emit_llvm_succe
     std::filesystem::path const& source_path
 ) {
     auto output = read_successful_command_output(executable.string() + " --emit-llvm " + source_path.string());
-    assert(output.find("define { i32, { ptr, i64, i64 } } @make_packet()") != std::string::npos);
-    assert(output.find("call { i32, { ptr, i64, i64 } } @make_packet()") != std::string::npos);
+    assert(
+        output.find(
+            "define void @make_packet(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return)"
+        ) != std::string::npos
+    );
+    assert(
+        output.find("call void @make_packet(ptr sret({ i32, { ptr, i64, i64 } })") !=
+        std::string::npos
+    );
     assert(output.find("%packet.addr = alloca { i32, { ptr, i64, i64 } }") != std::string::npos);
     assert(output.find("switch i32 %tmp") != std::string::npos);
     assert(output.find("%values.addr = alloca { ptr, i64, i64 }") != std::string::npos);

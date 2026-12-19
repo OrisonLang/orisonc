@@ -1,0 +1,27 @@
+package tests.tailcallownedchoicereturn
+
+record Payload
+    public value: UInt32
+
+choice BufferChoice
+    Ready(values: DynamicArray<Payload>)
+    Empty
+
+function target_ready(value: UInt32) -> BufferChoice
+    var values: DynamicArray<Payload> = DynamicArray()
+    values.push(Payload(value))
+    Ready(values)
+
+function target_empty() -> BufferChoice
+    Empty
+
+function forward_ready(value: UInt32) -> BufferChoice
+    return tail target_ready(value)
+
+function forward_empty() -> BufferChoice
+    return tail target_empty()
+
+function main() -> UInt32
+    var ready: BufferChoice = forward_ready(42 as UInt32)
+    var empty: BufferChoice = forward_empty()
+    0 as UInt32

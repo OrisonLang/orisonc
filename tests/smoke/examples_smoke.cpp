@@ -3124,7 +3124,8 @@ auto main() -> int {
     assert(!choice_dynamic_array_payload.has_errors());
     assert(
         choice_dynamic_array_payload.ir_text.find(
-            "define { i32, { ptr, i64, i64 } } @make_buffer({ ptr, i64, i64 } %values)"
+            "define void @make_buffer(ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return, "
+            "{ ptr, i64, i64 } %values)"
         ) != std::string::npos
     );
     assert(
@@ -3189,7 +3190,8 @@ auto main() -> int {
     assert(!choice_dynamic_array_distinct_payload.has_errors());
     assert(
         choice_dynamic_array_distinct_payload.ir_text.find(
-            "define { i32, [24 x i8] } @make_buffer({ ptr, i64, i64 } %values)"
+            "define void @make_buffer(ptr sret({ i32, [24 x i8] }) %__orison_return, "
+            "{ ptr, i64, i64 } %values)"
         ) != std::string::npos
     );
     auto choice_distinct_tag_check = choice_dynamic_array_distinct_payload.ir_text.find(
@@ -3255,7 +3257,7 @@ auto main() -> int {
         "define { ptr, i64, i64 } @return_switch_payload({ i32, { ptr, i64, i64 } } %buffer)"
     );
     auto choice_return_switch_payload_end = choice_dynamic_array_distinct_payload.ir_text.find(
-        "define { i32, [24 x i8] } @make_buffer",
+        "define void @make_buffer",
         choice_return_switch_payload
     );
     auto choice_return_switch_payload_phi = choice_dynamic_array_distinct_payload.ir_text.find(

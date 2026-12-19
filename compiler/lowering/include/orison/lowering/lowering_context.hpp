@@ -90,6 +90,7 @@ struct LoweredChoiceLayout {
     std::string source_type_name;
     std::string llvm_type_name;
     std::string unsupported_abi_reason;
+    std::size_t abi_size_bytes = 0;
     std::vector<std::string> generic_parameters;
     std::vector<LoweredChoiceVariant> variants;
 };

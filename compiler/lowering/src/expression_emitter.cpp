@@ -6139,7 +6139,11 @@ auto lowered_expression(
             *function_signature,
             *arguments,
             output,
-            expression.is_tail_call
+            expression.is_tail_call,
+            expression.is_tail_call && session.enclosing_signature != nullptr &&
+                    session.enclosing_signature->returns_via_sret
+                ? "%__orison_return"
+                : std::string_view {}
         );
     }
 

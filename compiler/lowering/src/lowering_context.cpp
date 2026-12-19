@@ -4282,6 +4282,11 @@ auto lower_contextual_function_signature(
         }
     }
 
+    auto choice_return = choices.find(render_source_type_name(resolved_return_type));
+    if (choice_return != choices.end()) {
+        signature.returns_via_sret = choice_return->second.abi_size_bytes > 16;
+    }
+
     for (auto index = std::size_t {0}; index < parameters.size(); ++index) {
         if (!signature.parameter_types[index].empty()) {
             continue;
@@ -4703,6 +4708,10 @@ auto collect_choice_layout(
                     : *payload_llvm_type) +
                 " }"
             : "i32";
+        auto abi_size = sizing_context == nullptr
+            ? lowered_type_size_bytes(layout.llvm_type_name)
+            : lowered_type_size_bytes(layout.llvm_type_name, *sizing_context);
+        layout.abi_size_bytes = abi_size.value_or(0);
         layout.unsupported_abi_reason.clear();
     }
     return layout;

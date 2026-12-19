@@ -653,6 +653,9 @@ analysis, and lowering components.
 - Guaranteed tail calls preserve records containing owned-record-element `DynamicArray<T>` fields. The callee and
   forwarding function transfer the complete record without cleanup; the caller invokes generated record cleanup,
   which finalizes the elements before deallocating the nested descriptor.
+- Oversized choice results use a caller-provided `sret` slot. Ordinary calls allocate and load that slot; guaranteed
+  tail calls forward the enclosing slot through an adjacent `musttail call void` and `ret void`. Choices carrying
+  owned `DynamicArray<T>` payloads retain tag-guarded caller cleanup for payload and payload-free variants.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -123,5 +123,27 @@ int main() {
         }
     );
     assert(enabled_drop_prelude == "declare void @__orison_owned_cleanup.Payload(ptr)\n\n");
+
+    auto imported_choice_prelude = orison::lowering::emit_module_prelude(
+        {},
+        {},
+        {},
+        {},
+        {},
+        {},
+        {
+            orison::lowering::LoweredFunctionSignature {
+                .return_type = "{ i32, { ptr, i64, i64 } }",
+                .parameter_types = {"i32"},
+                .symbol_name = "__orison_fn.buffers.make_choice",
+                .returns_via_sret = true,
+            },
+        }
+    );
+    assert(
+        imported_choice_prelude ==
+        "declare void @__orison_fn.buffers.make_choice("
+        "ptr sret({ i32, { ptr, i64, i64 } }), i32)\n\n"
+    );
     return 0;
 }
