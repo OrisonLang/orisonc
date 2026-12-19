@@ -10967,6 +10967,39 @@ auto main(int argc, char** argv) -> int {
         ) != std::string::npos
     );
     assert(recur_view_function_ir.find("call i64 @length_after") == std::string::npos);
+    auto alternating_view_function = recur_view_ir.find(
+        "define i64 @alternating_length_after"
+    );
+    auto plain_view_function = recur_view_ir.find(
+        "define i64 @plain_length_after",
+        alternating_view_function
+    );
+    assert(alternating_view_function != std::string::npos);
+    assert(plain_view_function != std::string::npos);
+    auto alternating_view_function_ir = recur_view_ir.substr(
+        alternating_view_function,
+        plain_view_function - alternating_view_function
+    );
+    assert(
+        alternating_view_function_ir.find(
+            "call { ptr, i64 } @forward_view({ ptr, i64 } %values.recur.current)"
+        ) != std::string::npos
+    );
+    assert(
+        alternating_view_function_ir.find(
+            "call { ptr, i64 } @alternate_view({ ptr, i64 } %values.recur.current)"
+        ) != std::string::npos
+    );
+    assert(
+        alternating_view_function_ir.find(
+            "%values.recur.next = phi { ptr, i64 } "
+            "[ %tmp1, %if.then.1 ], [ %tmp3, %if.else.1 ]"
+        ) != std::string::npos
+    );
+    assert(
+        alternating_view_function_ir.find("call i64 @alternating_length_after") ==
+        std::string::npos
+    );
     assert(
         recur_view_ir.find(
             "define i64 @plain_length_after({ ptr, i64 } %values, i32 %remaining)"
@@ -10977,7 +11010,7 @@ auto main(int argc, char** argv) -> int {
             "define i64 @exclusive_length_after({ ptr, i64 } %values, i32 %remaining)"
         ) != std::string::npos
     );
-    assert(occurrence_count(recur_view_ir, "%values.recur.current = phi { ptr, i64 }") == 3);
+    assert(occurrence_count(recur_view_ir, "%values.recur.current = phi { ptr, i64 }") == 4);
     assert(recur_view_ir.find("call i64 @plain_length_after") == std::string::npos);
     assert(recur_view_ir.find("call i64 @exclusive_length_after") == std::string::npos);
 

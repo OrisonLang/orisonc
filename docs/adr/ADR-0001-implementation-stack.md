@@ -641,6 +641,8 @@ analysis, and lowering components.
   `{ ptr, length }` descriptors flow through recurrence-header and shared-backedge PHIs without cleanup or allocation.
 - Computed helper-returned `shared.View<T>` descriptors can feed `recur` directly. The helper call result becomes the
   next descriptor PHI input while recurrence remains stack-safe and non-owning.
+- Distinct helper-returned `shared.View<T>` descriptors from separate final-control branches converge through one
+  shared recurrence backedge. The descriptor PHI retains both branch predecessors without recursive calls.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
