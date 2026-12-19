@@ -11229,6 +11229,104 @@ auto main(int argc, char** argv) -> int {
     assert(tail_owned_dynamic_array_read < tail_owned_dynamic_array_element_cleanup);
     assert(tail_owned_dynamic_array_element_cleanup < tail_owned_dynamic_array_deallocation);
 
+    auto tail_call_owned_record_return_path =
+        fixtures / "tail_call_owned_record_return_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_record_return_path);
+    auto tail_call_owned_record_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_owned_record_return_path.string()
+    );
+    auto tail_owned_record_return_cleanup = tail_call_owned_record_return_ir.find(
+        "define void @__orison_owned_cleanup.BufferBox"
+    );
+    auto tail_owned_record_return_target = tail_call_owned_record_return_ir.find(
+        "define %record.BufferBox @target",
+        tail_owned_record_return_cleanup
+    );
+    auto tail_owned_record_return_forward = tail_call_owned_record_return_ir.find(
+        "define %record.BufferBox @forward",
+        tail_owned_record_return_target
+    );
+    auto tail_owned_record_return_main = tail_call_owned_record_return_ir.find(
+        "define i32 @main",
+        tail_owned_record_return_forward
+    );
+    assert(tail_owned_record_return_cleanup != std::string::npos);
+    assert(tail_owned_record_return_target != std::string::npos);
+    assert(tail_owned_record_return_forward != std::string::npos);
+    assert(tail_owned_record_return_main != std::string::npos);
+    auto tail_owned_record_return_cleanup_ir = tail_call_owned_record_return_ir.substr(
+        tail_owned_record_return_cleanup,
+        tail_owned_record_return_target - tail_owned_record_return_cleanup
+    );
+    auto tail_owned_record_return_target_ir = tail_call_owned_record_return_ir.substr(
+        tail_owned_record_return_target,
+        tail_owned_record_return_forward - tail_owned_record_return_target
+    );
+    auto tail_owned_record_return_forward_ir = tail_call_owned_record_return_ir.substr(
+        tail_owned_record_return_forward,
+        tail_owned_record_return_main - tail_owned_record_return_forward
+    );
+    auto tail_owned_record_return_main_ir = tail_call_owned_record_return_ir.substr(
+        tail_owned_record_return_main
+    );
+    assert(
+        tail_owned_record_return_forward_ir.find(
+            "  %tmp0 = musttail call %record.BufferBox @target(i32 %value)\n"
+            "  ret %record.BufferBox %tmp0\n"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_record_return_target_ir.find(
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_record_return_forward_ir.find(
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_record_return_target_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        tail_owned_record_return_forward_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        occurrence_count(
+            tail_owned_record_return_main_ir,
+            "call void @__orison_owned_cleanup.BufferBox"
+        ) == 1
+    );
+    assert(
+        tail_owned_record_return_main_ir.find("call void @__orison_owned_cleanup.Payload") ==
+        std::string::npos
+    );
+    assert(
+        tail_owned_record_return_main_ir.find("call void @__orison_dynamic_array_deallocate") ==
+        std::string::npos
+    );
+    auto tail_owned_record_return_element_cleanup =
+        tail_owned_record_return_cleanup_ir.find("call void @__orison_owned_cleanup.Payload");
+    auto tail_owned_record_return_deallocation = tail_owned_record_return_cleanup_ir.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    assert(tail_owned_record_return_element_cleanup != std::string::npos);
+    assert(tail_owned_record_return_deallocation != std::string::npos);
+    assert(tail_owned_record_return_element_cleanup < tail_owned_record_return_deallocation);
+    auto tail_owned_record_return_read = tail_owned_record_return_main_ir.find(
+        "  %tmp5 = load i32, ptr %tmp4"
+    );
+    auto tail_owned_record_return_caller_cleanup = tail_owned_record_return_main_ir.find(
+        "call void @__orison_owned_cleanup.BufferBox"
+    );
+    assert(tail_owned_record_return_read != std::string::npos);
+    assert(tail_owned_record_return_caller_cleanup != std::string::npos);
+    assert(tail_owned_record_return_read < tail_owned_record_return_caller_cleanup);
+
     auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
     assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);
     auto tail_call_deferred_cleanup_ir = read_command_output(

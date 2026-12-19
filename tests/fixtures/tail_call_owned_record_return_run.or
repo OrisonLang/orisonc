@@ -1,0 +1,19 @@
+package tests.tailcallownedrecordreturn
+
+record Payload
+    public value: UInt32
+
+record BufferBox
+    public values: DynamicArray<Payload>
+
+function target(value: UInt32) -> BufferBox
+    var values: DynamicArray<Payload> = DynamicArray()
+    values.push(Payload(value))
+    BufferBox(values)
+
+function forward(value: UInt32) -> BufferBox
+    return tail target(value)
+
+function main() -> UInt32
+    var box: BufferBox = forward(42 as UInt32)
+    box.values[0].value - 42 as UInt32
