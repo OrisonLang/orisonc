@@ -1,0 +1,16 @@
+package tests.tailcallowneddynamicarrayreturn
+
+record Payload
+    public value: UInt32
+
+function target(value: UInt32) -> DynamicArray<Payload>
+    var values: DynamicArray<Payload> = DynamicArray()
+    values.push(Payload(value))
+    values
+
+function forward(value: UInt32) -> DynamicArray<Payload>
+    return tail target(value)
+
+function main() -> UInt32
+    var values: DynamicArray<Payload> = forward(42 as UInt32)
+    values[0].value - 42 as UInt32

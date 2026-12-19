@@ -11147,6 +11147,88 @@ auto main(int argc, char** argv) -> int {
     assert(tail_dynamic_array_cleanup != std::string::npos);
     assert(tail_dynamic_array_read < tail_dynamic_array_cleanup);
 
+    auto tail_call_owned_dynamic_array_return_path =
+        fixtures / "tail_call_owned_dynamic_array_return_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_owned_dynamic_array_return_path);
+    auto tail_call_owned_dynamic_array_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        tail_call_owned_dynamic_array_return_path.string()
+    );
+    auto tail_owned_dynamic_array_target = tail_call_owned_dynamic_array_return_ir.find(
+        "define { ptr, i64, i64 } @target"
+    );
+    auto tail_owned_dynamic_array_forward = tail_call_owned_dynamic_array_return_ir.find(
+        "define { ptr, i64, i64 } @forward",
+        tail_owned_dynamic_array_target
+    );
+    auto tail_owned_dynamic_array_main = tail_call_owned_dynamic_array_return_ir.find(
+        "define i32 @main",
+        tail_owned_dynamic_array_forward
+    );
+    assert(tail_owned_dynamic_array_target != std::string::npos);
+    assert(tail_owned_dynamic_array_forward != std::string::npos);
+    assert(tail_owned_dynamic_array_main != std::string::npos);
+    auto tail_owned_dynamic_array_target_ir = tail_call_owned_dynamic_array_return_ir.substr(
+        tail_owned_dynamic_array_target,
+        tail_owned_dynamic_array_forward - tail_owned_dynamic_array_target
+    );
+    auto tail_owned_dynamic_array_forward_ir = tail_call_owned_dynamic_array_return_ir.substr(
+        tail_owned_dynamic_array_forward,
+        tail_owned_dynamic_array_main - tail_owned_dynamic_array_forward
+    );
+    auto tail_owned_dynamic_array_main_ir = tail_call_owned_dynamic_array_return_ir.substr(
+        tail_owned_dynamic_array_main
+    );
+    assert(
+        tail_owned_dynamic_array_forward_ir.find(
+            "  %tmp0 = musttail call { ptr, i64, i64 } @target(i32 %value)\n"
+            "  ret { ptr, i64, i64 } %tmp0\n"
+        ) != std::string::npos
+    );
+    assert(
+        tail_owned_dynamic_array_target_ir.find("call void @__orison_owned_cleanup.Payload") ==
+        std::string::npos
+    );
+    assert(
+        tail_owned_dynamic_array_forward_ir.find("call void @__orison_owned_cleanup.Payload") ==
+        std::string::npos
+    );
+    assert(
+        tail_owned_dynamic_array_target_ir.find("call void @__orison_dynamic_array_deallocate") ==
+        std::string::npos
+    );
+    assert(
+        tail_owned_dynamic_array_forward_ir.find(
+            "call void @__orison_dynamic_array_deallocate"
+        ) == std::string::npos
+    );
+    assert(
+        occurrence_count(
+            tail_owned_dynamic_array_main_ir,
+            "call void @__orison_owned_cleanup.Payload"
+        ) == 1
+    );
+    assert(
+        occurrence_count(
+            tail_owned_dynamic_array_main_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+    auto tail_owned_dynamic_array_read = tail_owned_dynamic_array_main_ir.find(
+        "  %tmp3 = load i32, ptr %tmp2"
+    );
+    auto tail_owned_dynamic_array_element_cleanup = tail_owned_dynamic_array_main_ir.find(
+        "call void @__orison_owned_cleanup.Payload"
+    );
+    auto tail_owned_dynamic_array_deallocation = tail_owned_dynamic_array_main_ir.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    assert(tail_owned_dynamic_array_read != std::string::npos);
+    assert(tail_owned_dynamic_array_element_cleanup != std::string::npos);
+    assert(tail_owned_dynamic_array_deallocation != std::string::npos);
+    assert(tail_owned_dynamic_array_read < tail_owned_dynamic_array_element_cleanup);
+    assert(tail_owned_dynamic_array_element_cleanup < tail_owned_dynamic_array_deallocation);
+
     auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
     assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);
     auto tail_call_deferred_cleanup_ir = read_command_output(

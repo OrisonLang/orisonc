@@ -647,6 +647,9 @@ analysis, and lowering components.
   call remains immediately adjacent to its matching aggregate `ret`, and linked callers consume both results.
 - Guaranteed tail calls preserve owned scalar-element `DynamicArray<T>` results. The callee and forwarding function
   transfer the descriptor without cleanup; the caller reads the result and performs the sole deallocation.
+- Guaranteed tail calls preserve owned-record-element `DynamicArray<T>` results. The callee and forwarding function
+  transfer the descriptor without cleanup; the caller performs the element cleanup walk before the sole descriptor
+  deallocation.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
