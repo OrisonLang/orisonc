@@ -1,0 +1,22 @@
+package tests.tailcallaggregatereturn
+
+record Pair
+    first: UInt32
+    second: UInt32
+
+function target_pair(value: UInt32) -> Pair
+    Pair(value, value + 1 as UInt32)
+
+function forward_pair(value: UInt32) -> Pair
+    return tail target_pair(value)
+
+function target_array(value: UInt32) -> Array<UInt32, 2>
+    [value, value + 1 as UInt32]
+
+function forward_array(value: UInt32) -> Array<UInt32, 2>
+    return tail target_array(value)
+
+function main() -> UInt32
+    let pair: Pair = forward_pair(20 as UInt32)
+    let values: Array<UInt32, 2> = forward_array(20 as UInt32)
+    pair.first + pair.second + values[0] + values[1] - 82 as UInt32

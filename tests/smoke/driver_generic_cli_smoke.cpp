@@ -11040,6 +11040,52 @@ auto main(int argc, char** argv) -> int {
     );
     assert(occurrence_count(tail_choice_forward_ir, "musttail call") == 1);
 
+    auto tail_call_aggregate_return_path =
+        fixtures / "tail_call_aggregate_return_run.or";
+    assert_cli_run_fixture_success(executable, tail_call_aggregate_return_path);
+    auto tail_call_aggregate_return_ir = read_command_output(
+        executable.string() + " --emit-llvm " + tail_call_aggregate_return_path.string()
+    );
+    auto tail_pair_forward = tail_call_aggregate_return_ir.find(
+        "define %record.Pair @forward_pair"
+    );
+    auto tail_array_target = tail_call_aggregate_return_ir.find(
+        "define [2 x i32] @target_array",
+        tail_pair_forward
+    );
+    auto tail_array_forward = tail_call_aggregate_return_ir.find(
+        "define [2 x i32] @forward_array",
+        tail_array_target
+    );
+    auto tail_aggregate_main = tail_call_aggregate_return_ir.find(
+        "define i32 @main",
+        tail_array_forward
+    );
+    assert(tail_pair_forward != std::string::npos);
+    assert(tail_array_target != std::string::npos);
+    assert(tail_array_forward != std::string::npos);
+    assert(tail_aggregate_main != std::string::npos);
+    auto tail_pair_forward_ir = tail_call_aggregate_return_ir.substr(
+        tail_pair_forward,
+        tail_array_target - tail_pair_forward
+    );
+    auto tail_array_forward_ir = tail_call_aggregate_return_ir.substr(
+        tail_array_forward,
+        tail_aggregate_main - tail_array_forward
+    );
+    assert(
+        tail_pair_forward_ir.find(
+            "  %tmp0 = musttail call %record.Pair @target_pair(i32 %value)\n"
+            "  ret %record.Pair %tmp0\n"
+        ) != std::string::npos
+    );
+    assert(
+        tail_array_forward_ir.find(
+            "  %tmp0 = musttail call [2 x i32] @target_array(i32 %value)\n"
+            "  ret [2 x i32] %tmp0\n"
+        ) != std::string::npos
+    );
+
     auto tail_call_deferred_cleanup_path = fixtures / "tail_call_deferred_cleanup_run.or";
     assert_cli_run_fixture_success(executable, tail_call_deferred_cleanup_path);
     auto tail_call_deferred_cleanup_ir = read_command_output(
