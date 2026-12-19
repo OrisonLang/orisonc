@@ -10961,6 +10961,11 @@ auto main(int argc, char** argv) -> int {
         ) != std::string::npos
     );
     assert(recur_view_function_ir.find("recur.backedge:") != std::string::npos);
+    assert(
+        recur_view_function_ir.find(
+            "call { ptr, i64 } @forward_view({ ptr, i64 } %values.recur.current)"
+        ) != std::string::npos
+    );
     assert(recur_view_function_ir.find("call i64 @length_after") == std::string::npos);
     assert(
         recur_view_ir.find(

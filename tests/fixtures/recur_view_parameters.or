@@ -1,10 +1,13 @@
 package tests.recurviewparameters
 
+function forward_view(values: shared.View<UInt32>) -> shared.View<UInt32>
+    values
+
 function length_after(values: shared.View<UInt32>, remaining: UInt32) -> IntSize
     if remaining == 0 as UInt32
         values.length()
     else
-        recur(values, remaining - 1 as UInt32)
+        recur(forward_view(values), remaining - 1 as UInt32)
 
 function plain_length_after(values: View<UInt32>, remaining: UInt32) -> IntSize
     if remaining == 0 as UInt32

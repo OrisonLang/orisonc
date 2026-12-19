@@ -639,6 +639,8 @@ analysis, and lowering components.
   naming operation or introduce floating arithmetic that could alter IEEE signed-zero behavior.
 - Non-owning `View<T>`, `shared.View<T>`, and `exclusive.View<T>` parameters can participate in `recur`. Their finite
   `{ ptr, length }` descriptors flow through recurrence-header and shared-backedge PHIs without cleanup or allocation.
+- Computed helper-returned `shared.View<T>` descriptors can feed `recur` directly. The helper call result becomes the
+  next descriptor PHI input while recurrence remains stack-safe and non-owning.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
