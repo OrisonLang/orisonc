@@ -645,6 +645,8 @@ analysis, and lowering components.
   shared recurrence backedge. The descriptor PHI retains both branch predecessors without recursive calls.
 - ABI-compatible guaranteed tail calls preserve named-record and fixed-array return values. Each aggregate `musttail`
   call remains immediately adjacent to its matching aggregate `ret`, and linked callers consume both results.
+- Guaranteed tail calls preserve owned scalar-element `DynamicArray<T>` results. The callee and forwarding function
+  transfer the descriptor without cleanup; the caller reads the result and performs the sole deallocation.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work
