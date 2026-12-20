@@ -74,9 +74,11 @@ package-qualified type identity beside each public record field and choice paylo
 their source package and declaration while recursive materialization crosses into explicitly available third-party
 interfaces. Public alias declarations retain the same identity beside their target. Specialization-only layout
 materialization expands alias chains before materializing the target record or choice, and ordinary imported aliases
-project the resolved aggregate layout under the consumer-local name. Alias cycles terminate without recursive
-materialization. All compiler-owned artifact formats remain version 1 before the first release; their schemas may
-change in place during this phase.
+project the resolved aggregate layout under the consumer-local name. When an alias target supplies concrete generic
+arguments, reconstruction substitutes them recursively into record fields, choice payloads, and package-qualified type
+identities; the projected alias layout is concrete and retains no target generic parameters. Alias cycles terminate
+without recursive materialization. All compiler-owned artifact formats remain version 1 before the first release;
+their schemas may change in place during this phase.
 Lowering records local type-alias targets and resolves them cycle-safely when forming function signatures, aggregate
 fields, choice payloads, casts, and expression types. Aggregate aliases project the existing record or choice layout
 under the source alias while retaining the target LLVM representation. Local and imported function parameters and

@@ -784,6 +784,104 @@ int main() {
     assert(maybe_record_alias->lowering_alias_target->generic_arguments.size() == 1);
     assert(maybe_record_alias->lowering_alias_target->generic_arguments.front().name == "ExternalDetailRecord");
 
+    auto concrete_alias_producer = orison::syntax::ModuleSyntax {};
+    concrete_alias_producer.package_name = "external.concrete_aliases";
+    concrete_alias_producer.records.push_back(orison::syntax::RecordSyntax {
+        .visibility = orison::syntax::Visibility::public_visibility,
+        .name = "Pair",
+        .generic_parameters = {"Left", "Right"},
+        .fields = {
+            {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "first",
+                .type = {.name = "Left"},
+            },
+            {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "second",
+                .type = {.name = "Right"},
+            },
+        },
+    });
+    concrete_alias_producer.choices.push_back(orison::syntax::ChoiceSyntax {
+        .visibility = orison::syntax::Visibility::public_visibility,
+        .name = "Result",
+        .generic_parameters = {"Value"},
+        .variants = {
+            {
+                .name = "Value",
+                .payloads = {{.name = "value", .type = {.name = "Value"}}},
+            },
+            {.name = "Empty"},
+        },
+    });
+    concrete_alias_producer.type_aliases = {
+        {
+            .visibility = orison::syntax::Visibility::public_visibility,
+            .name = "WordPair",
+            .aliased_type = {
+                .name = "Pair",
+                .generic_arguments = {{.name = "UInt32"}, {.name = "UInt64"}},
+            },
+        },
+        {
+            .visibility = orison::syntax::Visibility::public_visibility,
+            .name = "WordResult",
+            .aliased_type = {
+                .name = "Result",
+                .generic_arguments = {{.name = "UInt16"}},
+            },
+        },
+    };
+    auto concrete_alias_interface =
+        orison::semantics::build_package_interface(concrete_alias_producer);
+    auto concrete_alias_consumer = orison::syntax::ModuleSyntax {};
+    concrete_alias_consumer.imports = {
+        {.name = "WordPair", .from_package = "external.concrete_aliases"},
+        {.name = "WordResult", .from_package = "external.concrete_aliases"},
+    };
+    auto concrete_alias_aggregates = orison::semantics::resolve_imported_aggregate_declarations(
+        concrete_alias_consumer,
+        {concrete_alias_interface}
+    );
+    assert(!concrete_alias_aggregates.has_error());
+    assert(concrete_alias_aggregates.records.size() == 1);
+    assert(concrete_alias_aggregates.records.front().name == "WordPair");
+    assert(concrete_alias_aggregates.records.front().generic_parameters.empty());
+    assert(concrete_alias_aggregates.records.front().fields.size() == 2);
+    assert(concrete_alias_aggregates.records.front().fields[0].type.name == "UInt32");
+    assert(concrete_alias_aggregates.records.front().fields[1].type.name == "UInt64");
+    assert(concrete_alias_aggregates.choices.size() == 1);
+    assert(concrete_alias_aggregates.choices.front().name == "WordResult");
+    assert(concrete_alias_aggregates.choices.front().generic_parameters.empty());
+    assert(concrete_alias_aggregates.choices.front().variants.size() == 2);
+    assert(
+        concrete_alias_aggregates.choices.front().variants.front().payloads.front().type.name ==
+        "UInt16"
+    );
+    auto invalid_concrete_alias_interface = concrete_alias_interface;
+    auto invalid_word_pair = std::ranges::find_if(
+        invalid_concrete_alias_interface.exported_type_declarations,
+        [](orison::semantics::PackageTypeDeclaration const& declaration) {
+            return declaration.name == "WordPair";
+        }
+    );
+    assert(invalid_word_pair != invalid_concrete_alias_interface.exported_type_declarations.end());
+    assert(invalid_word_pair->aliased_type_identity.has_value());
+    invalid_word_pair->aliased_type_identity->generic_arguments.pop_back();
+    concrete_alias_consumer.imports.front().line = 23;
+    auto invalid_concrete_alias = orison::semantics::resolve_imported_aggregate_declarations(
+        concrete_alias_consumer,
+        {invalid_concrete_alias_interface}
+    );
+    assert(invalid_concrete_alias.has_error());
+    assert(invalid_concrete_alias.error_line == 23);
+    assert(
+        invalid_concrete_alias.error_message ==
+        "imported aggregate alias target 'external.concrete_aliases::Pair' supplies 1 type arguments; "
+        "declaration requires 2"
+    );
+
     auto imported_aggregates = orison::semantics::resolve_imported_aggregate_declarations(
         consumer,
         available_interfaces

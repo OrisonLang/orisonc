@@ -356,6 +356,8 @@ auto package_interface_type_identity(
 
 struct ResolvedPackageAggregate {
     PackageTypeDeclaration const* declaration = nullptr;
+    GenericSpecializationTypeIdentity identity;
+    bool instantiate_generic_parameters = false;
     std::string error_message;
 };
 
@@ -461,8 +463,21 @@ auto resolve_package_aggregate(
     }
     if (declaration->kind == PackageTypeDeclarationKind::record ||
         declaration->kind == PackageTypeDeclarationKind::choice) {
+        auto const instantiate_generic_parameters = !alias_path.empty();
+        if (instantiate_generic_parameters &&
+            identity.generic_arguments.size() != declaration->generic_parameters.size()) {
+            return ResolvedPackageAggregate {
+                .error_message = "imported aggregate alias target '" + package_name + "::" +
+                    identity.declaration_name + "' supplies " +
+                    std::to_string(identity.generic_arguments.size()) +
+                    " type arguments; declaration requires " +
+                    std::to_string(declaration->generic_parameters.size()),
+            };
+        }
         return ResolvedPackageAggregate {
             .declaration = &*declaration,
+            .identity = identity,
+            .instantiate_generic_parameters = instantiate_generic_parameters,
         };
     }
     if (declaration->kind != PackageTypeDeclarationKind::type_alias ||
@@ -510,6 +525,50 @@ auto canonical_type_from_identity(GenericSpecializationTypeIdentity const& ident
     type.generic_arguments.reserve(identity.generic_arguments.size());
     for (auto const& argument : identity.generic_arguments) {
         type.generic_arguments.push_back(canonical_type_from_identity(argument));
+    }
+    return type;
+}
+
+auto substitute_generic_type_identity(
+    GenericSpecializationTypeIdentity identity,
+    std::vector<std::string> const& generic_parameters,
+    std::vector<GenericSpecializationTypeIdentity> const& generic_arguments
+) -> GenericSpecializationTypeIdentity {
+    if (identity.package_name.empty() && identity.generic_arguments.empty()) {
+        auto parameter = std::ranges::find(generic_parameters, identity.declaration_name);
+        if (parameter != generic_parameters.end()) {
+            return generic_arguments[static_cast<std::size_t>(parameter - generic_parameters.begin())];
+        }
+    }
+    for (auto& argument : identity.generic_arguments) {
+        argument = substitute_generic_type_identity(
+            std::move(argument),
+            generic_parameters,
+            generic_arguments
+        );
+    }
+    return identity;
+}
+
+auto substitute_generic_type(
+    syntax::TypeSyntax type,
+    std::vector<std::string> const& generic_parameters,
+    std::vector<GenericSpecializationTypeIdentity> const& generic_arguments
+) -> syntax::TypeSyntax {
+    if (type.generic_arguments.empty()) {
+        auto parameter = std::ranges::find(generic_parameters, type.name);
+        if (parameter != generic_parameters.end()) {
+            return canonical_type_from_identity(
+                generic_arguments[static_cast<std::size_t>(parameter - generic_parameters.begin())]
+            );
+        }
+    }
+    for (auto& argument : type.generic_arguments) {
+        argument = substitute_generic_type(
+            std::move(argument),
+            generic_parameters,
+            generic_arguments
+        );
     }
     return type;
 }
@@ -1721,6 +1780,10 @@ auto resolve_imported_aggregate_declarations(
                   )
                 : ResolvedPackageAggregate {
                       .declaration = &*declaration,
+                      .identity = GenericSpecializationTypeIdentity {
+                          .package_name = package_interface.package_name,
+                          .declaration_name = declaration->name,
+                      },
                   };
             if (!resolved.error_message.empty()) {
                 imported_declarations.error_line = import.line;
@@ -1732,24 +1795,43 @@ auto resolve_imported_aggregate_declarations(
             }
             if (resolved.declaration->kind == PackageTypeDeclarationKind::record) {
                 auto fields = resolved.declaration->public_record_fields;
+                auto field_identities =
+                    resolved.declaration->public_record_field_type_identities;
+                if (resolved.instantiate_generic_parameters) {
+                    for (auto& field : fields) {
+                        field.type = substitute_generic_type(
+                            std::move(field.type),
+                            resolved.declaration->generic_parameters,
+                            resolved.identity.generic_arguments
+                        );
+                    }
+                    for (auto& field_identity : field_identities) {
+                        field_identity = substitute_generic_type_identity(
+                            std::move(field_identity),
+                            resolved.declaration->generic_parameters,
+                            resolved.identity.generic_arguments
+                        );
+                    }
+                }
                 for (auto index = std::size_t {0};
                      index < fields.size() &&
-                     index < resolved.declaration->public_record_field_type_identities.size();
+                     index < field_identities.size();
                      ++index) {
                     fields[index].type = localize_type_identity(
                         std::move(fields[index].type),
-                        resolved.declaration->public_record_field_type_identities[index],
+                        field_identities[index],
                         module
                     );
                 }
                 imported_declarations.records.push_back(syntax::RecordSyntax {
                     .visibility = syntax::Visibility::public_visibility,
                     .name = local_name,
-                    .generic_parameters = resolved.declaration->generic_parameters,
+                    .generic_parameters = resolved.instantiate_generic_parameters
+                        ? std::vector<std::string> {}
+                        : resolved.declaration->generic_parameters,
                     .fields = std::move(fields),
                 });
-                for (auto const& field_identity :
-                     resolved.declaration->public_record_field_type_identities) {
+                for (auto const& field_identity : field_identities) {
                     append_imported_aggregate_dependency(
                         field_identity,
                         module,
@@ -1763,12 +1845,34 @@ auto resolve_imported_aggregate_declarations(
                 }
             } else if (resolved.declaration->kind == PackageTypeDeclarationKind::choice) {
                 auto variants = resolved.declaration->choice_variants;
+                auto variant_payload_identities =
+                    resolved.declaration->choice_variant_payload_type_identities;
+                if (resolved.instantiate_generic_parameters) {
+                    for (auto& variant : variants) {
+                        for (auto& payload : variant.payloads) {
+                            payload.type = substitute_generic_type(
+                                std::move(payload.type),
+                                resolved.declaration->generic_parameters,
+                                resolved.identity.generic_arguments
+                            );
+                        }
+                    }
+                    for (auto& payload_identities : variant_payload_identities) {
+                        for (auto& payload_identity : payload_identities) {
+                            payload_identity = substitute_generic_type_identity(
+                                std::move(payload_identity),
+                                resolved.declaration->generic_parameters,
+                                resolved.identity.generic_arguments
+                            );
+                        }
+                    }
+                }
                 for (auto variant_index = std::size_t {0};
                      variant_index < variants.size() && variant_index <
-                         resolved.declaration->choice_variant_payload_type_identities.size();
+                         variant_payload_identities.size();
                      ++variant_index) {
                     auto const& payload_identities =
-                        resolved.declaration->choice_variant_payload_type_identities[variant_index];
+                        variant_payload_identities[variant_index];
                     for (auto payload_index = std::size_t {0};
                          payload_index < variants[variant_index].payloads.size() &&
                          payload_index < payload_identities.size();
@@ -1783,11 +1887,12 @@ auto resolve_imported_aggregate_declarations(
                 imported_declarations.choices.push_back(syntax::ChoiceSyntax {
                     .visibility = syntax::Visibility::public_visibility,
                     .name = local_name,
-                    .generic_parameters = resolved.declaration->generic_parameters,
+                    .generic_parameters = resolved.instantiate_generic_parameters
+                        ? std::vector<std::string> {}
+                        : resolved.declaration->generic_parameters,
                     .variants = std::move(variants),
                 });
-                for (auto const& variant_identities :
-                     resolved.declaration->choice_variant_payload_type_identities) {
+                for (auto const& variant_identities : variant_payload_identities) {
                     for (auto const& payload_identity : variant_identities) {
                         append_imported_aggregate_dependency(
                             payload_identity,

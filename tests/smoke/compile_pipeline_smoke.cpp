@@ -2005,6 +2005,55 @@ auto main() -> int {
         ) != std::string::npos
     );
 
+    auto imported_concrete_alias_path = smoke_temp_root / "imported_concrete_alias.or";
+    {
+        std::ofstream output(imported_concrete_alias_path);
+        output << "package demo.concretealias\n";
+        output << "import\n";
+        output << "    WordPair from external.concrete_aliases\n";
+        output << "    WordResult from external.concrete_aliases\n";
+        output << "function first(value: WordPair) -> UInt32\n";
+        output << "    value.first\n";
+        output << "function consume(value: WordResult) -> Unit\n";
+        output << "    return\n";
+        output << "function main() -> UInt32\n";
+        output << "    0 as UInt32\n";
+    }
+    auto imported_concrete_alias_options =
+        orison::pipeline::production_compile_pipeline_options();
+    auto concrete_alias_interface = orison::semantics::parse_package_interface(
+        "orison-package-interface 1\n"
+        "package external.concrete_aliases\n"
+        "type record Pair 2 Left Right\n"
+        "field Pair first Left Left\n"
+        "field Pair second Right Right\n"
+        "type choice Result 1 Value\n"
+        "variant Result Value 1 value Value Value\n"
+        "variant Result Empty 0\n"
+        "type alias WordPair 0\n"
+        "alias WordPair Pair<UInt32,UInt64> "
+            "external.concrete_aliases::Pair<UInt32,UInt64>\n"
+        "type alias WordResult 0\n"
+        "alias WordResult Result<UInt16> external.concrete_aliases::Result<UInt16>\n"
+    );
+    assert(!concrete_alias_interface.has_error());
+    assert(concrete_alias_interface.package_interface.has_value());
+    imported_concrete_alias_options.available_package_interfaces = {
+        std::move(*concrete_alias_interface.package_interface),
+    };
+    auto imported_concrete_alias = pipeline.emit_llvm(
+        imported_concrete_alias_path,
+        imported_concrete_alias_options
+    );
+    if (imported_concrete_alias.has_errors()) {
+        std::cerr << imported_concrete_alias.error_text;
+    }
+    assert(!imported_concrete_alias.has_errors());
+    assert(
+        imported_concrete_alias.ir_text.find("%record.WordPair = type { i32, i64 }") !=
+        std::string::npos
+    );
+
     auto missing_direct_import_path = smoke_temp_root / "missing_direct_import.or";
     {
         std::ofstream output(missing_direct_import_path);
