@@ -79,6 +79,15 @@ struct PackageInterfaceParseResult {
     }
 };
 
+struct PackageImportValidationResult {
+    std::size_t error_line = 0;
+    std::string error_message;
+
+    auto has_error() const -> bool {
+        return !error_message.empty();
+    }
+};
+
 struct ImportedTypeDeclarationMetadata {
     std::string package_name;
     std::string declaration_name;
@@ -144,6 +153,11 @@ auto build_package_interface(
 auto serialize_package_interface(PackageInterface const& package_interface) -> std::string;
 
 auto parse_package_interface(std::string_view text) -> PackageInterfaceParseResult;
+
+auto validate_package_imports(
+    syntax::ModuleSyntax const& module,
+    std::vector<PackageInterface> const& package_interfaces
+) -> PackageImportValidationResult;
 
 auto serialize_generic_function_specialization_requests(
     std::vector<GenericFunctionSpecializationRequest> const& requests

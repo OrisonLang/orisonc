@@ -1628,9 +1628,13 @@ auto CompilerApp::run(std::span<char const* const> args) const -> CompileResult 
         );
     }
 
-    if (args.size() == 3 && std::string_view(args[1]) == "--parse") {
+    if (args.size() == command_index + 2 &&
+        std::string_view(args[command_index]) == "--parse") {
         pipeline::CompilePipeline pipeline;
-        auto result = pipeline.analyze(std::filesystem::path(args[2]));
+        auto result = pipeline.analyze(
+            std::filesystem::path(args[command_index + 1]),
+            options
+        );
         if (result.has_errors()) {
             return CompileResult {
                 .exit_code = 1,

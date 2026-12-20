@@ -678,6 +678,9 @@ analysis, and lowering components.
   LLVM lowering does not run with an incomplete aggregate layout.
 - Imported aggregate aliases distinguish valid non-aggregate targets from resolution failures. Missing target package
   interfaces, missing target declarations, and alias cycles report at the originating import before LLVM lowering.
+- Direct imports are validated against available package interfaces before semantic declaration resolution. Missing
+  package interfaces and missing exported declarations report at the import and prevent LLVM lowering. The `--parse`
+  command retains semantic validation and accepts the same leading package-interface options as compilation commands.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

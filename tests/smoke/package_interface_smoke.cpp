@@ -908,6 +908,45 @@ int main() {
         "imported aggregate alias target 'external.missing::Payload' is unavailable from package interface metadata"
     );
 
+    auto validated_imports = orison::syntax::ModuleSyntax {};
+    validated_imports.imports = {
+        {.line = 19, .name = "Payload", .from_package = "external.validated"},
+        {.line = 20, .name = "make_payload", .from_package = "external.validated"},
+        {.line = 21, .name = "DEFAULT_PAYLOAD", .from_package = "external.validated"},
+    };
+    auto validated_interface = orison::semantics::PackageInterface {
+        .package_name = "external.validated",
+        .exported_type_declarations = {{.name = "Payload"}},
+        .exported_functions = {{.name = "make_payload"}},
+        .exported_constants = {{.name = "DEFAULT_PAYLOAD"}},
+    };
+    auto valid_imports = orison::semantics::validate_package_imports(
+        validated_imports,
+        {validated_interface}
+    );
+    assert(!valid_imports.has_error());
+    auto missing_import_package = orison::semantics::validate_package_imports(
+        validated_imports,
+        {}
+    );
+    assert(missing_import_package.has_error());
+    assert(missing_import_package.error_line == 19);
+    assert(
+        missing_import_package.error_message ==
+        "package interface for import 'external.validated::Payload' is unavailable"
+    );
+    validated_interface.exported_functions.clear();
+    auto missing_import_declaration = orison::semantics::validate_package_imports(
+        validated_imports,
+        {validated_interface}
+    );
+    assert(missing_import_declaration.has_error());
+    assert(missing_import_declaration.error_line == 20);
+    assert(
+        missing_import_declaration.error_message ==
+        "import 'external.validated::make_payload' is unavailable from package interface metadata"
+    );
+
     auto imported_functions = orison::semantics::resolve_imported_function_declarations(
         consumer,
         available_interfaces

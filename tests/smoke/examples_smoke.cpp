@@ -254,7 +254,22 @@ auto main() -> int {
         "tour_11_concurrency.or",
     };
     for (auto name : backend_examples) {
-        auto backend = pipeline.emit_object(examples / name);
+        auto options = orison::pipeline::production_compile_pipeline_options();
+        if (name == "tour_01_packages_imports.or") {
+            options.available_package_interfaces = {
+                {
+                    .package_name = "io",
+                    .exported_functions = {
+                        {.name = "console", .return_type = {.name = "Unit"}},
+                    },
+                },
+                {
+                    .package_name = "diagnostics.logger",
+                    .exported_type_declarations = {{.name = "Logger"}},
+                },
+            };
+        }
+        auto backend = pipeline.emit_object(examples / name, options);
         if (backend.has_errors()) {
             std::cerr << "example backend failure: " << name << "\n" << backend.error_text;
         }

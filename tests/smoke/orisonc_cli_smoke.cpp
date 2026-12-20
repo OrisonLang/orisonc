@@ -1830,7 +1830,35 @@ int main() {
     }
 
     auto executable = std::filesystem::current_path().parent_path() / "tools" / "orisonc" / "orisonc";
-    auto command = executable.string() + " --parse " + path.string();
+    auto logger_interface_path = smoke_temp_root / "diagnostics_logger.opi";
+    {
+        std::ofstream output(logger_interface_path);
+        output << "orison-package-interface 1\n";
+        output << "package diagnostics.logger\n";
+        output << "type record Logger 0\n";
+    }
+    auto errors_interface_path = smoke_temp_root / "demo_errors.opi";
+    {
+        std::ofstream output(errors_interface_path);
+        output << "orison-package-interface 1\n";
+        output << "package demo.errors\n";
+        output << "type choice IOError 0\n";
+        output << "variant IOError Unknown 0\n";
+        output << "type choice ParseError 0\n";
+        output << "variant ParseError Unknown 0\n";
+    }
+    auto io_interface_path = smoke_temp_root / "demo_io.opi";
+    {
+        std::ofstream output(io_interface_path);
+        output << "orison-package-interface 1\n";
+        output << "package demo.io\n";
+        output << "type record FileReader 0\n";
+    }
+    auto command = executable.string() +
+        " --package-interface " + logger_interface_path.string() +
+        " --package-interface " + errors_interface_path.string() +
+        " --package-interface " + io_interface_path.string() +
+        " --parse " + path.string();
     auto output = read_command_output(command);
 
     assert(output.find("parsed ") != std::string::npos);

@@ -2005,6 +2005,25 @@ auto main() -> int {
         ) != std::string::npos
     );
 
+    auto missing_direct_import_path = smoke_temp_root / "missing_direct_import.or";
+    {
+        std::ofstream output(missing_direct_import_path);
+        output << "package demo.missingimport\n";
+        output << "import\n";
+        output << "    Missing from external.absent\n";
+        output << "function main() -> UInt32\n";
+        output << "    0 as UInt32\n";
+    }
+    auto missing_direct_import = pipeline.emit_object(missing_direct_import_path);
+    assert(missing_direct_import.has_errors());
+    assert(missing_direct_import.ir_text.empty());
+    assert(
+        missing_direct_import.error_text.find(
+            "missing_direct_import.or:3: error: package interface for import "
+            "'external.absent::Missing' is unavailable"
+        ) != std::string::npos
+    );
+
     auto imported_type_arity_success_path = smoke_temp_root / "imported_type_arity_success.or";
     {
         std::ofstream output(imported_type_arity_success_path);

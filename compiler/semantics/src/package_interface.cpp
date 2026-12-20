@@ -1639,6 +1639,54 @@ auto resolve_imported_type_declarations(
     return imported_declarations;
 }
 
+auto validate_package_imports(
+    syntax::ModuleSyntax const& module,
+    std::vector<PackageInterface> const& package_interfaces
+) -> PackageImportValidationResult {
+    for (auto const& import : module.imports) {
+        auto package_interface = std::ranges::find_if(
+            package_interfaces,
+            [&](PackageInterface const& candidate) {
+                return candidate.package_name == import.from_package;
+            }
+        );
+        if (package_interface == package_interfaces.end()) {
+            return PackageImportValidationResult {
+                .error_line = import.line,
+                .error_message = "package interface for import '" + import.from_package +
+                    "::" + import.name + "' is unavailable",
+            };
+        }
+        auto const exports_name =
+            std::ranges::any_of(
+                package_interface->exported_type_declarations,
+                [&](PackageTypeDeclaration const& declaration) {
+                    return declaration.name == import.name;
+                }
+            ) ||
+            std::ranges::any_of(
+                package_interface->exported_functions,
+                [&](PackageFunctionDeclaration const& declaration) {
+                    return declaration.name == import.name;
+                }
+            ) ||
+            std::ranges::any_of(
+                package_interface->exported_constants,
+                [&](PackageConstantDeclaration const& declaration) {
+                    return declaration.name == import.name;
+                }
+            );
+        if (!exports_name) {
+            return PackageImportValidationResult {
+                .error_line = import.line,
+                .error_message = "import '" + import.from_package + "::" + import.name +
+                    "' is unavailable from package interface metadata",
+            };
+        }
+    }
+    return {};
+}
+
 auto resolve_imported_aggregate_declarations(
     syntax::ModuleSyntax const& module,
     std::vector<PackageInterface> const& package_interfaces

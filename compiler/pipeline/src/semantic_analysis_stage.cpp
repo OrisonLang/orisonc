@@ -26,6 +26,19 @@ auto run_semantic_analysis_stage(
     }
     collect_link_libraries(result.parse_result.module, result.link_libraries);
 
+    auto import_validation = semantics::validate_package_imports(
+        result.parse_result.module,
+        options.available_package_interfaces
+    );
+    if (import_validation.has_error()) {
+        auto const diagnostic_line = import_validation.error_line == 0
+            ? std::size_t {1}
+            : import_validation.error_line;
+        result.error_text = result.source_file->path().string() + ":" +
+            std::to_string(diagnostic_line) + ": error: " + import_validation.error_message + "\n";
+        return result;
+    }
+
     auto semantic_analysis_options = options.semantic_analysis;
     auto resolved_imported_declarations = semantics::resolve_imported_type_declarations(
         result.parse_result.module,
