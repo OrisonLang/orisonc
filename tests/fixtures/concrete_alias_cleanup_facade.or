@@ -1,0 +1,18 @@
+package external.concretealiascleanup
+
+import
+    Payload from external.cleanupsource
+    make_payload from external.cleanupsource
+
+public record Envelope<Value>
+    public payload: Value
+
+public type PayloadEnvelope = Envelope<Payload>
+
+public function make_payload_envelope(value: UInt32) -> PayloadEnvelope
+    let envelope: PayloadEnvelope = Envelope(make_payload(value))
+    envelope
+
+public function exercise_payload_envelope_cleanup(value: UInt32) -> UInt32
+    let envelope: PayloadEnvelope = make_payload_envelope(value)
+    0 as UInt32

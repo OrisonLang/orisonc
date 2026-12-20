@@ -797,6 +797,14 @@ auto owned_cleanup_type_requires_dynamic_array_deallocation(
     if (depth > 16) {
         return false;
     }
+    auto const alias = context.type_aliases.find(std::string {source_type_name});
+    if (alias != context.type_aliases.end() && alias->second != source_type_name) {
+        return owned_cleanup_type_requires_dynamic_array_deallocation(
+            alias->second,
+            context,
+            depth + 1
+        );
+    }
     if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
         return true;
     }
@@ -5450,6 +5458,43 @@ auto emit_module(
         result.diagnostics,
         result.dynamic_array_construction_plans
     );
+    auto const authorized_cleanup_requires_dynamic_array_deallocation = std::ranges::any_of(
+        result.semantic_owned_cleanup_lowering_authorizations,
+        [&](semantics::OwnedCleanupLoweringAuthorization const& authorization) {
+            return authorization.authorized &&
+                owned_cleanup_type_requires_dynamic_array_deallocation(
+                    authorization.site.source_type_name,
+                    context
+                );
+        }
+    );
+    auto const concrete_alias_requires_dynamic_array_deallocation = std::ranges::any_of(
+        context.type_aliases,
+        [&](auto const& alias) {
+            return owned_cleanup_type_requires_dynamic_array_deallocation(alias.first, context);
+        }
+    );
+    auto const aggregate_layout_requires_dynamic_array_deallocation =
+        std::ranges::any_of(
+            context.records,
+            [&](auto const& record) {
+                return owned_cleanup_type_requires_dynamic_array_deallocation(record.first, context);
+            }
+        ) ||
+        std::ranges::any_of(
+            context.choices,
+            [&](auto const& choice) {
+                return owned_cleanup_type_requires_dynamic_array_deallocation(choice.first, context);
+            }
+        );
+    if (authorized_cleanup_requires_dynamic_array_deallocation ||
+        concrete_alias_requires_dynamic_array_deallocation ||
+        aggregate_layout_requires_dynamic_array_deallocation) {
+        push_dynamic_array_runtime_operation_once(
+            result.dynamic_array_runtime_operations,
+            DynamicArrayRuntimeOperation::deallocate
+        );
+    }
     if (result.has_errors()) {
         return result;
     }

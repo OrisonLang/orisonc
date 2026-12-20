@@ -188,6 +188,10 @@ source-level pointer or cleanup operation is exposed.
 Shared record receiver calls also use an addressable pointer ABI. Named and projected values borrow existing storage;
 temporary or pre-lowered aggregate values use call-duration temporary storage. Shared semantic access remains
 read-only, and no copied record acquires cleanup responsibility.
+Concrete imported aliases with package-qualified owned aggregate arguments retain their recursively materialized
+layouts across producer, facade, and consumer modules. Inline structural cleanup follows those layouts without adding
+an alias-specific cleanup ABI. Runtime dependency discovery also follows lowered aliases, records, and choices, so a
+module declares dynamic-array deallocation whenever an available aggregate layout can emit that cleanup call.
 
 ## Follow-up work
 
