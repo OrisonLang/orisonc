@@ -659,6 +659,11 @@ analysis, and lowering components.
 - Imported choice layouts participate in dynamic-array runtime operation discovery. A consumer that receives an
   imported choice with a `DynamicArray<T>` payload therefore declares and invokes descriptor deallocation even when
   the consumer contains no local dynamic-array construction.
+- Package-interface format `1` records producer-authorized compiler-owned cleanup symbols. Explicit type imports
+  localize those capabilities for semantic authorization, while lowering calls the producer symbol without emitting
+  a duplicate definition. Export and parse paths require the deterministic package-and-type symbol rather than
+  accepting arbitrary ABI names. This permits imported choices carrying `DynamicArray<Record>` payloads to clean each
+  active element before descriptor deallocation.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

@@ -334,8 +334,8 @@ auto authorized_choice_payload_element_owned_cleanup_symbol_name(
     for (auto const& authorization : options.semantic_owned_cleanup_lowering_authorizations) {
         if (authorization.authorized &&
             authorization.site.source_type_name == action.source_type_name &&
-            authorization.site.abi_symbol_name == action.symbol_name) {
-            return action.symbol_name;
+            !authorization.site.abi_symbol_name.empty()) {
+            return authorization.site.abi_symbol_name;
         }
     }
     return std::nullopt;

@@ -1,10 +1,13 @@
 package external.ownedchoice
 
+public record Payload
+    public value: UInt32
+
 public choice BufferChoice
-    Ready(values: DynamicArray<UInt32>)
+    Ready(values: DynamicArray<Payload>)
     Empty
 
 public function make_buffer(value: UInt32) -> BufferChoice
-    var values: DynamicArray<UInt32> = DynamicArray()
-    values.push(value)
+    var values: DynamicArray<Payload> = DynamicArray()
+    values.push(Payload(value))
     Ready(values)

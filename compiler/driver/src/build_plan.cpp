@@ -584,6 +584,39 @@ auto compile_build_plan(
         }
     }
 
+    for (auto const& package_name : reachable_packages) {
+        auto parsed_module = parsed_modules.find(package_name);
+        if (parsed_module == parsed_modules.end()) {
+            continue;
+        }
+        auto options = base_options;
+        options.available_package_interfaces = package_interfaces;
+        auto analysis = pipeline::CompilePipeline {}.analyze(
+            parsed_module->second.source_path,
+            options
+        );
+        if (analysis.has_errors()) {
+            return CompileResult {
+                .exit_code = 1,
+                .stderr_text = std::move(analysis.error_text),
+            };
+        }
+        auto enriched_interface = semantics::build_package_interface(
+            analysis.parse_result.module,
+            analysis.semantic_owned_cleanup_lowering_authorizations
+        );
+        parsed_module->second.package_interface = enriched_interface;
+        auto available_interface = std::ranges::find_if(
+            package_interfaces,
+            [&](semantics::PackageInterface const& candidate) {
+                return candidate.package_name == package_name;
+            }
+        );
+        if (available_interface != package_interfaces.end()) {
+            *available_interface = std::move(enriched_interface);
+        }
+    }
+
     auto specialization_requests = base_options.generic_function_specialization_requests;
     auto request_state = semantics::serialize_generic_function_specialization_requests(
         specialization_requests

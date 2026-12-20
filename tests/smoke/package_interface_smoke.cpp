@@ -238,6 +238,57 @@ int main() {
     assert(parsed.package_interface->exported_functions.front().is_unsafe);
     assert(parsed.package_interface->exported_functions.front().where_constraints.size() == 1);
     assert(parsed.package_interface->exported_constants.size() == 2);
+    auto const pair_cleanup_symbol = orison::semantics::owned_cleanup_abi_symbol_name(
+        producer.package_name,
+        "Pair<UInt32,UInt64>"
+    );
+    auto cleanup_package_interface = orison::semantics::build_package_interface(
+        producer,
+        {
+            orison::semantics::OwnedCleanupLoweringAuthorization {
+                .site = {
+                    .source_type_name = "Pair<UInt32,UInt64>",
+                    .abi_symbol_name = pair_cleanup_symbol,
+                    .owner_name = "items.element",
+                },
+                .semantic_resolved = true,
+                .compiler_intrinsic_owned_cleanup = true,
+                .authorized = true,
+            },
+        }
+    );
+    assert(cleanup_package_interface.exported_owned_cleanups.size() == 1);
+    assert(
+        cleanup_package_interface.exported_owned_cleanups.front().source_type_name ==
+        "Pair<UInt32,UInt64>"
+    );
+    auto cleanup_interface_text = orison::semantics::serialize_package_interface(
+        cleanup_package_interface
+    );
+    assert(
+        cleanup_interface_text.find(
+            "cleanup Pair<UInt32,UInt64> " + pair_cleanup_symbol + "\n"
+        ) != std::string::npos
+    );
+    auto parsed_cleanup_interface = orison::semantics::parse_package_interface(
+        cleanup_interface_text
+    );
+    assert(!parsed_cleanup_interface.has_error());
+    assert(parsed_cleanup_interface.package_interface.has_value());
+    assert(parsed_cleanup_interface.package_interface->exported_owned_cleanups.size() == 1);
+    auto cleanup_consumer = orison::syntax::ModuleSyntax {};
+    cleanup_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Pair",
+        .alias = "ExternalPair",
+        .from_package = "external.types",
+    });
+    auto imported_cleanups = orison::semantics::resolve_imported_owned_cleanup_declarations(
+        cleanup_consumer,
+        {*parsed_cleanup_interface.package_interface}
+    );
+    assert(imported_cleanups.size() == 1);
+    assert(imported_cleanups.front().local_source_type_name == "ExternalPair<UInt32,UInt64>");
+    assert(imported_cleanups.front().abi_symbol_name == pair_cleanup_symbol);
     auto imported_constant = orison::semantics::ImportedConstantDeclaration {
         .package_name = "external.types",
         .declaration_name = "ANSWER",
@@ -314,6 +365,39 @@ int main() {
         "constant ANSWER UInt32 UInt32\n"
     );
     assert(invalid_constant.has_error());
+    auto duplicate_cleanup = orison::semantics::parse_package_interface(
+        "orison-package-interface 1\n"
+        "package external.cleanup\n"
+        "type record Payload 0\n"
+        "cleanup Payload __orison_owned_cleanup.Payload.external.cleanup\n"
+        "cleanup Payload __orison_owned_cleanup.Payload.external.cleanup\n"
+    );
+    assert(duplicate_cleanup.has_error());
+    assert(
+        duplicate_cleanup.error_message ==
+        "invalid package interface cleanup declaration at line 5"
+    );
+    auto invalid_cleanup_symbol = orison::semantics::parse_package_interface(
+        "orison-package-interface 1\n"
+        "package external.cleanup\n"
+        "type record Payload 0\n"
+        "cleanup Payload arbitrary_symbol\n"
+    );
+    assert(invalid_cleanup_symbol.has_error());
+    assert(
+        invalid_cleanup_symbol.error_message ==
+        "invalid package interface cleanup declaration at line 4"
+    );
+    auto unknown_cleanup_type = orison::semantics::parse_package_interface(
+        "orison-package-interface 1\n"
+        "package external.cleanup\n"
+        "cleanup Missing __orison_owned_cleanup.Missing.external.cleanup\n"
+    );
+    assert(unknown_cleanup_type.has_error());
+    assert(
+        unknown_cleanup_type.error_message ==
+        "invalid package interface cleanup declaration at line 3"
+    );
     assert(invalid_constant.error_message == "invalid package interface constant declaration at line 3");
 
     auto specialization_requests = std::vector<orison::semantics::GenericFunctionSpecializationRequest> {

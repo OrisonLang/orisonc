@@ -1,5 +1,7 @@
 #include "orison/semantics/package_interface.hpp"
 
+#include "orison/semantics/drop_model.hpp"
+
 #include <algorithm>
 #include <charconv>
 #include <sstream>
@@ -619,7 +621,10 @@ void localize_imported_constant_expression(
 
 }  // namespace
 
-auto build_package_interface(syntax::ModuleSyntax const& module) -> PackageInterface {
+auto build_package_interface(
+    syntax::ModuleSyntax const& module,
+    std::vector<OwnedCleanupLoweringAuthorization> const& owned_cleanup_authorizations
+) -> PackageInterface {
     auto package_interface = PackageInterface {.package_name = module.package_name};
 
     for (auto const& type_alias : module.type_aliases) {
@@ -724,7 +729,46 @@ auto build_package_interface(syntax::ModuleSyntax const& module) -> PackageInter
         });
     }
 
+    for (auto const& authorization : owned_cleanup_authorizations) {
+        if (!authorization.authorized || authorization.site.source_type_name.empty() ||
+            authorization.site.abi_symbol_name.empty()) {
+            continue;
+        }
+        auto const expected_symbol = owned_cleanup_abi_symbol_name(
+            module.package_name,
+            authorization.site.source_type_name
+        );
+        if (authorization.site.abi_symbol_name != expected_symbol) {
+            continue;
+        }
+        auto const generic_start = authorization.site.source_type_name.find('<');
+        auto const base_name = authorization.site.source_type_name.substr(0, generic_start);
+        auto const exported_type = std::ranges::find_if(
+            package_interface.exported_type_declarations,
+            [&](PackageTypeDeclaration const& declaration) {
+                return declaration.name == base_name;
+            }
+        );
+        if (exported_type == package_interface.exported_type_declarations.end() ||
+            std::ranges::any_of(
+                package_interface.exported_owned_cleanups,
+                [&](PackageOwnedCleanupDeclaration const& declaration) {
+                    return declaration.source_type_name == authorization.site.source_type_name;
+                }
+            )) {
+            continue;
+        }
+        package_interface.exported_owned_cleanups.push_back(PackageOwnedCleanupDeclaration {
+            .source_type_name = authorization.site.source_type_name,
+            .abi_symbol_name = authorization.site.abi_symbol_name,
+        });
+    }
+
     return package_interface;
+}
+
+auto build_package_interface(syntax::ModuleSyntax const& module) -> PackageInterface {
+    return build_package_interface(module, {});
 }
 
 auto serialize_package_interface(PackageInterface const& package_interface) -> std::string {
@@ -745,6 +789,8 @@ auto serialize_package_interface(PackageInterface const& package_interface) -> s
     std::ranges::sort(functions, {}, &PackageFunctionDeclaration::name);
     auto constants = package_interface.exported_constants;
     std::ranges::sort(constants, {}, &PackageConstantDeclaration::name);
+    auto owned_cleanups = package_interface.exported_owned_cleanups;
+    std::ranges::sort(owned_cleanups, {}, &PackageOwnedCleanupDeclaration::source_type_name);
 
     auto output = std::ostringstream {};
     output << "orison-package-interface " << package_interface_format_version << '\n';
@@ -794,6 +840,10 @@ auto serialize_package_interface(PackageInterface const& package_interface) -> s
     for (auto const& constant : constants) {
         output << "constant " << constant.name << ' ' << render_type(constant.type) << ' '
                << render_type_identity(constant.type_identity) << ' ' << constant.initializer_text << '\n';
+    }
+    for (auto const& cleanup : owned_cleanups) {
+        output << "cleanup " << cleanup.source_type_name << ' '
+               << cleanup.abi_symbol_name << '\n';
     }
     for (auto const& function : functions) {
         output << "function " << function.name << ' ' << function.generic_parameters.size();
@@ -853,6 +903,7 @@ auto parse_package_interface(std::string_view text) -> PackageInterfaceParseResu
     auto exported_names = std::unordered_set<std::string> {};
     auto exported_function_names = std::unordered_set<std::string> {};
     auto exported_constant_names = std::unordered_set<std::string> {};
+    auto exported_cleanup_types = std::unordered_set<std::string> {};
     auto line_number = std::size_t {2};
     while (std::getline(input, line)) {
         ++line_number;
@@ -1027,6 +1078,33 @@ auto parse_package_interface(std::string_view text) -> PackageInterfaceParseResu
             constant.type = std::move(*type);
             constant.type_identity = std::move(*identity);
             result.exported_constants.push_back(std::move(constant));
+            continue;
+        }
+
+        if (record_kind == "cleanup") {
+            auto cleanup = PackageOwnedCleanupDeclaration {};
+            if (!(declaration_line >> cleanup.source_type_name >> cleanup.abi_symbol_name) ||
+                declaration_line >> extra || cleanup.source_type_name.empty() ||
+                cleanup.abi_symbol_name.empty()) {
+                return parse_error(
+                    "invalid package interface cleanup declaration at line " +
+                    std::to_string(line_number)
+                );
+            }
+            auto const generic_start = cleanup.source_type_name.find('<');
+            auto const base_name = cleanup.source_type_name.substr(0, generic_start);
+            if (!exported_names.contains(base_name) ||
+                cleanup.abi_symbol_name != owned_cleanup_abi_symbol_name(
+                    result.package_name,
+                    cleanup.source_type_name
+                ) ||
+                !exported_cleanup_types.insert(cleanup.source_type_name).second) {
+                return parse_error(
+                    "invalid package interface cleanup declaration at line " +
+                    std::to_string(line_number)
+                );
+            }
+            result.exported_owned_cleanups.push_back(std::move(cleanup));
             continue;
         }
 
@@ -1473,6 +1551,49 @@ auto resolve_imported_constant_declarations(
             .type = std::move(localized_type),
             .initializer_text = render_constant_expression(parsed->initializer),
         });
+    }
+    return imported_declarations;
+}
+
+auto resolve_imported_owned_cleanup_declarations(
+    syntax::ModuleSyntax const& module,
+    std::vector<PackageInterface> const& package_interfaces
+) -> std::vector<ImportedOwnedCleanupDeclaration> {
+    auto imported_declarations = std::vector<ImportedOwnedCleanupDeclaration> {};
+    for (auto const& import : module.imports) {
+        auto package_interface = std::ranges::find_if(
+            package_interfaces,
+            [&](PackageInterface const& candidate) {
+                return candidate.package_name == import.from_package;
+            }
+        );
+        if (package_interface == package_interfaces.end()) {
+            continue;
+        }
+        for (auto const& cleanup : package_interface->exported_owned_cleanups) {
+            auto const generic_start = cleanup.source_type_name.find('<');
+            auto const base_name = cleanup.source_type_name.substr(0, generic_start);
+            if (base_name != import.name) {
+                continue;
+            }
+            auto local_source_type_name = import.alias.empty() ? import.name : import.alias;
+            if (generic_start != std::string::npos) {
+                local_source_type_name += cleanup.source_type_name.substr(generic_start);
+            }
+            if (std::ranges::any_of(
+                    imported_declarations,
+                    [&](ImportedOwnedCleanupDeclaration const& declaration) {
+                        return declaration.local_source_type_name == local_source_type_name &&
+                            declaration.abi_symbol_name == cleanup.abi_symbol_name;
+                    }
+                )) {
+                continue;
+            }
+            imported_declarations.push_back(ImportedOwnedCleanupDeclaration {
+                .local_source_type_name = std::move(local_source_type_name),
+                .abi_symbol_name = cleanup.abi_symbol_name,
+            });
+        }
     }
     return imported_declarations;
 }

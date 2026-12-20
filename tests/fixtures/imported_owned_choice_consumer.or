@@ -1,6 +1,7 @@
 package tests.importedownedchoice
 
 import
+    Payload from external.ownedchoice
     BufferChoice as ExternalBufferChoice from external.ownedchoice
     make_buffer from external.ownedchoice
 

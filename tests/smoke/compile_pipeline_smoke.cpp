@@ -2303,9 +2303,22 @@ auto main() -> int {
             "ptr sret({ i32, { ptr, i64, i64 } }) %__orison_return, i32 %value)"
         ) != std::string::npos
     );
+    assert(
+        imported_owned_choice_producer.ir_text.find(
+            "define void @__orison_owned_cleanup.Payload.external.ownedchoice(ptr %value)"
+        ) != std::string::npos
+    );
 
     auto const imported_owned_choice_interface_text = orison::semantics::serialize_package_interface(
-        orison::semantics::build_package_interface(imported_owned_choice_producer.parse_result.module)
+        orison::semantics::build_package_interface(
+            imported_owned_choice_producer.parse_result.module,
+            imported_owned_choice_producer.semantic_owned_cleanup_lowering_authorizations
+        )
+    );
+    assert(
+        imported_owned_choice_interface_text.find(
+            "cleanup Payload __orison_owned_cleanup.Payload.external.ownedchoice\n"
+        ) != std::string::npos
     );
     auto imported_owned_choice_interface = orison::semantics::parse_package_interface(
         imported_owned_choice_interface_text
@@ -2322,6 +2335,22 @@ auto main() -> int {
     );
     assert(!imported_owned_choice_consumer.has_errors());
     assert(!imported_owned_choice_consumer.object_bytes.empty());
+    auto imported_payload_cleanup_authorization = std::ranges::find_if(
+        imported_owned_choice_consumer.semantic_owned_cleanup_lowering_authorizations,
+        [](orison::semantics::OwnedCleanupLoweringAuthorization const& authorization) {
+            return authorization.site.source_type_name == "Payload";
+        }
+    );
+    assert(
+        imported_payload_cleanup_authorization !=
+        imported_owned_choice_consumer.semantic_owned_cleanup_lowering_authorizations.end()
+    );
+    assert(imported_payload_cleanup_authorization->authorized);
+    assert(imported_payload_cleanup_authorization->compiler_intrinsic_owned_cleanup);
+    assert(
+        imported_payload_cleanup_authorization->site.abi_symbol_name ==
+        "__orison_owned_cleanup.Payload.external.ownedchoice"
+    );
     assert(
         imported_owned_choice_consumer.ir_text.find(
             "declare void @__orison_fn.external.ownedchoice.make_buffer("
@@ -2334,14 +2363,23 @@ auto main() -> int {
             "ptr sret({ i32, { ptr, i64, i64 } })"
         ) != std::string::npos
     );
+    assert(
+        imported_owned_choice_consumer.ir_text.find(
+            "declare void @__orison_owned_cleanup.Payload.external.ownedchoice(ptr)"
+        ) != std::string::npos
+    );
     auto const imported_choice_tag_guard = imported_owned_choice_consumer.ir_text.find(
         "icmp eq i32"
+    );
+    auto const imported_choice_payload_cleanup = imported_owned_choice_consumer.ir_text.find(
+        "call void @__orison_owned_cleanup.Payload.external.ownedchoice"
     );
     auto const imported_choice_payload_deallocation = imported_owned_choice_consumer.ir_text.find(
         "call void @__orison_dynamic_array_deallocate"
     );
     assert(imported_choice_tag_guard != std::string::npos);
-    assert(imported_choice_payload_deallocation > imported_choice_tag_guard);
+    assert(imported_choice_payload_cleanup > imported_choice_tag_guard);
+    assert(imported_choice_payload_deallocation > imported_choice_payload_cleanup);
 
     auto imported_owned_choice_object_images = std::array<std::string_view, 2> {
         imported_owned_choice_producer.object_bytes,

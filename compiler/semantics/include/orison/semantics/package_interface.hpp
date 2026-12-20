@@ -10,6 +10,8 @@
 
 namespace orison::semantics {
 
+struct OwnedCleanupLoweringAuthorization;
+
 enum class PackageTypeDeclarationKind {
     type_alias,
     record,
@@ -55,11 +57,17 @@ struct PackageConstantDeclaration {
     std::string initializer_text;
 };
 
+struct PackageOwnedCleanupDeclaration {
+    std::string source_type_name;
+    std::string abi_symbol_name;
+};
+
 struct PackageInterface {
     std::string package_name;
     std::vector<PackageTypeDeclaration> exported_type_declarations;
     std::vector<PackageFunctionDeclaration> exported_functions;
     std::vector<PackageConstantDeclaration> exported_constants;
+    std::vector<PackageOwnedCleanupDeclaration> exported_owned_cleanups;
 };
 
 struct PackageInterfaceParseResult {
@@ -99,6 +107,11 @@ struct ImportedConstantDeclaration {
     std::string initializer_text;
 };
 
+struct ImportedOwnedCleanupDeclaration {
+    std::string local_source_type_name;
+    std::string abi_symbol_name;
+};
+
 struct GenericFunctionSpecializationRequest {
     std::string package_name;
     std::string declaration_name;
@@ -116,6 +129,11 @@ struct GenericFunctionSpecializationRequestParseResult {
 };
 
 auto build_package_interface(syntax::ModuleSyntax const& module) -> PackageInterface;
+
+auto build_package_interface(
+    syntax::ModuleSyntax const& module,
+    std::vector<OwnedCleanupLoweringAuthorization> const& owned_cleanup_authorizations
+) -> PackageInterface;
 
 auto serialize_package_interface(PackageInterface const& package_interface) -> std::string;
 
@@ -147,6 +165,11 @@ auto resolve_imported_constant_declarations(
     syntax::ModuleSyntax const& module,
     std::vector<PackageInterface> const& package_interfaces
 ) -> std::vector<ImportedConstantDeclaration>;
+
+auto resolve_imported_owned_cleanup_declarations(
+    syntax::ModuleSyntax const& module,
+    std::vector<PackageInterface> const& package_interfaces
+) -> std::vector<ImportedOwnedCleanupDeclaration>;
 
 auto materialize_imported_constant(
     ImportedConstantDeclaration const& declaration

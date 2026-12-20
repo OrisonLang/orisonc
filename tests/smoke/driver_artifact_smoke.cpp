@@ -574,6 +574,72 @@ auto main() -> int {
     assert_success_with_empty_stdout(maybe_unit_generic_plan_result);
     assert(std::system(maybe_unit_generic_plan_executable_path.string().c_str()) == 0);
 
+    auto owned_choice_producer_path = smoke_temp_root / "owned choice producer.or";
+    write_fixture(
+        owned_choice_producer_path,
+        "external.ownedchoice",
+        {
+            "public record Payload",
+            "    public value: UInt32",
+            "public choice BufferChoice",
+            "    Ready(values: DynamicArray<Payload>)",
+            "    Empty",
+            "public function make_buffer(value: UInt32) -> BufferChoice",
+            "    var values: DynamicArray<Payload> = DynamicArray()",
+            "    values.push(Payload(value))",
+            "    Ready(values)",
+        }
+    );
+    auto owned_choice_interface_path = smoke_temp_root / "owned_choice_producer.opi";
+    auto owned_choice_interface_result = run_emit_package_interface(
+        app,
+        owned_choice_producer_path,
+        owned_choice_interface_path
+    );
+    assert_success_with_empty_stdout(owned_choice_interface_result);
+    {
+        auto input = std::ifstream(owned_choice_interface_path);
+        auto contents = std::string(
+            std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>()
+        );
+        assert(
+            contents.find(
+                "cleanup Payload __orison_owned_cleanup.Payload.external.ownedchoice\n"
+            ) != std::string::npos
+        );
+    }
+    auto owned_choice_consumer_path = smoke_temp_root / "owned choice consumer.or";
+    write_fixture(
+        owned_choice_consumer_path,
+        "demo.ownedchoiceconsumer",
+        {
+            "import",
+            "    Payload from external.ownedchoice",
+            "    BufferChoice as ExternalBufferChoice from external.ownedchoice",
+            "    make_buffer from external.ownedchoice",
+            "function main() -> UInt32",
+            "    let result: ExternalBufferChoice = make_buffer(42 as UInt32)",
+            "    0 as UInt32",
+        }
+    );
+    auto owned_choice_plan_path = smoke_temp_root / "owned_choice.obp";
+    {
+        auto output = std::ofstream(owned_choice_plan_path);
+        output << "orison-build-plan 1\n";
+        output << "entry demo.ownedchoiceconsumer\n";
+        output << "module external.ownedchoice owned choice producer.or\n";
+        output << "module demo.ownedchoiceconsumer owned choice consumer.or\n";
+    }
+    auto owned_choice_plan_executable_path = smoke_temp_root / "owned_choice_consumer";
+    auto owned_choice_plan_result = run_build_plan(
+        app,
+        owned_choice_plan_path,
+        owned_choice_plan_executable_path
+    );
+    assert_success_with_empty_stdout(owned_choice_plan_result);
+    assert(std::system(owned_choice_plan_executable_path.string().c_str()) == 0);
+
     auto generic_producer_path = smoke_temp_root / "generic producer.or";
     write_fixture(
         generic_producer_path,

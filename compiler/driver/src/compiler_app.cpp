@@ -1511,7 +1511,10 @@ auto CompilerApp::run(std::span<char const* const> args) const -> CompileResult 
             };
         }
         output << semantics::serialize_package_interface(
-            semantics::build_package_interface(result.parse_result.module)
+            semantics::build_package_interface(
+                result.parse_result.module,
+                result.semantic_owned_cleanup_lowering_authorizations
+            )
         );
         output.close();
         if (!output) {
