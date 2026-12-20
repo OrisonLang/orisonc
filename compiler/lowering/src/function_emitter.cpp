@@ -673,11 +673,21 @@ auto owned_cleanup_symbol_available(
     LlvmIrEmissionOptions const& options
 ) -> std::optional<std::string> {
     auto symbol_name = semantics::owned_cleanup_abi_symbol_name(package_name, source_type_name);
-    if (std::ranges::find(options.owned_cleanup_definition_symbols, symbol_name) ==
+    if (std::ranges::find(options.owned_cleanup_definition_symbols, symbol_name) !=
         options.owned_cleanup_definition_symbols.end()) {
-        return std::nullopt;
+        return symbol_name;
     }
-    return symbol_name;
+    auto const external_authorization = std::ranges::find_if(
+        options.semantic_owned_cleanup_lowering_authorizations,
+        [&](semantics::OwnedCleanupLoweringAuthorization const& authorization) {
+            return authorization.authorized &&
+                authorization.site.source_type_name == source_type_name &&
+                !authorization.site.abi_symbol_name.empty();
+        }
+    );
+    return external_authorization == options.semantic_owned_cleanup_lowering_authorizations.end()
+        ? std::nullopt
+        : std::optional<std::string> {external_authorization->site.abi_symbol_name};
 }
 
 auto owner_has_runtime_indexed_cleanup_plan(

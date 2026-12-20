@@ -2393,6 +2393,94 @@ auto main() -> int {
     assert(!imported_owned_choice_link.has_errors());
     assert(std::system(imported_owned_choice_executable.string().c_str()) == 0);
 
+    auto transitive_cleanup_producer = pipeline.emit_object(
+        fixtures / "transitive_cleanup_producer.or"
+    );
+    assert(!transitive_cleanup_producer.has_errors());
+    assert(
+        transitive_cleanup_producer.ir_text.find(
+            "define void @__orison_owned_cleanup.Payload.external.cleanupsource(ptr %value)"
+        ) != std::string::npos
+    );
+    auto transitive_cleanup_producer_interface = orison::semantics::build_package_interface(
+        transitive_cleanup_producer.parse_result.module,
+        transitive_cleanup_producer.semantic_owned_cleanup_lowering_authorizations
+    );
+    assert(transitive_cleanup_producer_interface.exported_owned_cleanups.size() == 1);
+
+    auto transitive_cleanup_facade_options = orison::pipeline::production_compile_pipeline_options();
+    transitive_cleanup_facade_options.available_package_interfaces = {
+        transitive_cleanup_producer_interface,
+    };
+    auto transitive_cleanup_facade = pipeline.emit_object(
+        fixtures / "transitive_cleanup_facade.or",
+        transitive_cleanup_facade_options
+    );
+    assert(!transitive_cleanup_facade.has_errors());
+    assert(
+        transitive_cleanup_facade.ir_text.find(
+            "define void @__orison_owned_cleanup.Envelope.external.cleanupfacade(ptr %value)"
+        ) != std::string::npos
+    );
+    assert(
+        transitive_cleanup_facade.ir_text.find(
+            "call void @__orison_owned_cleanup.Payload.external.cleanupsource"
+        ) != std::string::npos
+    );
+    assert(
+        transitive_cleanup_facade.ir_text.find(
+            "declare void @__orison_owned_cleanup.Payload.external.cleanupsource(ptr)"
+        ) != std::string::npos
+    );
+    assert(
+        transitive_cleanup_facade.ir_text.find(
+            "define void @__orison_owned_cleanup.Payload.external.cleanupfacade"
+        ) == std::string::npos
+    );
+    auto transitive_cleanup_facade_interface = orison::semantics::build_package_interface(
+        transitive_cleanup_facade.parse_result.module,
+        transitive_cleanup_facade.semantic_owned_cleanup_lowering_authorizations
+    );
+    assert(transitive_cleanup_facade_interface.exported_owned_cleanups.size() == 1);
+    assert(
+        transitive_cleanup_facade_interface.exported_owned_cleanups.front().source_type_name ==
+        "Envelope"
+    );
+
+    auto transitive_cleanup_consumer_options = orison::pipeline::production_compile_pipeline_options();
+    transitive_cleanup_consumer_options.available_package_interfaces = {
+        transitive_cleanup_producer_interface,
+        transitive_cleanup_facade_interface,
+    };
+    auto transitive_cleanup_consumer = pipeline.emit_object(
+        fixtures / "transitive_cleanup_consumer.or",
+        transitive_cleanup_consumer_options
+    );
+    assert(!transitive_cleanup_consumer.has_errors());
+    assert(
+        transitive_cleanup_consumer.ir_text.find(
+            "call void @__orison_owned_cleanup.Envelope.external.cleanupfacade"
+        ) != std::string::npos
+    );
+    assert(
+        transitive_cleanup_consumer.ir_text.find(
+            "define void @__orison_owned_cleanup.Envelope.tests.transitivecleanup"
+        ) == std::string::npos
+    );
+
+    auto transitive_cleanup_object_images = std::array<std::string_view, 3> {
+        transitive_cleanup_producer.object_bytes,
+        transitive_cleanup_facade.object_bytes,
+        transitive_cleanup_consumer.object_bytes,
+    };
+    auto transitive_cleanup_executable = smoke_temp_root / "transitive_cleanup_consumer";
+    auto transitive_cleanup_link = orison::link::HostLinker {}.link(
+        transitive_cleanup_object_images,
+        transitive_cleanup_executable
+    );
+    assert(!transitive_cleanup_link.has_errors());
+    assert(std::system(transitive_cleanup_executable.string().c_str()) == 0);
+
     auto first_collision_producer_path = smoke_temp_root / "first_collision_producer.or";
     {
         std::ofstream output(first_collision_producer_path);

@@ -1,0 +1,15 @@
+package external.cleanupfacade
+
+import
+    Payload from external.cleanupsource
+    make_payload from external.cleanupsource
+
+public record Envelope
+    public payload: Payload
+
+public function make_envelope(value: UInt32) -> Envelope
+    Envelope(make_payload(value))
+
+public function exercise_envelope_cleanup(value: UInt32) -> UInt32
+    let envelope: Envelope = make_envelope(value)
+    0 as UInt32

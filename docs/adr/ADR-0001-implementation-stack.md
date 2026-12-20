@@ -664,6 +664,10 @@ analysis, and lowering components.
   a duplicate definition. Export and parse paths require the deterministic package-and-type symbol rather than
   accepting arbitrary ABI names. This permits imported choices carrying `DynamicArray<Record>` payloads to clean each
   active element before descriptor deallocation.
+- Public aggregate field identities recursively supply dependent record and choice layouts to lowering without adding
+  source-visible imports. An imported cleanup authorization may satisfy a field dependency in a local aggregate
+  cleanup body, but only the package that declares the field type emits its cleanup definition. A consumer therefore
+  calls its facade's aggregate cleanup, and that facade calls the original producer cleanup symbol.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

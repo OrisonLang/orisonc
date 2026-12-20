@@ -640,6 +640,71 @@ auto main() -> int {
     assert_success_with_empty_stdout(owned_choice_plan_result);
     assert(std::system(owned_choice_plan_executable_path.string().c_str()) == 0);
 
+    auto transitive_cleanup_producer_path = smoke_temp_root / "transitive_cleanup_producer.or";
+    write_fixture(
+        transitive_cleanup_producer_path,
+        "external.cleanupsource",
+        {
+            "public record Payload",
+            "    public values: DynamicArray<UInt32>",
+            "public function make_payload(value: UInt32) -> Payload",
+            "    var values: DynamicArray<UInt32> = DynamicArray()",
+            "    values.push(value)",
+            "    Payload(values)",
+            "public function exercise_payload_cleanup(value: UInt32) -> UInt32",
+            "    let payload: Payload = make_payload(value)",
+            "    0 as UInt32",
+        }
+    );
+    auto transitive_cleanup_facade_path = smoke_temp_root / "transitive_cleanup_facade.or";
+    write_fixture(
+        transitive_cleanup_facade_path,
+        "external.cleanupfacade",
+        {
+            "import",
+            "    Payload from external.cleanupsource",
+            "    make_payload from external.cleanupsource",
+            "public record Envelope",
+            "    public payload: Payload",
+            "public function make_envelope(value: UInt32) -> Envelope",
+            "    Envelope(make_payload(value))",
+            "public function exercise_envelope_cleanup(value: UInt32) -> UInt32",
+            "    let envelope: Envelope = make_envelope(value)",
+            "    0 as UInt32",
+        }
+    );
+    auto transitive_cleanup_consumer_path = smoke_temp_root / "transitive_cleanup_consumer.or";
+    write_fixture(
+        transitive_cleanup_consumer_path,
+        "demo.transitivecleanup",
+        {
+            "import",
+            "    Envelope from external.cleanupfacade",
+            "    make_envelope from external.cleanupfacade",
+            "function main() -> UInt32",
+            "    let envelope: Envelope = make_envelope(42 as UInt32)",
+            "    0 as UInt32",
+        }
+    );
+    auto transitive_cleanup_plan_path = smoke_temp_root / "transitive_cleanup.obp";
+    {
+        auto output = std::ofstream(transitive_cleanup_plan_path);
+        output << "orison-build-plan 1\n";
+        output << "entry demo.transitivecleanup\n";
+        output << "module external.cleanupsource transitive_cleanup_producer.or\n";
+        output << "module external.cleanupfacade transitive_cleanup_facade.or\n";
+        output << "module demo.transitivecleanup transitive_cleanup_consumer.or\n";
+    }
+    auto transitive_cleanup_plan_executable_path =
+        smoke_temp_root / "transitive_cleanup_consumer";
+    auto transitive_cleanup_plan_result = run_build_plan(
+        app,
+        transitive_cleanup_plan_path,
+        transitive_cleanup_plan_executable_path
+    );
+    assert_success_with_empty_stdout(transitive_cleanup_plan_result);
+    assert(std::system(transitive_cleanup_plan_executable_path.string().c_str()) == 0);
+
     auto generic_producer_path = smoke_temp_root / "generic producer.or";
     write_fixture(
         generic_producer_path,

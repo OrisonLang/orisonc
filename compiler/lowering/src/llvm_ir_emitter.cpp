@@ -853,6 +853,59 @@ auto recurrent_fixed_array_element_cleanup_types(
     LoweringContext const& context
 ) -> std::vector<std::string>;
 
+auto module_declares_cleanup_type(
+    syntax::ModuleSyntax const& module,
+    std::string_view source_type_name
+) -> bool {
+    auto const generic_start = source_type_name.find('<');
+    auto const base_name = source_type_name.substr(0, generic_start);
+    return std::ranges::any_of(
+               module.records,
+               [&](syntax::RecordSyntax const& record) {
+                   return record.name == base_name;
+               }
+           ) ||
+        std::ranges::any_of(
+               module.choices,
+               [&](syntax::ChoiceSyntax const& choice) {
+                   return choice.name == base_name;
+               }
+           );
+}
+
+void add_authorized_external_cleanup_implementations(
+    syntax::ModuleSyntax const& module,
+    std::vector<semantics::OwnedCleanupLoweringAuthorization> const& authorizations,
+    std::vector<semantics::OwnedCleanupImplementation>& implementations
+) {
+    for (auto const& authorization : authorizations) {
+        if (!authorization.authorized || authorization.site.source_type_name.empty() ||
+            authorization.site.abi_symbol_name.empty() ||
+            module_declares_cleanup_type(module, authorization.site.source_type_name)) {
+            continue;
+        }
+        auto const existing = std::ranges::find_if(
+            implementations,
+            [&](semantics::OwnedCleanupImplementation const& implementation) {
+                return implementation.source_type_name == authorization.site.source_type_name &&
+                    implementation.abi_symbol_name == authorization.site.abi_symbol_name;
+            }
+        );
+        if (existing != implementations.end()) {
+            continue;
+        }
+        implementations.push_back(semantics::OwnedCleanupImplementation {
+            .source_type_name = authorization.site.source_type_name,
+            .abi_symbol_name = authorization.site.abi_symbol_name,
+            .proven = true,
+            .origin = semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic,
+            .body = semantics::OwnedCleanupImplementationBodySummary {
+                .finite = true,
+            },
+        });
+    }
+}
+
 void add_compiler_intrinsic_cleanup_dependency(
     std::string_view source_type_name,
     syntax::ModuleSyntax const& module,
@@ -889,6 +942,7 @@ auto emit_owned_cleanup_definitions(
         compiler_intrinsic_implementations.begin(),
         compiler_intrinsic_implementations.end()
     );
+    add_authorized_external_cleanup_implementations(module, authorizations, implementations);
     auto active_source_types = std::vector<std::string> {};
     for (auto const& implementation : compiler_intrinsic_implementations) {
         add_compiler_intrinsic_cleanup_dependency(
@@ -921,6 +975,18 @@ auto emit_owned_cleanup_definitions(
     auto emitted_symbols = collect_owned_cleanup_definition_symbols(module, context, authorizations, options);
     for (auto const& declaration : owned_cleanup_declarations) {
         if (!declaration.emit_declaration) {
+            continue;
+        }
+        auto const external_authorization = std::ranges::find_if(
+            authorizations,
+            [&](semantics::OwnedCleanupLoweringAuthorization const& authorization) {
+                return authorization.authorized &&
+                    authorization.site.source_type_name == declaration.source_type_name &&
+                    authorization.site.abi_symbol_name == declaration.symbol_name &&
+                    !module_declares_cleanup_type(module, declaration.source_type_name);
+            }
+        );
+        if (external_authorization != authorizations.end()) {
             continue;
         }
         if (std::ranges::find(emitted_symbols, declaration.symbol_name) != emitted_symbols.end()) {
@@ -1066,6 +1132,9 @@ void add_compiler_intrinsic_cleanup_dependency(
     auto const record = context.records.find(source_type);
     auto const choice = context.choices.find(source_type);
     if (record == context.records.end() && choice == context.choices.end()) {
+        return;
+    }
+    if (!module_declares_cleanup_type(module, source_type)) {
         return;
     }
     if (choice != context.choices.end() &&

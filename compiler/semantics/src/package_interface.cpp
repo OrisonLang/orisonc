@@ -584,6 +584,169 @@ auto localize_imported_type(
     return type;
 }
 
+auto localize_type_identity(
+    syntax::TypeSyntax type,
+    GenericSpecializationTypeIdentity const& identity,
+    syntax::ModuleSyntax const& module
+) -> syntax::TypeSyntax {
+    auto imported_type = std::ranges::find_if(
+        module.imports,
+        [&](syntax::ImportSyntax const& import) {
+            return import.from_package == identity.package_name &&
+                import.name == identity.declaration_name;
+        }
+    );
+    if (imported_type != module.imports.end() && !imported_type->alias.empty()) {
+        type.name = imported_type->alias;
+    } else if (!identity.package_name.empty()) {
+        type.name = identity.declaration_name;
+    }
+    auto const argument_count = std::min(
+        type.generic_arguments.size(),
+        identity.generic_arguments.size()
+    );
+    for (auto index = std::size_t {0}; index < argument_count; ++index) {
+        type.generic_arguments[index] = localize_type_identity(
+            std::move(type.generic_arguments[index]),
+            identity.generic_arguments[index],
+            module
+        );
+    }
+    return type;
+}
+
+auto imported_dependency_local_name(
+    GenericSpecializationTypeIdentity const& identity,
+    syntax::ModuleSyntax const& module
+) -> std::string {
+    auto imported_type = std::ranges::find_if(
+        module.imports,
+        [&](syntax::ImportSyntax const& import) {
+            return import.from_package == identity.package_name &&
+                import.name == identity.declaration_name;
+        }
+    );
+    return imported_type != module.imports.end() && !imported_type->alias.empty()
+        ? imported_type->alias
+        : identity.declaration_name;
+}
+
+void append_imported_aggregate_dependency(
+    GenericSpecializationTypeIdentity const& identity,
+    syntax::ModuleSyntax const& module,
+    std::vector<PackageInterface> const& package_interfaces,
+    ImportedAggregateDeclarations& imported_declarations
+) {
+    for (auto const& argument : identity.generic_arguments) {
+        append_imported_aggregate_dependency(
+            argument,
+            module,
+            package_interfaces,
+            imported_declarations
+        );
+    }
+    if (identity.package_name.empty() || identity.declaration_name.empty()) {
+        return;
+    }
+    auto package_interface = std::ranges::find_if(
+        package_interfaces,
+        [&](PackageInterface const& candidate) {
+            return candidate.package_name == identity.package_name;
+        }
+    );
+    if (package_interface == package_interfaces.end()) {
+        return;
+    }
+    auto declaration = std::ranges::find_if(
+        package_interface->exported_type_declarations,
+        [&](PackageTypeDeclaration const& candidate) {
+            return candidate.name == identity.declaration_name;
+        }
+    );
+    if (declaration == package_interface->exported_type_declarations.end()) {
+        return;
+    }
+    auto const local_name = imported_dependency_local_name(identity, module);
+    if (declaration->kind == PackageTypeDeclarationKind::record) {
+        if (std::ranges::any_of(
+                imported_declarations.records,
+                [&](syntax::RecordSyntax const& record) {
+                    return record.name == local_name;
+                }
+            )) {
+            return;
+        }
+        auto fields = declaration->public_record_fields;
+        for (auto index = std::size_t {0};
+             index < fields.size() && index < declaration->public_record_field_type_identities.size();
+             ++index) {
+            fields[index].type = localize_type_identity(
+                std::move(fields[index].type),
+                declaration->public_record_field_type_identities[index],
+                module
+            );
+        }
+        imported_declarations.records.push_back(syntax::RecordSyntax {
+            .visibility = syntax::Visibility::public_visibility,
+            .name = local_name,
+            .generic_parameters = declaration->generic_parameters,
+            .fields = std::move(fields),
+        });
+        for (auto const& field_identity : declaration->public_record_field_type_identities) {
+            append_imported_aggregate_dependency(
+                field_identity,
+                module,
+                package_interfaces,
+                imported_declarations
+            );
+        }
+        return;
+    }
+    if (declaration->kind != PackageTypeDeclarationKind::choice ||
+        std::ranges::any_of(
+            imported_declarations.choices,
+            [&](syntax::ChoiceSyntax const& choice) {
+                return choice.name == local_name;
+            }
+        )) {
+        return;
+    }
+    auto variants = declaration->choice_variants;
+    for (auto variant_index = std::size_t {0};
+         variant_index < variants.size() &&
+         variant_index < declaration->choice_variant_payload_type_identities.size();
+         ++variant_index) {
+        auto const& payload_identities =
+            declaration->choice_variant_payload_type_identities[variant_index];
+        for (auto payload_index = std::size_t {0};
+             payload_index < variants[variant_index].payloads.size() &&
+             payload_index < payload_identities.size();
+             ++payload_index) {
+            variants[variant_index].payloads[payload_index].type = localize_type_identity(
+                std::move(variants[variant_index].payloads[payload_index].type),
+                payload_identities[payload_index],
+                module
+            );
+        }
+    }
+    imported_declarations.choices.push_back(syntax::ChoiceSyntax {
+        .visibility = syntax::Visibility::public_visibility,
+        .name = local_name,
+        .generic_parameters = declaration->generic_parameters,
+        .variants = std::move(variants),
+    });
+    for (auto const& variant_identities : declaration->choice_variant_payload_type_identities) {
+        for (auto const& payload_identity : variant_identities) {
+            append_imported_aggregate_dependency(
+                payload_identity,
+                module,
+                package_interfaces,
+                imported_declarations
+            );
+        }
+    }
+}
+
 void localize_imported_constant_expression(
     syntax::ExpressionSyntax& expression,
     syntax::ModuleSyntax const& module,
@@ -1423,19 +1586,68 @@ auto resolve_imported_aggregate_declarations(
                 break;
             }
             if (resolved.declaration->kind == PackageTypeDeclarationKind::record) {
+                auto fields = resolved.declaration->public_record_fields;
+                for (auto index = std::size_t {0};
+                     index < fields.size() &&
+                     index < resolved.declaration->public_record_field_type_identities.size();
+                     ++index) {
+                    fields[index].type = localize_type_identity(
+                        std::move(fields[index].type),
+                        resolved.declaration->public_record_field_type_identities[index],
+                        module
+                    );
+                }
                 imported_declarations.records.push_back(syntax::RecordSyntax {
                     .visibility = syntax::Visibility::public_visibility,
                     .name = local_name,
                     .generic_parameters = resolved.declaration->generic_parameters,
-                    .fields = resolved.declaration->public_record_fields,
+                    .fields = std::move(fields),
                 });
+                for (auto const& field_identity :
+                     resolved.declaration->public_record_field_type_identities) {
+                    append_imported_aggregate_dependency(
+                        field_identity,
+                        module,
+                        package_interfaces,
+                        imported_declarations
+                    );
+                }
             } else if (resolved.declaration->kind == PackageTypeDeclarationKind::choice) {
+                auto variants = resolved.declaration->choice_variants;
+                for (auto variant_index = std::size_t {0};
+                     variant_index < variants.size() && variant_index <
+                         resolved.declaration->choice_variant_payload_type_identities.size();
+                     ++variant_index) {
+                    auto const& payload_identities =
+                        resolved.declaration->choice_variant_payload_type_identities[variant_index];
+                    for (auto payload_index = std::size_t {0};
+                         payload_index < variants[variant_index].payloads.size() &&
+                         payload_index < payload_identities.size();
+                         ++payload_index) {
+                        variants[variant_index].payloads[payload_index].type = localize_type_identity(
+                            std::move(variants[variant_index].payloads[payload_index].type),
+                            payload_identities[payload_index],
+                            module
+                        );
+                    }
+                }
                 imported_declarations.choices.push_back(syntax::ChoiceSyntax {
                     .visibility = syntax::Visibility::public_visibility,
                     .name = local_name,
                     .generic_parameters = resolved.declaration->generic_parameters,
-                    .variants = resolved.declaration->choice_variants,
+                    .variants = std::move(variants),
                 });
+                for (auto const& variant_identities :
+                     resolved.declaration->choice_variant_payload_type_identities) {
+                    for (auto const& payload_identity : variant_identities) {
+                        append_imported_aggregate_dependency(
+                            payload_identity,
+                            module,
+                            package_interfaces,
+                            imported_declarations
+                        );
+                    }
+                }
             }
             break;
         }

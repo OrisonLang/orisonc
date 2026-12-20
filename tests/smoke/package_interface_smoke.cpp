@@ -289,6 +289,59 @@ int main() {
     assert(imported_cleanups.size() == 1);
     assert(imported_cleanups.front().local_source_type_name == "ExternalPair<UInt32,UInt64>");
     assert(imported_cleanups.front().abi_symbol_name == pair_cleanup_symbol);
+    auto dependency_producer = orison::syntax::ModuleSyntax {};
+    dependency_producer.package_name = "external.cleanupsource";
+    dependency_producer.records.push_back(orison::syntax::RecordSyntax {
+        .visibility = orison::syntax::Visibility::public_visibility,
+        .name = "Payload",
+        .fields = {
+            orison::syntax::FieldSyntax {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "values",
+                .type = {
+                    .name = "DynamicArray",
+                    .generic_arguments = {{.name = "UInt32"}},
+                },
+            },
+        },
+    });
+    auto dependency_producer_interface = orison::semantics::build_package_interface(
+        dependency_producer
+    );
+    auto dependency_facade = orison::syntax::ModuleSyntax {};
+    dependency_facade.package_name = "external.cleanupfacade";
+    dependency_facade.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Payload",
+        .from_package = "external.cleanupsource",
+    });
+    dependency_facade.records.push_back(orison::syntax::RecordSyntax {
+        .visibility = orison::syntax::Visibility::public_visibility,
+        .name = "Envelope",
+        .fields = {
+            orison::syntax::FieldSyntax {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "payload",
+                .type = {.name = "Payload"},
+            },
+        },
+    });
+    auto dependency_facade_interface = orison::semantics::build_package_interface(
+        dependency_facade
+    );
+    auto dependency_consumer = orison::syntax::ModuleSyntax {};
+    dependency_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Envelope",
+        .from_package = "external.cleanupfacade",
+    });
+    auto imported_dependencies = orison::semantics::resolve_imported_aggregate_declarations(
+        dependency_consumer,
+        {dependency_producer_interface, dependency_facade_interface}
+    );
+    assert(imported_dependencies.records.size() == 2);
+    assert(imported_dependencies.records[0].name == "Envelope");
+    assert(imported_dependencies.records[0].fields[0].type.name == "Payload");
+    assert(imported_dependencies.records[1].name == "Payload");
+    assert(imported_dependencies.records[1].fields[0].type.name == "DynamicArray");
     auto imported_constant = orison::semantics::ImportedConstantDeclaration {
         .package_name = "external.types",
         .declaration_name = "ANSWER",
@@ -633,14 +686,27 @@ int main() {
         consumer,
         available_interfaces
     );
-    assert(imported_aggregates.records.size() == 2);
+    assert(imported_aggregates.records.size() == 3);
     assert(imported_aggregates.records.front().name == "ExternalPair");
     assert(imported_aggregates.records.front().generic_parameters == std::vector<std::string>({"Left", "Right"}));
     assert(imported_aggregates.records.front().fields.size() == 2);
     assert(imported_aggregates.records.front().fields.front().name == "first");
-    assert(imported_aggregates.records[1].name == "ExternalSharedDetail");
-    assert(imported_aggregates.records[1].fields.size() == 1);
-    assert(imported_aggregates.records[1].fields.front().name == "value");
+    auto hidden_detail = std::ranges::find_if(
+        imported_aggregates.records,
+        [](orison::syntax::RecordSyntax const& record) {
+            return record.name == "Detail";
+        }
+    );
+    assert(hidden_detail != imported_aggregates.records.end());
+    auto explicit_detail = std::ranges::find_if(
+        imported_aggregates.records,
+        [](orison::syntax::RecordSyntax const& record) {
+            return record.name == "ExternalSharedDetail";
+        }
+    );
+    assert(explicit_detail != imported_aggregates.records.end());
+    assert(explicit_detail->fields.size() == 1);
+    assert(explicit_detail->fields.front().name == "value");
     assert(imported_aggregates.choices.size() == 1);
     assert(imported_aggregates.choices.front().name == "ExternalResult");
     assert(imported_aggregates.choices.front().variants.size() == 2);

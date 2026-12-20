@@ -1,0 +1,9 @@
+package tests.transitivecleanup
+
+import
+    Envelope from external.cleanupfacade
+    make_envelope from external.cleanupfacade
+
+function main() -> UInt32
+    let envelope: Envelope = make_envelope(42 as UInt32)
+    0 as UInt32
