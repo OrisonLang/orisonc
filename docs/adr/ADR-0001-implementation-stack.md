@@ -668,6 +668,9 @@ analysis, and lowering components.
   source-visible imports. An imported cleanup authorization may satisfy a field dependency in a local aggregate
   cleanup body, but only the package that declares the field type emits its cleanup definition. A consumer therefore
   calls its facade's aggregate cleanup, and that facade calls the original producer cleanup symbol.
+- Transitive aggregate dependencies without an explicit source import use lowering-only names containing a hexadecimal
+  encoding of the declaring package identity. Explicit imports retain their source name or alias. This keeps equally
+  named dependencies from separate packages distinct after LLVM identifier sanitization without adding surface syntax.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

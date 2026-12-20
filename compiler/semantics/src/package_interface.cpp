@@ -584,6 +584,18 @@ auto localize_imported_type(
     return type;
 }
 
+auto lowering_dependency_name(GenericSpecializationTypeIdentity const& identity) -> std::string {
+    constexpr auto hex_digits = std::string_view {"0123456789abcdef"};
+    auto encoded_package = std::string {};
+    encoded_package.reserve(identity.package_name.size() * 2);
+    for (auto character : identity.package_name) {
+        auto const byte = static_cast<unsigned char>(character);
+        encoded_package.push_back(hex_digits[byte >> 4]);
+        encoded_package.push_back(hex_digits[byte & 0x0f]);
+    }
+    return "__orison_dependency_" + encoded_package + "_" + identity.declaration_name;
+}
+
 auto localize_type_identity(
     syntax::TypeSyntax type,
     GenericSpecializationTypeIdentity const& identity,
@@ -596,10 +608,10 @@ auto localize_type_identity(
                 import.name == identity.declaration_name;
         }
     );
-    if (imported_type != module.imports.end() && !imported_type->alias.empty()) {
-        type.name = imported_type->alias;
+    if (imported_type != module.imports.end()) {
+        type.name = imported_type->alias.empty() ? imported_type->name : imported_type->alias;
     } else if (!identity.package_name.empty()) {
-        type.name = identity.declaration_name;
+        type.name = lowering_dependency_name(identity);
     }
     auto const argument_count = std::min(
         type.generic_arguments.size(),
@@ -626,9 +638,10 @@ auto imported_dependency_local_name(
                 import.name == identity.declaration_name;
         }
     );
-    return imported_type != module.imports.end() && !imported_type->alias.empty()
-        ? imported_type->alias
-        : identity.declaration_name;
+    if (imported_type != module.imports.end()) {
+        return imported_type->alias.empty() ? imported_type->name : imported_type->alias;
+    }
+    return lowering_dependency_name(identity);
 }
 
 void append_imported_aggregate_dependency(

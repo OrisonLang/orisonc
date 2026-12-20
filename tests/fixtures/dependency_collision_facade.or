@@ -1,0 +1,18 @@
+package external.collisionfacade
+
+import
+    Payload as LeftPayload from external.collisionleft
+    make_left from external.collisionleft
+    Payload as RightPayload from external.collisionright
+    make_right from external.collisionright
+
+public record Envelope
+    public left: LeftPayload
+    public right: RightPayload
+
+public function make_envelope(left: UInt32, right: UInt64) -> Envelope
+    Envelope(make_left(left), make_right(right))
+
+public function exercise_envelope_cleanup(left: UInt32, right: UInt64) -> UInt32
+    let envelope: Envelope = make_envelope(left, right)
+    0 as UInt32

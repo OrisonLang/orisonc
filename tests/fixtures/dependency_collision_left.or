@@ -1,0 +1,13 @@
+package external.collisionleft
+
+public record Payload
+    public values: DynamicArray<UInt32>
+
+public function make_left(value: UInt32) -> Payload
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    Payload(values)
+
+public function exercise_left_cleanup(value: UInt32) -> UInt32
+    let payload: Payload = make_left(value)
+    0 as UInt32

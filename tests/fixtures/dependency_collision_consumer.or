@@ -1,0 +1,9 @@
+package tests.dependencycollision
+
+import
+    Envelope from external.collisionfacade
+    make_envelope from external.collisionfacade
+
+function main() -> UInt32
+    let envelope: Envelope = make_envelope(42 as UInt32, 84 as UInt64)
+    0 as UInt32

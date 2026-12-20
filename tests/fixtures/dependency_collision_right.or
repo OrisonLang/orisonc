@@ -1,0 +1,13 @@
+package external.collisionright
+
+public record Payload
+    public values: DynamicArray<UInt64>
+
+public function make_right(value: UInt64) -> Payload
+    var values: DynamicArray<UInt64> = DynamicArray()
+    values.push(value)
+    Payload(values)
+
+public function exercise_right_cleanup(value: UInt64) -> UInt32
+    let payload: Payload = make_right(value)
+    0 as UInt32

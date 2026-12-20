@@ -2481,6 +2481,95 @@ auto main() -> int {
     assert(!transitive_cleanup_link.has_errors());
     assert(std::system(transitive_cleanup_executable.string().c_str()) == 0);
 
+    auto dependency_collision_left = pipeline.emit_object(fixtures / "dependency_collision_left.or");
+    auto dependency_collision_right = pipeline.emit_object(fixtures / "dependency_collision_right.or");
+    assert(!dependency_collision_left.has_errors());
+    assert(!dependency_collision_right.has_errors());
+    auto dependency_collision_left_interface = orison::semantics::build_package_interface(
+        dependency_collision_left.parse_result.module,
+        dependency_collision_left.semantic_owned_cleanup_lowering_authorizations
+    );
+    auto dependency_collision_right_interface = orison::semantics::build_package_interface(
+        dependency_collision_right.parse_result.module,
+        dependency_collision_right.semantic_owned_cleanup_lowering_authorizations
+    );
+
+    auto dependency_collision_facade_options = orison::pipeline::production_compile_pipeline_options();
+    dependency_collision_facade_options.available_package_interfaces = {
+        dependency_collision_left_interface,
+        dependency_collision_right_interface,
+    };
+    auto dependency_collision_facade = pipeline.emit_object(
+        fixtures / "dependency_collision_facade.or",
+        dependency_collision_facade_options
+    );
+    assert(!dependency_collision_facade.has_errors());
+    assert(
+        dependency_collision_facade.ir_text.find(
+            "call void @__orison_owned_cleanup.Payload.external.collisionleft"
+        ) != std::string::npos
+    );
+    assert(
+        dependency_collision_facade.ir_text.find(
+            "call void @__orison_owned_cleanup.Payload.external.collisionright"
+        ) != std::string::npos
+    );
+    auto dependency_collision_facade_interface = orison::semantics::build_package_interface(
+        dependency_collision_facade.parse_result.module,
+        dependency_collision_facade.semantic_owned_cleanup_lowering_authorizations
+    );
+
+    auto dependency_collision_consumer_options = orison::pipeline::production_compile_pipeline_options();
+    dependency_collision_consumer_options.available_package_interfaces = {
+        dependency_collision_left_interface,
+        dependency_collision_right_interface,
+        dependency_collision_facade_interface,
+    };
+    auto dependency_collision_consumer = pipeline.emit_object(
+        fixtures / "dependency_collision_consumer.or",
+        dependency_collision_consumer_options
+    );
+    assert(!dependency_collision_consumer.has_errors());
+    auto dependency_collision_imported_aggregates =
+        orison::semantics::resolve_imported_aggregate_declarations(
+            dependency_collision_consumer.parse_result.module,
+            dependency_collision_consumer_options.available_package_interfaces
+        );
+    assert(dependency_collision_imported_aggregates.records.size() == 3);
+    assert(
+        dependency_collision_imported_aggregates.records[1].name !=
+        dependency_collision_imported_aggregates.records[2].name
+    );
+    assert(
+        dependency_collision_consumer.ir_text.find(
+            "%record." + dependency_collision_imported_aggregates.records[1].name + " = type"
+        ) != std::string::npos
+    );
+    assert(
+        dependency_collision_consumer.ir_text.find(
+            "%record." + dependency_collision_imported_aggregates.records[2].name + " = type"
+        ) != std::string::npos
+    );
+    assert(
+        dependency_collision_consumer.ir_text.find(
+            "call void @__orison_owned_cleanup.Envelope.external.collisionfacade"
+        ) != std::string::npos
+    );
+
+    auto dependency_collision_object_images = std::array<std::string_view, 4> {
+        dependency_collision_left.object_bytes,
+        dependency_collision_right.object_bytes,
+        dependency_collision_facade.object_bytes,
+        dependency_collision_consumer.object_bytes,
+    };
+    auto dependency_collision_executable = smoke_temp_root / "dependency_collision_consumer";
+    auto dependency_collision_link = orison::link::HostLinker {}.link(
+        dependency_collision_object_images,
+        dependency_collision_executable
+    );
+    assert(!dependency_collision_link.has_errors());
+    assert(std::system(dependency_collision_executable.string().c_str()) == 0);
+
     auto first_collision_producer_path = smoke_temp_root / "first_collision_producer.or";
     {
         std::ofstream output(first_collision_producer_path);

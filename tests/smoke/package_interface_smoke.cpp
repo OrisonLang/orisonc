@@ -339,9 +339,68 @@ int main() {
     );
     assert(imported_dependencies.records.size() == 2);
     assert(imported_dependencies.records[0].name == "Envelope");
-    assert(imported_dependencies.records[0].fields[0].type.name == "Payload");
-    assert(imported_dependencies.records[1].name == "Payload");
+    assert(imported_dependencies.records[1].name.starts_with("__orison_dependency_"));
+    assert(
+        imported_dependencies.records[0].fields[0].type.name ==
+        imported_dependencies.records[1].name
+    );
     assert(imported_dependencies.records[1].fields[0].type.name == "DynamicArray");
+
+    auto collision_left_interface = dependency_producer_interface;
+    collision_left_interface.package_name = "external.collisionleft";
+    auto collision_right_interface = dependency_producer_interface;
+    collision_right_interface.package_name = "external.collisionright";
+    auto collision_facade = orison::syntax::ModuleSyntax {};
+    collision_facade.package_name = "external.collisionfacade";
+    collision_facade.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Payload",
+        .alias = "LeftPayload",
+        .from_package = "external.collisionleft",
+    });
+    collision_facade.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Payload",
+        .alias = "RightPayload",
+        .from_package = "external.collisionright",
+    });
+    collision_facade.records.push_back(orison::syntax::RecordSyntax {
+        .visibility = orison::syntax::Visibility::public_visibility,
+        .name = "Envelope",
+        .fields = {
+            orison::syntax::FieldSyntax {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "left",
+                .type = {.name = "LeftPayload"},
+            },
+            orison::syntax::FieldSyntax {
+                .visibility = orison::syntax::Visibility::public_visibility,
+                .name = "right",
+                .type = {.name = "RightPayload"},
+            },
+        },
+    });
+    auto collision_facade_interface = orison::semantics::build_package_interface(collision_facade);
+    auto collision_consumer = orison::syntax::ModuleSyntax {};
+    collision_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .name = "Envelope",
+        .from_package = "external.collisionfacade",
+    });
+    auto collision_dependencies = orison::semantics::resolve_imported_aggregate_declarations(
+        collision_consumer,
+        {collision_left_interface, collision_right_interface, collision_facade_interface}
+    );
+    assert(collision_dependencies.records.size() == 3);
+    assert(collision_dependencies.records[0].name == "Envelope");
+    assert(collision_dependencies.records[1].name.starts_with("__orison_dependency_"));
+    assert(collision_dependencies.records[2].name.starts_with("__orison_dependency_"));
+    assert(collision_dependencies.records[1].name != collision_dependencies.records[2].name);
+    assert(
+        collision_dependencies.records[0].fields[0].type.name ==
+        collision_dependencies.records[1].name
+    );
+    assert(
+        collision_dependencies.records[0].fields[1].type.name ==
+        collision_dependencies.records[2].name
+    );
     auto imported_constant = orison::semantics::ImportedConstantDeclaration {
         .package_name = "external.types",
         .declaration_name = "ANSWER",
@@ -694,7 +753,7 @@ int main() {
     auto hidden_detail = std::ranges::find_if(
         imported_aggregates.records,
         [](orison::syntax::RecordSyntax const& record) {
-            return record.name == "Detail";
+            return record.name.starts_with("__orison_dependency_");
         }
     );
     assert(hidden_detail != imported_aggregates.records.end());
