@@ -1957,6 +1957,54 @@ auto main() -> int {
     );
     assert(imported_type_arity.ir_text.empty());
 
+    auto imported_alias_cycle_path = smoke_temp_root / "imported_alias_cycle.or";
+    {
+        std::ofstream output(imported_alias_cycle_path);
+        output << "package demo.aliascycle\n";
+        output << "import\n";
+        output << "    First from external.cyclic\n";
+        output << "function consume(value: First) -> Unit\n";
+        output << "    return\n";
+    }
+    auto imported_alias_cycle_options = orison::pipeline::production_compile_pipeline_options();
+    imported_alias_cycle_options.available_package_interfaces = {
+        {
+            .package_name = "external.cyclic",
+            .exported_type_declarations = {
+                {
+                    .kind = orison::semantics::PackageTypeDeclarationKind::type_alias,
+                    .name = "First",
+                    .aliased_type = orison::syntax::TypeSyntax {.name = "Second"},
+                    .aliased_type_identity = orison::semantics::GenericSpecializationTypeIdentity {
+                        .package_name = "external.cyclic",
+                        .declaration_name = "Second",
+                    },
+                },
+                {
+                    .kind = orison::semantics::PackageTypeDeclarationKind::type_alias,
+                    .name = "Second",
+                    .aliased_type = orison::syntax::TypeSyntax {.name = "First"},
+                    .aliased_type_identity = orison::semantics::GenericSpecializationTypeIdentity {
+                        .package_name = "external.cyclic",
+                        .declaration_name = "First",
+                    },
+                },
+            },
+        },
+    };
+    auto imported_alias_cycle = pipeline.emit_object(
+        imported_alias_cycle_path,
+        imported_alias_cycle_options
+    );
+    assert(imported_alias_cycle.has_errors());
+    assert(imported_alias_cycle.ir_text.empty());
+    assert(
+        imported_alias_cycle.error_text.find(
+            "imported_alias_cycle.or:3: error: imported aggregate alias cycle includes "
+            "'external.cyclic::First'"
+        ) != std::string::npos
+    );
+
     auto imported_type_arity_success_path = smoke_temp_root / "imported_type_arity_success.or";
     {
         std::ofstream output(imported_type_arity_success_path);

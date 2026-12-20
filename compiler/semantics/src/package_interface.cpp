@@ -356,6 +356,7 @@ auto package_interface_type_identity(
 
 struct ResolvedPackageAggregate {
     PackageTypeDeclaration const* declaration = nullptr;
+    std::string error_message;
 };
 
 auto type_from_identity(GenericSpecializationTypeIdentity const& identity) -> syntax::TypeSyntax {
@@ -436,7 +437,12 @@ auto resolve_package_aggregate(
         }
     );
     if (package_interface == package_interfaces.end()) {
-        return {};
+        return identity.package_name.empty()
+            ? ResolvedPackageAggregate {}
+            : ResolvedPackageAggregate {
+                  .error_message = "package interface for imported aggregate alias target '" +
+                      identity.package_name + "::" + identity.declaration_name + "' is unavailable",
+              };
     }
     auto declaration = std::ranges::find_if(
         package_interface->exported_type_declarations,
@@ -445,7 +451,13 @@ auto resolve_package_aggregate(
         }
     );
     if (declaration == package_interface->exported_type_declarations.end()) {
-        return {};
+        return identity.package_name.empty()
+            ? ResolvedPackageAggregate {}
+            : ResolvedPackageAggregate {
+                  .error_message = "imported aggregate alias target '" + identity.package_name +
+                      "::" + identity.declaration_name +
+                      "' is unavailable from package interface metadata",
+              };
     }
     if (declaration->kind == PackageTypeDeclarationKind::record ||
         declaration->kind == PackageTypeDeclarationKind::choice) {
@@ -459,7 +471,9 @@ auto resolve_package_aggregate(
     }
     auto const alias_key = package_interface->package_name + "::" + declaration->name;
     if (std::ranges::find(alias_path, alias_key) != alias_path.end()) {
-        return {};
+        return ResolvedPackageAggregate {
+            .error_message = "imported aggregate alias cycle includes '" + alias_key + "'",
+        };
     }
     alias_path.push_back(alias_key);
     auto const target_identity = declaration->aliased_type_identity.value_or(
@@ -1660,6 +1674,11 @@ auto resolve_imported_aggregate_declarations(
                 : ResolvedPackageAggregate {
                       .declaration = &*declaration,
                   };
+            if (!resolved.error_message.empty()) {
+                imported_declarations.error_line = import.line;
+                imported_declarations.error_message = std::move(resolved.error_message);
+                return imported_declarations;
+            }
             if (resolved.declaration == nullptr) {
                 break;
             }

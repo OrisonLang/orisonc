@@ -676,6 +676,8 @@ analysis, and lowering components.
 - Transitive aggregate resolution fails during semantic analysis when a required declaring package interface or type
   declaration is unavailable. The diagnostic identifies the package-qualified dependency at the originating import;
   LLVM lowering does not run with an incomplete aggregate layout.
+- Imported aggregate aliases distinguish valid non-aggregate targets from resolution failures. Missing target package
+  interfaces, missing target declarations, and alias cycles report at the originating import before LLVM lowering.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

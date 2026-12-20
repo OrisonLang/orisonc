@@ -788,6 +788,7 @@ int main() {
         consumer,
         available_interfaces
     );
+    assert(!imported_aggregates.has_error());
     assert(imported_aggregates.records.size() == 3);
     assert(imported_aggregates.records.front().name == "ExternalPair");
     assert(imported_aggregates.records.front().generic_parameters == std::vector<std::string>({"Left", "Right"}));
@@ -838,6 +839,7 @@ int main() {
     };
     auto cyclic_consumer = orison::syntax::ModuleSyntax {};
     cyclic_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .line = 13,
         .name = "First",
         .from_package = "external.cyclic",
     });
@@ -851,8 +853,60 @@ int main() {
         cyclic_consumer,
         {cyclic_interface}
     );
+    assert(cyclic_aggregates.has_error());
+    assert(cyclic_aggregates.error_line == 13);
+    assert(
+        cyclic_aggregates.error_message ==
+        "imported aggregate alias cycle includes 'external.cyclic::First'"
+    );
     assert(cyclic_aggregates.records.empty());
     assert(cyclic_aggregates.choices.empty());
+
+    auto missing_alias_target_interface = orison::semantics::PackageInterface {
+        .package_name = "external.alias",
+        .exported_type_declarations = {
+            {
+                .kind = orison::semantics::PackageTypeDeclarationKind::type_alias,
+                .name = "PublicPayload",
+                .aliased_type = orison::syntax::TypeSyntax {.name = "Payload"},
+                .aliased_type_identity = orison::semantics::GenericSpecializationTypeIdentity {
+                    .package_name = "external.missing",
+                    .declaration_name = "Payload",
+                },
+            },
+        },
+    };
+    auto missing_alias_target_consumer = orison::syntax::ModuleSyntax {};
+    missing_alias_target_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .line = 17,
+        .name = "PublicPayload",
+        .from_package = "external.alias",
+    });
+    auto missing_alias_target_interface_result =
+        orison::semantics::resolve_imported_aggregate_declarations(
+            missing_alias_target_consumer,
+            {missing_alias_target_interface}
+        );
+    assert(missing_alias_target_interface_result.has_error());
+    assert(missing_alias_target_interface_result.error_line == 17);
+    assert(
+        missing_alias_target_interface_result.error_message ==
+        "package interface for imported aggregate alias target 'external.missing::Payload' is unavailable"
+    );
+    auto missing_alias_target_declaration_result =
+        orison::semantics::resolve_imported_aggregate_declarations(
+            missing_alias_target_consumer,
+            {
+                missing_alias_target_interface,
+                orison::semantics::PackageInterface {.package_name = "external.missing"},
+            }
+        );
+    assert(missing_alias_target_declaration_result.has_error());
+    assert(missing_alias_target_declaration_result.error_line == 17);
+    assert(
+        missing_alias_target_declaration_result.error_message ==
+        "imported aggregate alias target 'external.missing::Payload' is unavailable from package interface metadata"
+    );
 
     auto imported_functions = orison::semantics::resolve_imported_function_declarations(
         consumer,
