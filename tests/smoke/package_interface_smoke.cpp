@@ -330,6 +330,7 @@ int main() {
     );
     auto dependency_consumer = orison::syntax::ModuleSyntax {};
     dependency_consumer.imports.push_back(orison::syntax::ImportSyntax {
+        .line = 7,
         .name = "Envelope",
         .from_package = "external.cleanupfacade",
     });
@@ -345,6 +346,30 @@ int main() {
         imported_dependencies.records[1].name
     );
     assert(imported_dependencies.records[1].fields[0].type.name == "DynamicArray");
+
+    auto missing_dependency = orison::semantics::resolve_imported_aggregate_declarations(
+        dependency_consumer,
+        {dependency_facade_interface}
+    );
+    assert(missing_dependency.has_error());
+    assert(missing_dependency.error_line == 7);
+    assert(
+        missing_dependency.error_message ==
+        "package interface for transitive aggregate dependency 'external.cleanupsource::Payload' is unavailable"
+    );
+    auto incomplete_dependency_interface = dependency_producer_interface;
+    incomplete_dependency_interface.exported_type_declarations.clear();
+    auto missing_dependency_declaration =
+        orison::semantics::resolve_imported_aggregate_declarations(
+            dependency_consumer,
+            {incomplete_dependency_interface, dependency_facade_interface}
+        );
+    assert(missing_dependency_declaration.has_error());
+    assert(missing_dependency_declaration.error_line == 7);
+    assert(
+        missing_dependency_declaration.error_message ==
+        "transitive aggregate dependency 'external.cleanupsource::Payload' is unavailable from package interface metadata"
+    );
 
     auto collision_left_interface = dependency_producer_interface;
     collision_left_interface.package_name = "external.collisionleft";

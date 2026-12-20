@@ -2452,6 +2452,22 @@ auto main() -> int {
         transitive_cleanup_producer_interface,
         transitive_cleanup_facade_interface,
     };
+    auto missing_transitive_interface_options = orison::pipeline::production_compile_pipeline_options();
+    missing_transitive_interface_options.available_package_interfaces = {
+        transitive_cleanup_facade_interface,
+    };
+    auto missing_transitive_interface = pipeline.emit_object(
+        fixtures / "transitive_cleanup_consumer.or",
+        missing_transitive_interface_options
+    );
+    assert(missing_transitive_interface.has_errors());
+    assert(missing_transitive_interface.ir_text.empty());
+    assert(
+        missing_transitive_interface.error_text.find(
+            "transitive_cleanup_consumer.or:4: error: package interface for transitive aggregate dependency "
+            "'external.cleanupsource::Payload' is unavailable"
+        ) != std::string::npos
+    );
     auto transitive_cleanup_consumer = pipeline.emit_object(
         fixtures / "transitive_cleanup_consumer.or",
         transitive_cleanup_consumer_options

@@ -673,6 +673,9 @@ analysis, and lowering components.
   named dependencies from separate packages distinct after LLVM identifier sanitization without adding surface syntax.
   If a source-declared type or explicit import already uses the derived name, lowering selects the first free numeric
   suffix; user declarations remain unchanged and no identifier prefix is reserved from source programs.
+- Transitive aggregate resolution fails during semantic analysis when a required declaring package interface or type
+  declaration is unavailable. The diagnostic identifies the package-qualified dependency at the originating import;
+  LLVM lowering does not run with an incomplete aggregate layout.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

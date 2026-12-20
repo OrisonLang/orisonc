@@ -695,15 +695,23 @@ void append_imported_aggregate_dependency(
     GenericSpecializationTypeIdentity const& identity,
     syntax::ModuleSyntax const& module,
     std::vector<PackageInterface> const& package_interfaces,
-    ImportedAggregateDeclarations& imported_declarations
+    ImportedAggregateDeclarations& imported_declarations,
+    std::size_t diagnostic_line
 ) {
+    if (imported_declarations.has_error()) {
+        return;
+    }
     for (auto const& argument : identity.generic_arguments) {
         append_imported_aggregate_dependency(
             argument,
             module,
             package_interfaces,
-            imported_declarations
+            imported_declarations,
+            diagnostic_line
         );
+    }
+    if (imported_declarations.has_error()) {
+        return;
     }
     if (identity.package_name.empty() || identity.declaration_name.empty()) {
         return;
@@ -715,6 +723,10 @@ void append_imported_aggregate_dependency(
         }
     );
     if (package_interface == package_interfaces.end()) {
+        imported_declarations.error_line = diagnostic_line;
+        imported_declarations.error_message =
+            "package interface for transitive aggregate dependency '" +
+            identity.package_name + "::" + identity.declaration_name + "' is unavailable";
         return;
     }
     auto declaration = std::ranges::find_if(
@@ -724,6 +736,10 @@ void append_imported_aggregate_dependency(
         }
     );
     if (declaration == package_interface->exported_type_declarations.end()) {
+        imported_declarations.error_line = diagnostic_line;
+        imported_declarations.error_message =
+            "transitive aggregate dependency '" + identity.package_name + "::" +
+            identity.declaration_name + "' is unavailable from package interface metadata";
         return;
     }
     auto const local_name = imported_dependency_local_name(identity, module);
@@ -757,7 +773,8 @@ void append_imported_aggregate_dependency(
                 field_identity,
                 module,
                 package_interfaces,
-                imported_declarations
+                imported_declarations,
+                diagnostic_line
             );
         }
         return;
@@ -801,7 +818,8 @@ void append_imported_aggregate_dependency(
                 payload_identity,
                 module,
                 package_interfaces,
-                imported_declarations
+                imported_declarations,
+                diagnostic_line
             );
         }
     }
@@ -1669,8 +1687,12 @@ auto resolve_imported_aggregate_declarations(
                         field_identity,
                         module,
                         package_interfaces,
-                        imported_declarations
+                        imported_declarations,
+                        import.line
                     );
+                    if (imported_declarations.has_error()) {
+                        return imported_declarations;
+                    }
                 }
             } else if (resolved.declaration->kind == PackageTypeDeclarationKind::choice) {
                 auto variants = resolved.declaration->choice_variants;
@@ -1704,8 +1726,12 @@ auto resolve_imported_aggregate_declarations(
                             payload_identity,
                             module,
                             package_interfaces,
-                            imported_declarations
+                            imported_declarations,
+                            import.line
                         );
+                        if (imported_declarations.has_error()) {
+                            return imported_declarations;
+                        }
                     }
                 }
             }

@@ -90,6 +90,12 @@ struct ImportedTypeDeclarationMetadata {
 struct ImportedAggregateDeclarations {
     std::vector<syntax::RecordSyntax> records;
     std::vector<syntax::ChoiceSyntax> choices;
+    std::size_t error_line = 0;
+    std::string error_message;
+
+    auto has_error() const -> bool {
+        return !error_message.empty();
+    }
 };
 
 struct ImportedFunctionDeclaration {

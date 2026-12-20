@@ -47,6 +47,15 @@ auto run_semantic_analysis_stage(
         result.parse_result.module,
         options.available_package_interfaces
     );
+    if (resolved_imported_aggregates.has_error()) {
+        auto const diagnostic_line = resolved_imported_aggregates.error_line == 0
+            ? std::size_t {1}
+            : resolved_imported_aggregates.error_line;
+        result.error_text = result.source_file->path().string() + ":" +
+            std::to_string(diagnostic_line) + ": error: " +
+            resolved_imported_aggregates.error_message + "\n";
+        return result;
+    }
     for (auto const& record : resolved_imported_aggregates.records) {
         auto already_supplied = std::ranges::any_of(
             semantic_analysis_options.imported_record_declarations,
