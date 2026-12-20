@@ -705,6 +705,104 @@ auto main() -> int {
     assert_success_with_empty_stdout(transitive_cleanup_plan_result);
     assert(std::system(transitive_cleanup_plan_executable_path.string().c_str()) == 0);
 
+    auto concrete_alias_cleanup_producer_path = fixtures / "transitive_cleanup_producer.or";
+    auto concrete_alias_cleanup_producer_interface_path =
+        smoke_temp_root / "concrete_alias_cleanup_producer.opi";
+    auto concrete_alias_cleanup_producer_interface_result = run_emit_package_interface(
+        app,
+        concrete_alias_cleanup_producer_path,
+        concrete_alias_cleanup_producer_interface_path
+    );
+    assert_success_with_empty_stdout(concrete_alias_cleanup_producer_interface_result);
+    auto concrete_alias_cleanup_producer_object_path =
+        smoke_temp_root / "concrete_alias_cleanup_producer.o";
+    auto concrete_alias_cleanup_producer_object_result = run_emit_object(
+        app,
+        concrete_alias_cleanup_producer_path,
+        concrete_alias_cleanup_producer_object_path
+    );
+    assert_success_with_empty_stdout(concrete_alias_cleanup_producer_object_result);
+
+    auto concrete_alias_cleanup_facade_path = fixtures / "concrete_alias_cleanup_facade.or";
+    auto concrete_alias_cleanup_facade_interface_path =
+        smoke_temp_root / "concrete_alias_cleanup_facade.opi";
+    auto concrete_alias_cleanup_producer_interface_path_text =
+        concrete_alias_cleanup_producer_interface_path.string();
+    auto concrete_alias_cleanup_facade_path_text = concrete_alias_cleanup_facade_path.string();
+    auto concrete_alias_cleanup_facade_interface_path_text =
+        concrete_alias_cleanup_facade_interface_path.string();
+    std::array<char const*, 7> concrete_alias_cleanup_facade_interface_argv {
+        "orisonc",
+        "--package-interface",
+        concrete_alias_cleanup_producer_interface_path_text.c_str(),
+        "--emit-package-interface",
+        concrete_alias_cleanup_facade_path_text.c_str(),
+        "-o",
+        concrete_alias_cleanup_facade_interface_path_text.c_str(),
+    };
+    auto concrete_alias_cleanup_facade_interface_result = app.run(
+        std::span<char const* const>(
+            concrete_alias_cleanup_facade_interface_argv.data(),
+            concrete_alias_cleanup_facade_interface_argv.size()
+        )
+    );
+    assert_success_with_empty_stdout(concrete_alias_cleanup_facade_interface_result);
+    {
+        auto input = std::ifstream(concrete_alias_cleanup_facade_interface_path);
+        auto contents = std::string(
+            std::istreambuf_iterator<char>(input),
+            std::istreambuf_iterator<char>()
+        );
+        assert(contents.find("type alias PayloadEnvelope 0\n") != std::string::npos);
+        assert(contents.find("alias PayloadEnvelope Envelope<Payload> ") != std::string::npos);
+    }
+
+    auto concrete_alias_cleanup_facade_object_path =
+        smoke_temp_root / "concrete_alias_cleanup_facade.o";
+    auto concrete_alias_cleanup_facade_object_path_text =
+        concrete_alias_cleanup_facade_object_path.string();
+    std::array<char const*, 7> concrete_alias_cleanup_facade_object_argv {
+        "orisonc",
+        "--package-interface",
+        concrete_alias_cleanup_producer_interface_path_text.c_str(),
+        "--emit-object",
+        concrete_alias_cleanup_facade_path_text.c_str(),
+        "-o",
+        concrete_alias_cleanup_facade_object_path_text.c_str(),
+    };
+    auto concrete_alias_cleanup_facade_object_result = app.run(
+        std::span<char const* const>(
+            concrete_alias_cleanup_facade_object_argv.data(),
+            concrete_alias_cleanup_facade_object_argv.size()
+        )
+    );
+    assert_success_with_empty_stdout(concrete_alias_cleanup_facade_object_result);
+
+    auto concrete_alias_cleanup_consumer_path = fixtures / "concrete_alias_cleanup_consumer.or";
+    auto concrete_alias_cleanup_prebuilt_plan_path =
+        smoke_temp_root / "concrete_alias_cleanup_prebuilt.obp";
+    {
+        auto output = std::ofstream(concrete_alias_cleanup_prebuilt_plan_path);
+        output << "orison-build-plan 1\n";
+        output << "entry tests.concretealiascleanup\n";
+        output << "interface external.cleanupsource concrete_alias_cleanup_producer.opi\n";
+        output << "object external.cleanupsource concrete_alias_cleanup_producer.o\n";
+        output << "interface external.concretealiascleanup concrete_alias_cleanup_facade.opi\n";
+        output << "object external.concretealiascleanup concrete_alias_cleanup_facade.o\n";
+        output << "depends external.concretealiascleanup external.cleanupsource\n";
+        output << "module tests.concretealiascleanup "
+               << concrete_alias_cleanup_consumer_path.string() << "\n";
+    }
+    auto concrete_alias_cleanup_prebuilt_executable_path =
+        smoke_temp_root / "concrete_alias_cleanup_prebuilt_consumer";
+    auto concrete_alias_cleanup_prebuilt_plan_result = run_build_plan(
+        app,
+        concrete_alias_cleanup_prebuilt_plan_path,
+        concrete_alias_cleanup_prebuilt_executable_path
+    );
+    assert_success_with_empty_stdout(concrete_alias_cleanup_prebuilt_plan_result);
+    assert(std::system(concrete_alias_cleanup_prebuilt_executable_path.string().c_str()) == 0);
+
     auto generic_producer_path = smoke_temp_root / "generic producer.or";
     write_fixture(
         generic_producer_path,

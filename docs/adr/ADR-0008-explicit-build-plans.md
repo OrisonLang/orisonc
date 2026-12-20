@@ -58,6 +58,10 @@ Producer-owned aliases of `Maybe<Unit>` can drive concrete generic specializatio
 producer alias identity, producer and consumer symbols agree on the package-qualified specialization name, and the
 specialized parameter and return ABI remains tag-only `i1`. Build-plan fixed-point discovery produces the same result
 as explicit package-interface and specialization-request routing.
+Prebuilt producer and facade packages preserve a public concrete alias whose generic argument is a package-qualified
+owned aggregate. The serialized facade interface reconstructs the concrete layout for a source-built consumer, while
+the explicit facade dependency selects the producer object. Linked execution retains automatic nested dynamic-array
+cleanup without adding an alias-specific cleanup ABI.
 
 ## Follow-up work
 
