@@ -401,6 +401,24 @@ int main() {
         collision_dependencies.records[0].fields[1].type.name ==
         collision_dependencies.records[2].name
     );
+    auto const colliding_dependency_name = collision_dependencies.records[1].name;
+    collision_consumer.records.push_back(orison::syntax::RecordSyntax {
+        .name = colliding_dependency_name,
+    });
+    collision_consumer.records.push_back(orison::syntax::RecordSyntax {
+        .name = colliding_dependency_name + "_1",
+    });
+    auto collision_safe_dependencies = orison::semantics::resolve_imported_aggregate_declarations(
+        collision_consumer,
+        {collision_left_interface, collision_right_interface, collision_facade_interface}
+    );
+    assert(collision_safe_dependencies.records.size() == 3);
+    assert(collision_safe_dependencies.records[1].name == colliding_dependency_name + "_2");
+    assert(
+        collision_safe_dependencies.records[0].fields[0].type.name ==
+        collision_safe_dependencies.records[1].name
+    );
+    assert(collision_safe_dependencies.records[2].name == collision_dependencies.records[2].name);
     auto imported_constant = orison::semantics::ImportedConstantDeclaration {
         .package_name = "external.types",
         .declaration_name = "ANSWER",

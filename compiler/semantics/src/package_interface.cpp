@@ -584,7 +584,48 @@ auto localize_imported_type(
     return type;
 }
 
-auto lowering_dependency_name(GenericSpecializationTypeIdentity const& identity) -> std::string {
+auto module_uses_type_name(
+    syntax::ModuleSyntax const& module,
+    std::string_view name
+) -> bool {
+    auto const imported_name_used = std::ranges::any_of(
+        module.imports,
+        [&](syntax::ImportSyntax const& import) {
+            auto const local_name = import.alias.empty() ? import.name : import.alias;
+            return local_name == name;
+        }
+    );
+    return imported_name_used ||
+        std::ranges::any_of(
+            module.type_aliases,
+            [&](syntax::TypeAliasSyntax const& alias) {
+                return alias.name == name;
+            }
+        ) ||
+        std::ranges::any_of(
+            module.records,
+            [&](syntax::RecordSyntax const& record) {
+                return record.name == name;
+            }
+        ) ||
+        std::ranges::any_of(
+            module.choices,
+            [&](syntax::ChoiceSyntax const& choice) {
+                return choice.name == name;
+            }
+        ) ||
+        std::ranges::any_of(
+            module.interfaces,
+            [&](syntax::InterfaceSyntax const& interface_declaration) {
+                return interface_declaration.name == name;
+            }
+        );
+}
+
+auto lowering_dependency_name(
+    GenericSpecializationTypeIdentity const& identity,
+    syntax::ModuleSyntax const& module
+) -> std::string {
     constexpr auto hex_digits = std::string_view {"0123456789abcdef"};
     auto encoded_package = std::string {};
     encoded_package.reserve(identity.package_name.size() * 2);
@@ -593,7 +634,13 @@ auto lowering_dependency_name(GenericSpecializationTypeIdentity const& identity)
         encoded_package.push_back(hex_digits[byte >> 4]);
         encoded_package.push_back(hex_digits[byte & 0x0f]);
     }
-    return "__orison_dependency_" + encoded_package + "_" + identity.declaration_name;
+    auto const base_name =
+        "__orison_dependency_" + encoded_package + "_" + identity.declaration_name;
+    auto candidate = base_name;
+    for (auto suffix = std::size_t {1}; module_uses_type_name(module, candidate); ++suffix) {
+        candidate = base_name + "_" + std::to_string(suffix);
+    }
+    return candidate;
 }
 
 auto localize_type_identity(
@@ -611,7 +658,7 @@ auto localize_type_identity(
     if (imported_type != module.imports.end()) {
         type.name = imported_type->alias.empty() ? imported_type->name : imported_type->alias;
     } else if (!identity.package_name.empty()) {
-        type.name = lowering_dependency_name(identity);
+        type.name = lowering_dependency_name(identity, module);
     }
     auto const argument_count = std::min(
         type.generic_arguments.size(),
@@ -641,7 +688,7 @@ auto imported_dependency_local_name(
     if (imported_type != module.imports.end()) {
         return imported_type->alias.empty() ? imported_type->name : imported_type->alias;
     }
-    return lowering_dependency_name(identity);
+    return lowering_dependency_name(identity, module);
 }
 
 void append_imported_aggregate_dependency(

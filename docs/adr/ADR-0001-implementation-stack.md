@@ -671,6 +671,8 @@ analysis, and lowering components.
 - Transitive aggregate dependencies without an explicit source import use lowering-only names containing a hexadecimal
   encoding of the declaring package identity. Explicit imports retain their source name or alias. This keeps equally
   named dependencies from separate packages distinct after LLVM identifier sanitization without adding surface syntax.
+  If a source-declared type or explicit import already uses the derived name, lowering selects the first free numeric
+  suffix; user declarations remain unchanged and no identifier prefix is reserved from source programs.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
 
 ## Follow-up work

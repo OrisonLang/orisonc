@@ -4,6 +4,12 @@ import
     Envelope from external.collisionfacade
     make_envelope from external.collisionfacade
 
+record __orison_dependency_65787465726e616c2e636f6c6c6973696f6e6c656674_Payload
+    public marker: UInt8
+
+record __orison_dependency_65787465726e616c2e636f6c6c6973696f6e6c656674_Payload_1
+    public marker: UInt16
+
 function main() -> UInt32
     let envelope: Envelope = make_envelope(42 as UInt32, 84 as UInt64)
     0 as UInt32
