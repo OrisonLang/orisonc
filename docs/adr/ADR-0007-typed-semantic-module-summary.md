@@ -194,6 +194,9 @@ an alias-specific cleanup ABI. Runtime dependency discovery also follows lowered
 module declares dynamic-array deallocation whenever an available aggregate layout can emit that cleanup call.
 Concrete generic choice aliases use the same model. Active payload cleanup remains guarded by the reconstructed choice
 tag, payload-free variants perform no nested cleanup, and neither path introduces an alias-specific cleanup symbol.
+Public alias chains also retain the recursively materialized aggregate layout. A consumer may import an alias whose
+facade target is another public alias to a concrete owned generic record; package-interface reconstruction follows both
+nominal layers, while automatic cleanup still traverses the underlying record and nested dynamic array.
 
 ## Follow-up work
 

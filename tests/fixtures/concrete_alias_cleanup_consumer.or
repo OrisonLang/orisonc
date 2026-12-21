@@ -2,8 +2,11 @@ package tests.concretealiascleanup
 
 import
     PayloadEnvelope from external.concretealiascleanup
+    StoredPayloadEnvelope from external.concretealiascleanup
     make_payload_envelope from external.concretealiascleanup
+    make_stored_payload_envelope from external.concretealiascleanup
 
 function main() -> UInt32
     let envelope: PayloadEnvelope = make_payload_envelope(42 as UInt32)
+    let stored: StoredPayloadEnvelope = make_stored_payload_envelope(43 as UInt32)
     0 as UInt32

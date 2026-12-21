@@ -755,6 +755,8 @@ auto main() -> int {
         );
         assert(contents.find("type alias PayloadEnvelope 0\n") != std::string::npos);
         assert(contents.find("alias PayloadEnvelope Envelope<Payload> ") != std::string::npos);
+        assert(contents.find("type alias StoredPayloadEnvelope 0\n") != std::string::npos);
+        assert(contents.find("alias StoredPayloadEnvelope PayloadEnvelope ") != std::string::npos);
     }
 
     auto concrete_alias_cleanup_facade_object_path =

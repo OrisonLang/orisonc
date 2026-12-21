@@ -65,6 +65,9 @@ cleanup without adding an alias-specific cleanup ABI.
 The same artifact path preserves concrete generic choice aliases, including payload and payload-free variants. The
 source-built consumer reconstructs the choice layout from the serialized facade interface and retains tag-gated
 automatic payload cleanup while linking the explicit prebuilt dependency graph.
+The prebuilt facade path also preserves public alias chains. A source-built consumer can import the outer alias, call a
+facade function returning it, and retain automatic cleanup through the inner alias, concrete generic record, and owned
+dynamic-array field.
 
 ## Follow-up work
 
