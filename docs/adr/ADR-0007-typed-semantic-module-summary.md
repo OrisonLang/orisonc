@@ -192,6 +192,8 @@ Concrete imported aliases with package-qualified owned aggregate arguments retai
 layouts across producer, facade, and consumer modules. Inline structural cleanup follows those layouts without adding
 an alias-specific cleanup ABI. Runtime dependency discovery also follows lowered aliases, records, and choices, so a
 module declares dynamic-array deallocation whenever an available aggregate layout can emit that cleanup call.
+Concrete generic choice aliases use the same model. Active payload cleanup remains guarded by the reconstructed choice
+tag, payload-free variants perform no nested cleanup, and neither path introduces an alias-specific cleanup symbol.
 
 ## Follow-up work
 

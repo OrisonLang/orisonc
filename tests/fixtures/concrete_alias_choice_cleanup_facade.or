@@ -1,0 +1,27 @@
+package external.concretealiaschoicecleanup
+
+import
+    Payload from external.cleanupsource
+    make_payload from external.cleanupsource
+
+public choice Selection<Value>
+    Present(value: Value)
+    Empty
+
+public type PayloadSelection = Selection<Payload>
+
+public function make_present_payload_selection(value: UInt32) -> PayloadSelection
+    let selection: PayloadSelection = Present(make_payload(value))
+    selection
+
+public function make_empty_payload_selection() -> PayloadSelection
+    let selection: PayloadSelection = Empty
+    selection
+
+public function exercise_present_payload_selection_cleanup(value: UInt32) -> UInt32
+    let selection: PayloadSelection = make_present_payload_selection(value)
+    0 as UInt32
+
+public function exercise_empty_payload_selection_cleanup() -> UInt32
+    let selection: PayloadSelection = make_empty_payload_selection()
+    0 as UInt32

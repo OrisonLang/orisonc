@@ -2690,6 +2690,94 @@ auto main() -> int {
     assert(!concrete_alias_cleanup_link.has_errors());
     assert(std::system(concrete_alias_cleanup_executable.string().c_str()) == 0);
 
+    auto concrete_alias_choice_cleanup_facade_options =
+        orison::pipeline::production_compile_pipeline_options();
+    concrete_alias_choice_cleanup_facade_options.available_package_interfaces = {
+        transitive_cleanup_producer_interface,
+    };
+    auto concrete_alias_choice_cleanup_facade = pipeline.emit_object(
+        fixtures / "concrete_alias_choice_cleanup_facade.or",
+        concrete_alias_choice_cleanup_facade_options
+    );
+    if (concrete_alias_choice_cleanup_facade.has_errors()) {
+        std::cerr << concrete_alias_choice_cleanup_facade.error_text;
+    }
+    assert(!concrete_alias_choice_cleanup_facade.has_errors());
+    auto const concrete_alias_choice_facade_tag_guard =
+        concrete_alias_choice_cleanup_facade.ir_text.find("icmp eq i32");
+    auto const concrete_alias_choice_facade_deallocation =
+        concrete_alias_choice_cleanup_facade.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate"
+        );
+    assert(concrete_alias_choice_facade_tag_guard != std::string::npos);
+    assert(concrete_alias_choice_facade_deallocation > concrete_alias_choice_facade_tag_guard);
+    assert(
+        concrete_alias_choice_cleanup_facade.ir_text.find(
+            "define void @__orison_owned_cleanup.PayloadSelection."
+            "external.concretealiaschoicecleanup"
+        ) == std::string::npos
+    );
+    auto concrete_alias_choice_cleanup_facade_interface =
+        orison::semantics::build_package_interface(
+            concrete_alias_choice_cleanup_facade.parse_result.module,
+            concrete_alias_choice_cleanup_facade.semantic_owned_cleanup_lowering_authorizations
+        );
+
+    auto concrete_alias_choice_cleanup_consumer_options =
+        orison::pipeline::production_compile_pipeline_options();
+    concrete_alias_choice_cleanup_consumer_options.available_package_interfaces = {
+        transitive_cleanup_producer_interface,
+        concrete_alias_choice_cleanup_facade_interface,
+    };
+    auto concrete_alias_choice_cleanup_consumer = pipeline.emit_object(
+        fixtures / "concrete_alias_choice_cleanup_consumer.or",
+        concrete_alias_choice_cleanup_consumer_options
+    );
+    if (concrete_alias_choice_cleanup_consumer.has_errors()) {
+        std::cerr << concrete_alias_choice_cleanup_consumer.error_text;
+    }
+    assert(!concrete_alias_choice_cleanup_consumer.has_errors());
+    assert(
+        concrete_alias_choice_cleanup_consumer.ir_text.find(
+            "call void @__orison_fn.external.concretealiaschoicecleanup."
+            "make_present_payload_selection"
+        ) != std::string::npos
+    );
+    assert(
+        concrete_alias_choice_cleanup_consumer.ir_text.find(
+            "call void @__orison_fn.external.concretealiaschoicecleanup."
+            "make_empty_payload_selection"
+        ) != std::string::npos
+    );
+    auto const concrete_alias_choice_tag_guard =
+        concrete_alias_choice_cleanup_consumer.ir_text.find("icmp eq i32");
+    auto const concrete_alias_choice_payload_deallocation =
+        concrete_alias_choice_cleanup_consumer.ir_text.find(
+            "call void @__orison_dynamic_array_deallocate"
+        );
+    assert(concrete_alias_choice_tag_guard != std::string::npos);
+    assert(concrete_alias_choice_payload_deallocation > concrete_alias_choice_tag_guard);
+    assert(
+        concrete_alias_choice_cleanup_consumer.ir_text.find(
+            "define void @__orison_owned_cleanup.PayloadSelection."
+            "tests.concretealiaschoicecleanup"
+        ) == std::string::npos
+    );
+
+    auto concrete_alias_choice_cleanup_object_images = std::array<std::string_view, 3> {
+        transitive_cleanup_producer.object_bytes,
+        concrete_alias_choice_cleanup_facade.object_bytes,
+        concrete_alias_choice_cleanup_consumer.object_bytes,
+    };
+    auto concrete_alias_choice_cleanup_executable =
+        smoke_temp_root / "concrete_alias_choice_cleanup_consumer";
+    auto concrete_alias_choice_cleanup_link = orison::link::HostLinker {}.link(
+        concrete_alias_choice_cleanup_object_images,
+        concrete_alias_choice_cleanup_executable
+    );
+    assert(!concrete_alias_choice_cleanup_link.has_errors());
+    assert(std::system(concrete_alias_choice_cleanup_executable.string().c_str()) == 0);
+
     auto dependency_collision_left = pipeline.emit_object(fixtures / "dependency_collision_left.or");
     auto dependency_collision_right = pipeline.emit_object(fixtures / "dependency_collision_right.or");
     assert(!dependency_collision_left.has_errors());

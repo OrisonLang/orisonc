@@ -1,0 +1,11 @@
+package tests.concretealiaschoicecleanup
+
+import
+    PayloadSelection from external.concretealiaschoicecleanup
+    make_present_payload_selection from external.concretealiaschoicecleanup
+    make_empty_payload_selection from external.concretealiaschoicecleanup
+
+function main() -> UInt32
+    let present: PayloadSelection = make_present_payload_selection(42 as UInt32)
+    let empty: PayloadSelection = make_empty_payload_selection()
+    0 as UInt32
