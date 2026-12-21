@@ -204,6 +204,9 @@ Specialization-only type materialization also expands a concrete public alias ch
 argument. The producer lowers the concrete target layout from explicit package interfaces while specialization symbol
 identity remains anchored to the consumer-requested outer alias. Generic layout discovery includes that localized alias
 target, so owned arguments and returned values retain structural cleanup across the producer and consumer boundary.
+Concrete generic choice targets follow the same specialization-only alias expansion. Producer cleanup reads the
+materialized tag for unselected arguments, and consumer cleanup reads the returned tag for selected active or
+payload-free results.
 
 ## Follow-up work
 

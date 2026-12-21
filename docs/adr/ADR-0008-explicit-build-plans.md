@@ -74,6 +74,9 @@ A source-built generic producer can specialize over an outer alias imported by t
 Fixed-point scheduling retains the outer alias identity in the request while producer lowering expands the chain from
 the explicit interfaces. Linked execution finalizes the unselected owned argument in the producer and the selected
 result in the consumer.
+The same fixed-point path supports an outer alias to a concrete cleanup-bearing generic choice. Active and payload-free
+selected results retain tag-gated consumer cleanup, while unselected active arguments are finalized by the generic
+producer.
 
 ## Follow-up work
 

@@ -1117,6 +1117,35 @@ auto main() -> int {
     assert_success_with_empty_stdout(concrete_alias_cleanup_generic_plan_result);
     assert(std::system(concrete_alias_cleanup_generic_executable_path.string().c_str()) == 0);
 
+    auto concrete_alias_choice_cleanup_generic_consumer_path =
+        fixtures / "concrete_alias_choice_cleanup_generic_consumer.or";
+    auto concrete_alias_choice_cleanup_generic_plan_path =
+        smoke_temp_root / "concrete_alias_choice_cleanup_generic.obp";
+    {
+        auto output = std::ofstream(concrete_alias_choice_cleanup_generic_plan_path);
+        output << "orison-build-plan 1\n";
+        output << "entry tests.concretealiaschoicecleanupgeneric\n";
+        output << "module external.generics generic producer.or\n";
+        output << "interface external.cleanupsource concrete_alias_cleanup_producer.opi\n";
+        output << "object external.cleanupsource concrete_alias_cleanup_producer.o\n";
+        output << "interface external.concretealiaschoicecleanup "
+               << "concrete_alias_choice_cleanup_facade.opi\n";
+        output << "object external.concretealiaschoicecleanup "
+               << "concrete_alias_choice_cleanup_facade.o\n";
+        output << "depends external.concretealiaschoicecleanup external.cleanupsource\n";
+        output << "module tests.concretealiaschoicecleanupgeneric "
+               << concrete_alias_choice_cleanup_generic_consumer_path.string() << "\n";
+    }
+    auto concrete_alias_choice_cleanup_generic_executable_path =
+        smoke_temp_root / "concrete_alias_choice_cleanup_generic_consumer";
+    auto concrete_alias_choice_cleanup_generic_plan_result = run_build_plan(
+        app,
+        concrete_alias_choice_cleanup_generic_plan_path,
+        concrete_alias_choice_cleanup_generic_executable_path
+    );
+    assert_success_with_empty_stdout(concrete_alias_choice_cleanup_generic_plan_result);
+    assert(std::system(concrete_alias_choice_cleanup_generic_executable_path.string().c_str()) == 0);
+
     auto alias_abi_producer_path = smoke_temp_root / "alias abi producer.or";
     write_fixture(
         alias_abi_producer_path,
