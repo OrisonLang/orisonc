@@ -9,6 +9,7 @@ public choice Selection<Value>
     Empty
 
 public type PayloadSelection = Selection<Payload>
+public type StoredPayloadSelection = PayloadSelection
 
 public function make_present_payload_selection(value: UInt32) -> PayloadSelection
     let selection: PayloadSelection = Present(make_payload(value))
@@ -16,6 +17,14 @@ public function make_present_payload_selection(value: UInt32) -> PayloadSelectio
 
 public function make_empty_payload_selection() -> PayloadSelection
     let selection: PayloadSelection = Empty
+    selection
+
+public function make_present_stored_payload_selection(value: UInt32) -> StoredPayloadSelection
+    let selection: StoredPayloadSelection = Present(make_payload(value))
+    selection
+
+public function make_empty_stored_payload_selection() -> StoredPayloadSelection
+    let selection: StoredPayloadSelection = Empty
     selection
 
 public function exercise_present_payload_selection_cleanup(value: UInt32) -> UInt32

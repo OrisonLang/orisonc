@@ -68,6 +68,8 @@ automatic payload cleanup while linking the explicit prebuilt dependency graph.
 The prebuilt facade path also preserves public alias chains. A source-built consumer can import the outer alias, call a
 facade function returning it, and retain automatic cleanup through the inner alias, concrete generic record, and owned
 dynamic-array field.
+Choice alias chains follow the same prebuilt path. The source-built consumer reconstructs both alias layers and retains
+tag-gated cleanup for active owned payloads without applying payload cleanup to payload-free variants.
 
 ## Follow-up work
 

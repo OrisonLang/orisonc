@@ -840,6 +840,8 @@ auto main() -> int {
         assert(contents.find("variant Selection Empty 0\n") != std::string::npos);
         assert(contents.find("type alias PayloadSelection 0\n") != std::string::npos);
         assert(contents.find("alias PayloadSelection Selection<Payload> ") != std::string::npos);
+        assert(contents.find("type alias StoredPayloadSelection 0\n") != std::string::npos);
+        assert(contents.find("alias StoredPayloadSelection PayloadSelection ") != std::string::npos);
     }
 
     auto concrete_alias_choice_cleanup_facade_object_path =

@@ -197,6 +197,9 @@ tag, payload-free variants perform no nested cleanup, and neither path introduce
 Public alias chains also retain the recursively materialized aggregate layout. A consumer may import an alias whose
 facade target is another public alias to a concrete owned generic record; package-interface reconstruction follows both
 nominal layers, while automatic cleanup still traverses the underlying record and nested dynamic array.
+The same reconstruction applies when the inner alias names a concrete generic choice. Automatic cleanup reads the
+choice tag through the outer alias, finalizes an active owned payload, and skips payload cleanup for a payload-free
+variant.
 
 ## Follow-up work
 
