@@ -70,6 +70,10 @@ facade function returning it, and retain automatic cleanup through the inner ali
 dynamic-array field.
 Choice alias chains follow the same prebuilt path. The source-built consumer reconstructs both alias layers and retains
 tag-gated cleanup for active owned payloads without applying payload cleanup to payload-free variants.
+A source-built generic producer can specialize over an outer alias imported by the consumer from a prebuilt facade.
+Fixed-point scheduling retains the outer alias identity in the request while producer lowering expands the chain from
+the explicit interfaces. Linked execution finalizes the unselected owned argument in the producer and the selected
+result in the consumer.
 
 ## Follow-up work
 

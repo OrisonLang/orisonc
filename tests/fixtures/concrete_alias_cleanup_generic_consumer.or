@@ -1,0 +1,10 @@
+package tests.concretealiascleanupgeneric
+
+import
+    choose as select from external.generics
+    StoredPayloadEnvelope from external.concretealiascleanup
+    make_stored_payload_envelope from external.concretealiascleanup
+
+function main() -> UInt32
+    let selected: StoredPayloadEnvelope = select(make_stored_payload_envelope(42 as UInt32), make_stored_payload_envelope(43 as UInt32))
+    0 as UInt32

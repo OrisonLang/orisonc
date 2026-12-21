@@ -2098,6 +2098,10 @@ auto localize_requested_specialization_type(
         if (declaration == imported_types.end()) {
             return std::nullopt;
         }
+        if (declaration->lowering_alias_target.has_value() &&
+            identity.generic_arguments.empty() && type.generic_arguments.empty()) {
+            return declaration->lowering_alias_target;
+        }
         type.name = declaration->local_name;
     }
     if (type.generic_arguments.size() != identity.generic_arguments.size()) {
@@ -3970,7 +3974,8 @@ void collect_function_type_instantiations(
 auto collect_generic_type_instantiations(
     syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& generic_records,
-    std::unordered_map<std::string, syntax::ChoiceSyntax const*> const& generic_choices
+    std::unordered_map<std::string, syntax::ChoiceSyntax const*> const& generic_choices,
+    std::vector<semantics::ImportedTypeDeclarationMetadata> const& imported_types
 ) -> std::vector<syntax::TypeSyntax> {
     auto pending = std::vector<syntax::TypeSyntax> {};
     auto seen = std::unordered_set<std::string> {};
@@ -4007,6 +4012,17 @@ auto collect_generic_type_instantiations(
 
     for (auto const& alias : module.type_aliases) {
         collect_type_instantiations(alias.aliased_type, generic_records, generic_choices, pending, seen);
+    }
+    for (auto const& imported_type : imported_types) {
+        if (imported_type.lowering_alias_target.has_value()) {
+            collect_type_instantiations(
+                *imported_type.lowering_alias_target,
+                generic_records,
+                generic_choices,
+                pending,
+                seen
+            );
+        }
     }
     for (auto const& constant : module.constants) {
         collect_type_instantiations(constant.type, generic_records, generic_choices, pending, seen);
@@ -4893,7 +4909,12 @@ auto build_lowering_context(
             generic_choices.emplace(choice.name, &choice);
         }
     }
-    auto instantiated_types = collect_generic_type_instantiations(module, generic_records, generic_choices);
+    auto instantiated_types = collect_generic_type_instantiations(
+        module,
+        generic_records,
+        generic_choices,
+        imported_types
+    );
     auto symbol_registry = ModuleSymbolRegistry {};
     for (auto const& type : instantiated_types) {
         if (generic_records.contains(type.name)) {

@@ -200,6 +200,10 @@ nominal layers, while automatic cleanup still traverses the underlying record an
 The same reconstruction applies when the inner alias names a concrete generic choice. Automatic cleanup reads the
 choice tag through the outer alias, finalizes an active owned payload, and skips payload cleanup for a payload-free
 variant.
+Specialization-only type materialization also expands a concrete public alias chain supplied as a generic function type
+argument. The producer lowers the concrete target layout from explicit package interfaces while specialization symbol
+identity remains anchored to the consumer-requested outer alias. Generic layout discovery includes that localized alias
+target, so owned arguments and returned values retain structural cleanup across the producer and consumer boundary.
 
 ## Follow-up work
 

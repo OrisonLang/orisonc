@@ -213,6 +213,30 @@ void append_specialization_type_declaration(
     if (declaration == package_interface->exported_type_declarations.end()) {
         return;
     }
+    if (declaration->kind == semantics::PackageTypeDeclarationKind::type_alias &&
+        declaration->aliased_type.has_value() && identity.generic_arguments.empty()) {
+        auto const target_identity = declaration->aliased_type_identity.value_or(
+            inferred_layout_type_identity(*declaration->aliased_type, *package_interface)
+        );
+        auto localized_target = localize_specialization_layout_type(
+            *declaration->aliased_type,
+            target_identity,
+            *package_interface,
+            producer_package,
+            package_interfaces,
+            imported_types,
+            imported_aggregates,
+            {package_interface->package_name + "::" + declaration->name}
+        );
+        imported_types.push_back(semantics::ImportedTypeDeclarationMetadata {
+            .package_name = identity.package_name,
+            .declaration_name = identity.declaration_name,
+            .local_name = specialization_type_local_name(identity),
+            .generic_arity = declaration->generic_arity,
+            .lowering_alias_target = std::move(localized_target),
+        });
+        return;
+    }
     if (declaration->kind != semantics::PackageTypeDeclarationKind::record &&
         declaration->kind != semantics::PackageTypeDeclarationKind::choice) {
         return;
