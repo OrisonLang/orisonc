@@ -62,6 +62,9 @@ Prebuilt producer and facade packages preserve a public concrete alias whose gen
 owned aggregate. The serialized facade interface reconstructs the concrete layout for a source-built consumer, while
 the explicit facade dependency selects the producer object. Linked execution retains automatic nested dynamic-array
 cleanup without adding an alias-specific cleanup ABI.
+The same artifact path preserves concrete generic choice aliases, including payload and payload-free variants. The
+source-built consumer reconstructs the choice layout from the serialized facade interface and retains tag-gated
+automatic payload cleanup while linking the explicit prebuilt dependency graph.
 
 ## Follow-up work
 
