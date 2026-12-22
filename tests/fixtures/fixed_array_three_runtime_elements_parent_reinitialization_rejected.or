@@ -1,0 +1,29 @@
+package fixtures.fixedarray.threeruntimeelementsparentreinitializationrejected
+
+record Payload
+    values: DynamicArray<UInt32>
+
+record Item
+    payload: Payload
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32) -> Item
+    Item(Payload(make_values(value)))
+
+function make_items(first: UInt32, second: UInt32, third: UInt32, fourth: UInt32) -> Array<Item, 4>
+    [make_item(first), make_item(second), make_item(third), make_item(fourth)]
+
+function main() -> UInt32
+    var items: Array<Item, 4> = make_items(7 as UInt32, 11 as UInt32, 13 as UInt32, 17 as UInt32)
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let third_index: UInt64 = 2 as UInt64
+    let first: Item = items[first_index]
+    let second: Item = items[second_index]
+    let third: Item = items[third_index]
+    items = make_items(19 as UInt32, 23 as UInt32, 29 as UInt32, 31 as UInt32)
+    first.payload.values[0 as UInt64] + second.payload.values[0 as UInt64] + third.payload.values[0 as UInt64]

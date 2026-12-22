@@ -8836,6 +8836,103 @@ auto main(int argc, char** argv) -> int {
         "%box.items.member_cleanup.is_moved = icmp eq i64 "
         "%box.items.member_cleanup.index, %tmp4"
     ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "fixed_array_two_runtime_elements_parent_reinitialization_run.or"
+    );
+    auto fixed_array_two_runtime_elements_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_two_runtime_elements_parent_reinitialization_run.or").string()
+    );
+    auto fixed_array_two_runtime_elements_branch = fixed_array_two_runtime_elements_ir.find(
+        "br label %items.runtime_cleanup.entry"
+    );
+    auto fixed_array_two_runtime_elements_continuation = fixed_array_two_runtime_elements_ir.find(
+        "items.runtime_reassign_continue.",
+        fixed_array_two_runtime_elements_branch
+    );
+    auto fixed_array_two_runtime_elements_store = fixed_array_two_runtime_elements_ir.find(
+        "store [3 x %record.Item] %tmp",
+        fixed_array_two_runtime_elements_continuation
+    );
+    auto fixed_array_two_runtime_elements_first_check = fixed_array_two_runtime_elements_ir.find(
+        "%items.runtime_cleanup.skip_moved = icmp eq i64"
+    );
+    auto fixed_array_two_runtime_elements_second_check = fixed_array_two_runtime_elements_ir.find(
+        "%items.runtime_cleanup.skip_moved.1 = icmp eq i64",
+        fixed_array_two_runtime_elements_first_check
+    );
+    auto fixed_array_two_runtime_elements_combined_check = fixed_array_two_runtime_elements_ir.find(
+        "%items.runtime_cleanup.skip_moved.combined.1 = or i1",
+        fixed_array_two_runtime_elements_second_check
+    );
+    auto fixed_array_two_runtime_elements_cleanup = fixed_array_two_runtime_elements_ir.find(
+        "call void @__orison_owned_cleanup.Item",
+        fixed_array_two_runtime_elements_combined_check
+    );
+    auto fixed_array_two_runtime_elements_exit = fixed_array_two_runtime_elements_ir.find(
+        "br label %items.runtime_reassign_continue.",
+        fixed_array_two_runtime_elements_cleanup
+    );
+    assert(fixed_array_two_runtime_elements_branch != std::string::npos);
+    assert(fixed_array_two_runtime_elements_continuation != std::string::npos);
+    assert(fixed_array_two_runtime_elements_store != std::string::npos);
+    assert(fixed_array_two_runtime_elements_first_check != std::string::npos);
+    assert(fixed_array_two_runtime_elements_second_check != std::string::npos);
+    assert(fixed_array_two_runtime_elements_combined_check != std::string::npos);
+    assert(fixed_array_two_runtime_elements_cleanup != std::string::npos);
+    assert(fixed_array_two_runtime_elements_exit != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ir.find(
+        "%items.runtime_cleanup.skip_moved.2"
+    ) == std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "fixed_array_two_runtime_elements_ancestor_reinitialization_run.or"
+    );
+    auto fixed_array_two_runtime_elements_ancestor_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_two_runtime_elements_ancestor_reinitialization_run.or").string()
+    );
+    auto fixed_array_two_runtime_elements_ancestor_branch =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "br label %box.items.runtime_cleanup.entry"
+        );
+    auto fixed_array_two_runtime_elements_ancestor_marker_cleanup =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "%box.marker.dynamic_array_reassign_cleanup",
+            fixed_array_two_runtime_elements_ancestor_branch
+        );
+    auto fixed_array_two_runtime_elements_ancestor_store =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "store %record.Box %tmp",
+            fixed_array_two_runtime_elements_ancestor_marker_cleanup
+        );
+    auto fixed_array_two_runtime_elements_ancestor_combined_check =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "%box.items.runtime_cleanup.skip_moved.combined.1 = or i1",
+            fixed_array_two_runtime_elements_ancestor_store
+        );
+    auto fixed_array_two_runtime_elements_ancestor_cleanup =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "call void @__orison_owned_cleanup.Item",
+            fixed_array_two_runtime_elements_ancestor_combined_check
+        );
+    auto fixed_array_two_runtime_elements_ancestor_exit =
+        fixed_array_two_runtime_elements_ancestor_ir.find(
+            "br label %box.runtime_reassign_continue.",
+            fixed_array_two_runtime_elements_ancestor_cleanup
+        );
+    assert(fixed_array_two_runtime_elements_ancestor_branch != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ancestor_marker_cleanup != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ancestor_store != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ancestor_combined_check != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ancestor_cleanup != std::string::npos);
+    assert(fixed_array_two_runtime_elements_ancestor_exit != std::string::npos);
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "fixed_array_three_runtime_elements_parent_reinitialization_rejected.or",
+        "use after move: items[first_index]"
+    );
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_moved_field_read_rejected.or",

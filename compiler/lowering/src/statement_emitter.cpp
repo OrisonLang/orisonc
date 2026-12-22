@@ -3330,6 +3330,8 @@ auto lower_assignment_statement(
     auto reinitializes_exact_moved_target = false;
     auto reinitializes_partially_moved_target = false;
     auto runtime_reinitialization_owner = std::optional<RuntimeIndexedPartialOwner> {};
+    auto runtime_reinitialization_additional_index_operands = std::vector<std::string> {};
+    auto runtime_reinitialization_secondary_index_expression = std::optional<std::string> {};
     if (statement.assignment_operator == "=" &&
         target->ownership_owner_name.has_value() &&
         target->source_type_name.has_value() &&
@@ -3373,11 +3375,36 @@ auto lower_assignment_statement(
             auto const dynamic_array_member_reinitialization =
                 runtime_owner->static_length_value.empty() &&
                 !runtime_owner->moved_member_path.empty();
+            auto const two_disjoint_fixed_array_element_moves =
+                runtime_partial_owners.size() == 2 &&
+                runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
+                runtime_partial_owners[0]->element_source_type_name ==
+                    runtime_partial_owners[1]->element_source_type_name &&
+                runtime_partial_owners[0]->moved_source_type_name ==
+                    runtime_partial_owners[1]->moved_source_type_name &&
+                runtime_partial_owners[0]->moved_member_path.empty() &&
+                runtime_partial_owners[1]->moved_member_path.empty() &&
+                !runtime_partial_owners[0]->static_length_value.empty() &&
+                runtime_partial_owners[0]->static_length_value ==
+                    runtime_partial_owners[1]->static_length_value &&
+                !runtime_partial_owners[0]->index_operand_value.empty() &&
+                !runtime_partial_owners[1]->index_operand_value.empty() &&
+                runtime_partial_owners[0]->resolved_index_constant.has_value() &&
+                runtime_partial_owners[1]->resolved_index_constant.has_value() &&
+                runtime_partial_owners[0]->resolved_index_constant->bit_width == 64 &&
+                runtime_partial_owners[1]->resolved_index_constant->bit_width == 64 &&
+                runtime_partial_owners[0]->resolved_index_constant->signedness ==
+                    IntegerSignedness::unsigned_integer &&
+                runtime_partial_owners[1]->resolved_index_constant->signedness ==
+                    IntegerSignedness::unsigned_integer &&
+                runtime_partial_owners[0]->resolved_index_constant->value !=
+                    runtime_partial_owners[1]->resolved_index_constant->value;
             auto const runtime_reinitialization_supported =
-                runtime_partial_owners.size() == 1 &&
-                (!runtime_owner->static_length_value.empty() ||
-                 dynamic_array_member_reinitialization) &&
-                !runtime_owner->index_operand_value.empty();
+                (runtime_partial_owners.size() == 1 &&
+                 (!runtime_owner->static_length_value.empty() ||
+                  dynamic_array_member_reinitialization) &&
+                 !runtime_owner->index_operand_value.empty()) ||
+                two_disjoint_fixed_array_element_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3387,6 +3414,13 @@ auto lower_assignment_statement(
                 return false;
             }
             runtime_reinitialization_owner = *runtime_owner;
+            if (two_disjoint_fixed_array_element_moves) {
+                runtime_reinitialization_additional_index_operands.push_back(
+                    runtime_partial_owners[1]->index_operand_value
+                );
+                runtime_reinitialization_secondary_index_expression =
+                    runtime_partial_owners[1]->index_expression_text;
+            }
             reinitializes_partially_moved_target = true;
         }
     }
@@ -3477,6 +3511,47 @@ auto lower_assignment_statement(
             )
         );
         return false;
+    }
+
+    if (runtime_reinitialization_owner.has_value() &&
+        !runtime_reinitialization_additional_index_operands.empty()) {
+        auto& emission_plans =
+            session.state.ownership_transfers.runtime_indexed_cleanup_emission_plans;
+        auto primary_plan_index = std::optional<std::size_t> {};
+        auto secondary_plan_index = std::optional<std::size_t> {};
+        for (auto index = emission_plans.size(); index > 0; --index) {
+            auto const& plan = emission_plans[index - 1];
+            if (plan.owner_name != runtime_reinitialization_owner->owner_name) {
+                continue;
+            }
+            if (!primary_plan_index.has_value() &&
+                plan.index_expression_text ==
+                    runtime_reinitialization_owner->index_expression_text) {
+                primary_plan_index = index - 1;
+            }
+            if (!secondary_plan_index.has_value() &&
+                runtime_reinitialization_secondary_index_expression.has_value() &&
+                plan.index_expression_text ==
+                    *runtime_reinitialization_secondary_index_expression) {
+                secondary_plan_index = index - 1;
+            }
+        }
+        if (!primary_plan_index.has_value() || !secondary_plan_index.has_value() ||
+            primary_plan_index == secondary_plan_index) {
+            diagnostics.error(statement.line, "runtime-indexed replacement cleanup plan is missing");
+            return false;
+        }
+        auto& primary_plan = emission_plans[*primary_plan_index];
+        primary_plan.function_predecessor_block_name = session.state.current_block;
+        primary_plan.ir_plan.additional_index_operand_values =
+            runtime_reinitialization_additional_index_operands;
+        primary_plan.gated_ir_slice_lines = render_runtime_indexed_cleanup_ir_plan(
+            primary_plan.ir_plan
+        );
+        primary_plan.gated_ir_slice_line_count = primary_plan.gated_ir_slice_lines.size();
+        emission_plans.erase(
+            emission_plans.begin() + static_cast<std::ptrdiff_t>(*secondary_plan_index)
+        );
     }
 
     if (!reinitializes_exact_moved_target && !emit_dynamic_array_assignment_target_cleanup(

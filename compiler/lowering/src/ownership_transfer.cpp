@@ -3468,7 +3468,24 @@ auto render_runtime_indexed_cleanup_ir_plan(
         plan.live_check_block_name + ":\n",
         "  " + plan.skip_check_name + " = icmp eq i64 " + plan.cleanup_index_name +
             ", " + index_operand + "\n",
-        "  br i1 " + plan.skip_check_name + ", label %" + plan.skip_block_name +
+    });
+    auto skip_condition_name = plan.skip_check_name;
+    for (auto index = std::size_t {0}; index < plan.additional_index_operand_values.size(); ++index) {
+        auto const ordinal = std::to_string(index + 1);
+        auto const additional_check_name = plan.skip_check_name + "." + ordinal;
+        auto const combined_check_name = plan.skip_check_name + ".combined." + ordinal;
+        lines.push_back(
+            "  " + additional_check_name + " = icmp eq i64 " + plan.cleanup_index_name +
+            ", " + plan.additional_index_operand_values[index] + "\n"
+        );
+        lines.push_back(
+            "  " + combined_check_name + " = or i1 " + skip_condition_name + ", " +
+            additional_check_name + "\n"
+        );
+        skip_condition_name = std::move(combined_check_name);
+    }
+    lines.insert(lines.end(), {
+        "  br i1 " + skip_condition_name + ", label %" + plan.skip_block_name +
             ", label %" + plan.drop_block_name + "\n",
         plan.skip_block_name + ":\n",
         "  br label %" + plan.continue_block_name + "\n",
