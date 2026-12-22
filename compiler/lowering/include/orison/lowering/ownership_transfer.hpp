@@ -23,6 +23,7 @@ struct RuntimeIndexedPartialOwner {
     std::string owner_name;
     std::string index_expression_text;
     std::string index_operand_value;
+    std::vector<std::string> additional_index_operand_values;
     std::optional<FoldedIntegerConstant> resolved_index_constant;
     std::string element_source_type_name;
     std::string element_llvm_type_name;

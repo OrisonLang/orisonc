@@ -3010,7 +3010,8 @@ auto label_from_member_cleanup_preview(
 
 auto selected_runtime_indexed_member_cleanup_element_address(
     lowering::RuntimeIndexedMemberCleanupFunctionRewriteEditScriptPlan const& plan,
-    std::string const& function_ir
+    std::string const& function_ir,
+    std::string_view expected_index_operand = {}
 ) -> std::string {
     auto const needle = " = getelementptr %record." + plan.element_source_type_name + ", ptr ";
     auto const owner_element_path_marker = "%" + plan.owner_name + ".dynamic_array_element_path";
@@ -3060,6 +3061,17 @@ auto selected_runtime_indexed_member_cleanup_element_address(
         }
         auto const index_value_start = index_position + fixed_array_index_marker.size();
         if (index_value_start >= function_ir.size() || function_ir[index_value_start] != '%') {
+            position += fixed_array_element_marker.size();
+            continue;
+        }
+        auto const index_value_end = line_end == std::string::npos
+            ? function_ir.size()
+            : line_end;
+        auto const index_operand = function_ir.substr(
+            index_value_start,
+            index_value_end - index_value_start
+        );
+        if (!expected_index_operand.empty() && index_operand != expected_index_operand) {
             position += fixed_array_element_marker.size();
             continue;
         }
@@ -3180,6 +3192,7 @@ auto member_cleanup_executable_cfg_append(
     lowering::RuntimeIndexedMemberCleanupFunctionRewriteEditScriptPlan const& plan,
     std::string const& continuation_terminator_text,
     std::string const& selected_element_address,
+    std::vector<std::string> const& additional_selected_element_addresses,
     std::string const& selected_index_operand,
     std::optional<lowering::DynamicArrayDescriptorCleanupPlan> const& descriptor_cleanup_plan,
     std::string_view element_owned_cleanup_symbol_name
@@ -3199,7 +3212,8 @@ auto member_cleanup_executable_cfg_append(
         return {};
     }
     if (descriptor_cleanup_plan.has_value() &&
-        (selected_index_operand.empty() || element_owned_cleanup_symbol_name.empty())) {
+        (selected_index_operand.empty() || element_owned_cleanup_symbol_name.empty() ||
+         !additional_selected_element_addresses.empty())) {
         return {};
     }
 
@@ -3213,8 +3227,12 @@ auto member_cleanup_executable_cfg_append(
     if (!descriptor_cleanup_plan.has_value()) {
         output << sibling_drop_block_name << ":\n"
                << "  call void @" << plan.member_cleanup_target_symbol_name
-               << "(ptr " << selected_element_address << ")\n"
-               << "  br label %" << preserve_block_name << "\n";
+               << "(ptr " << selected_element_address << ")\n";
+        for (auto const& additional_address : additional_selected_element_addresses) {
+            output << "  call void @" << plan.member_cleanup_target_symbol_name
+                   << "(ptr " << additional_address << ")\n";
+        }
+        output << "  br label %" << preserve_block_name << "\n";
     } else {
         auto const& cleanup_plan = *descriptor_cleanup_plan;
         auto const prefix = "%" + plan.owner_name + ".member_cleanup";
@@ -3556,9 +3574,16 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
     auto composed_ir = ir_text;
     state.candidate_verified = true;
     state.replacement_targets_unique = true;
+    auto composed_secondary_plans = std::vector<bool>(
+        emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans.size(),
+        false
+    );
     for (auto index = std::size_t {0};
          index < emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans.size();
          ++index) {
+        if (composed_secondary_plans[index]) {
+            continue;
+        }
         auto const& execution_plan =
             emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans[index];
         auto const& edit_plan =
@@ -3604,6 +3629,69 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
             selected_runtime_indexed_member_cleanup_element_address(edit_plan, original_function_ir);
         auto const selected_index_operand =
             selected_runtime_indexed_member_cleanup_index_operand(selected_element_address, original_function_ir);
+        auto additional_selected_element_addresses = std::vector<std::string> {};
+        auto const composite_emission_plan = std::ranges::find_if(
+            emission.runtime_indexed_cleanup_emission_plans,
+            [&](lowering::RuntimeIndexedCleanupEmissionPlan const& plan) {
+                return plan.owner_name == edit_plan.owner_name &&
+                    plan.index_expression_text == edit_plan.index_expression_text &&
+                    !plan.ir_plan.additional_index_operand_values.empty();
+            }
+        );
+        if (composite_emission_plan != emission.runtime_indexed_cleanup_emission_plans.end()) {
+            for (auto secondary_index = std::size_t {0};
+                 secondary_index <
+                    emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans.size();
+                 ++secondary_index) {
+                if (secondary_index == index || composed_secondary_plans[secondary_index]) {
+                    continue;
+                }
+                auto const& secondary_edit_plan =
+                    emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans[
+                        secondary_index
+                    ];
+                auto const& secondary_execution_plan =
+                    emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans[
+                        secondary_index
+                    ];
+                if (!secondary_execution_plan.execution_enabled ||
+                    !secondary_edit_plan.edit_script_ready ||
+                    secondary_edit_plan.function_symbol_name != edit_plan.function_symbol_name ||
+                    secondary_edit_plan.owner_name != edit_plan.owner_name ||
+                    secondary_edit_plan.element_source_type_name != edit_plan.element_source_type_name ||
+                    secondary_edit_plan.moved_source_type_name != edit_plan.moved_source_type_name ||
+                    secondary_edit_plan.moved_member_path != edit_plan.moved_member_path) {
+                    continue;
+                }
+                auto const secondary_element_address =
+                    selected_runtime_indexed_member_cleanup_element_address(
+                        secondary_edit_plan,
+                        original_function_ir,
+                        "%" + secondary_edit_plan.index_expression_text
+                    );
+                auto const secondary_index_operand =
+                    selected_runtime_indexed_member_cleanup_index_operand(
+                        secondary_element_address,
+                        original_function_ir
+                    );
+                if (secondary_element_address.empty() ||
+                    std::ranges::find(
+                        composite_emission_plan->ir_plan.additional_index_operand_values,
+                        secondary_index_operand
+                    ) == composite_emission_plan->ir_plan.additional_index_operand_values.end()) {
+                    continue;
+                }
+                additional_selected_element_addresses.push_back(secondary_element_address);
+                composed_secondary_plans[secondary_index] = true;
+                break;
+            }
+            if (additional_selected_element_addresses.size() !=
+                composite_emission_plan->ir_plan.additional_index_operand_values.size()) {
+                state.candidate_verified = false;
+                state.final_module_line_count = logical_line_count(ir_text);
+                return state;
+            }
+        }
         auto const selected_descriptor_storage =
             selected_runtime_indexed_member_cleanup_descriptor_storage(selected_element_address, original_function_ir);
         auto const descriptor_cleanup_plan =
@@ -3614,6 +3702,7 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
             edit_plan,
             expected_branch_text,
             selected_element_address,
+            additional_selected_element_addresses,
             selected_index_operand,
             descriptor_cleanup_plan,
             element_owned_cleanup_symbol_name

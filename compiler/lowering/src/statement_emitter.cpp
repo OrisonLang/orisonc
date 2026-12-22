@@ -1882,6 +1882,20 @@ auto emit_dynamic_array_assignment_storage_cleanup(
                     std::to_string(session.state.next_temporary_index++);
                 output << "  " << skip_condition << " = icmp eq i64 "
                        << runtime_skip_owner->index_operand_value << ", " << index << "\n";
+                auto combined_skip_condition = skip_condition;
+                for (auto additional_index = std::size_t {0};
+                     additional_index < runtime_skip_owner->additional_index_operand_values.size();
+                     ++additional_index) {
+                    auto const suffix = "." + std::to_string(additional_index + 1);
+                    auto const additional_skip_condition = skip_condition + suffix;
+                    auto const next_combined_skip_condition = skip_condition + ".combined" + suffix;
+                    output << "  " << additional_skip_condition << " = icmp eq i64 "
+                           << runtime_skip_owner->additional_index_operand_values[additional_index]
+                           << ", " << index << "\n";
+                    output << "  " << next_combined_skip_condition << " = or i1 "
+                           << combined_skip_condition << ", " << additional_skip_condition << "\n";
+                    combined_skip_condition = std::move(next_combined_skip_condition);
+                }
                 auto const block_index = next_llvm_block_index(session.state.next_block_index);
                 auto const cleanup_block = llvm_block_name(
                     std::string {owner_name} + ".runtime_member_reassign_cleanup",
@@ -1895,7 +1909,12 @@ auto emit_dynamic_array_assignment_storage_cleanup(
                     std::string {owner_name} + ".runtime_member_reassign_merge",
                     block_index
                 );
-                emit_llvm_conditional_branch(output, skip_condition, skip_block, cleanup_block);
+                emit_llvm_conditional_branch(
+                    output,
+                    combined_skip_condition,
+                    skip_block,
+                    cleanup_block
+                );
                 emit_llvm_block_label(output, cleanup_block);
                 session.state.current_block = cleanup_block;
                 if (!emit_dynamic_array_assignment_storage_cleanup(
@@ -3375,15 +3394,15 @@ auto lower_assignment_statement(
             auto const dynamic_array_member_reinitialization =
                 runtime_owner->static_length_value.empty() &&
                 !runtime_owner->moved_member_path.empty();
-            auto const two_disjoint_fixed_array_element_moves =
+            auto const two_disjoint_fixed_array_moves =
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
                 runtime_partial_owners[0]->element_source_type_name ==
                     runtime_partial_owners[1]->element_source_type_name &&
                 runtime_partial_owners[0]->moved_source_type_name ==
                     runtime_partial_owners[1]->moved_source_type_name &&
-                runtime_partial_owners[0]->moved_member_path.empty() &&
-                runtime_partial_owners[1]->moved_member_path.empty() &&
+                runtime_partial_owners[0]->moved_member_path ==
+                    runtime_partial_owners[1]->moved_member_path &&
                 !runtime_partial_owners[0]->static_length_value.empty() &&
                 runtime_partial_owners[0]->static_length_value ==
                     runtime_partial_owners[1]->static_length_value &&
@@ -3404,7 +3423,7 @@ auto lower_assignment_statement(
                  (!runtime_owner->static_length_value.empty() ||
                   dynamic_array_member_reinitialization) &&
                  !runtime_owner->index_operand_value.empty()) ||
-                two_disjoint_fixed_array_element_moves;
+                two_disjoint_fixed_array_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3414,10 +3433,12 @@ auto lower_assignment_statement(
                 return false;
             }
             runtime_reinitialization_owner = *runtime_owner;
-            if (two_disjoint_fixed_array_element_moves) {
+            if (two_disjoint_fixed_array_moves) {
                 runtime_reinitialization_additional_index_operands.push_back(
                     runtime_partial_owners[1]->index_operand_value
                 );
+                runtime_reinitialization_owner->additional_index_operand_values =
+                    runtime_reinitialization_additional_index_operands;
                 runtime_reinitialization_secondary_index_expression =
                     runtime_partial_owners[1]->index_expression_text;
             }
