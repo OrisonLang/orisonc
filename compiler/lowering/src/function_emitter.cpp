@@ -1694,7 +1694,7 @@ auto is_pointer_backed_receiver_parameter(
          function.has_shared_receiver_parameter);
 }
 
-auto owned_aggregate_projection_value_read_diagnostic(
+auto owned_aggregate_projection_return_diagnostic(
     syntax::ExpressionSyntax const& expression,
     LoweringContext const& context,
     LoweringEmissionContext const& emission_context,
@@ -1706,6 +1706,14 @@ auto owned_aggregate_projection_value_read_diagnostic(
         state,
         AggregateProjectionAccessIntent::value_read
     );
+    if (plan.status == AggregateProjectionAccessStatus::requires_explicit_boundary) {
+        plan = describe_named_aggregate_projection_access(
+            expression,
+            context,
+            state,
+            AggregateProjectionAccessIntent::explicit_transfer
+        );
+    }
     if (emission_context.options.collect_aggregate_projection_access_metadata &&
         plan.status != AggregateProjectionAccessStatus::not_named_aggregate_path) {
         state.aggregate_projection_access_plans.push_back(plan);
@@ -4303,7 +4311,7 @@ void emit_function_body(
     auto lowered = std::move(lowered_final_statement);
     auto tail_call_output = std::ostringstream {};
     if (!lowered.has_value()) {
-        if (auto diagnostic = owned_aggregate_projection_value_read_diagnostic(
+        if (auto diagnostic = owned_aggregate_projection_return_diagnostic(
                 *expression,
                 context.lowering,
                 context,

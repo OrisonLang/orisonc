@@ -1282,11 +1282,11 @@ void assert_aggregate_projection_access_plan_state(
     assert(state.diagnostics[2].empty());
     assert(!state.receiver_projections[2]);
 
-    auto rejected_source_path = smoke_temp_root / "aggregate_projection_access_plan_state_rejected.or";
+    auto return_source_path = smoke_temp_root / "aggregate_projection_access_plan_state_return.or";
     {
-        auto output = std::ofstream(rejected_source_path);
+        auto output = std::ofstream(return_source_path);
         output <<
-            "package smoke.aggregate_access_plan_state_rejected\n"
+            "package smoke.aggregate_access_plan_state_return\n"
             "\n"
             "record Payload\n"
             "    public value: UInt32\n"
@@ -1299,33 +1299,30 @@ void assert_aggregate_projection_access_plan_state(
             "    box.payload\n";
     }
 
-    auto rejected_result = pipeline.emit_llvm(
-        rejected_source_path,
+    auto return_result = pipeline.emit_llvm(
+        return_source_path,
         orison::pipeline::CompilePipelineOptions {
             .collect_aggregate_projection_access_metadata = true,
         }
     );
-    assert(rejected_result.has_errors());
-    auto const& rejected_state = rejected_result.aggregate_projection_access_plan_state;
-    assert(rejected_state.access_plans_available);
-    assert(rejected_state.plan_count == 1);
-    assert(rejected_state.allowed_count == 0);
-    assert(rejected_state.blocked_count == 1);
-    assert(rejected_state.receiver_projection_count == 0);
-    assert(rejected_state.function_symbol_names.size() == 1);
-    assert(rejected_state.function_symbol_names[0] == "main");
-    assert(rejected_state.intents[0] == orison::lowering::AggregateProjectionAccessIntent::value_read);
+    assert(!return_result.has_errors());
+    auto const& return_state = return_result.aggregate_projection_access_plan_state;
+    assert(return_state.access_plans_available);
+    assert(return_state.plan_count == 1);
+    assert(return_state.allowed_count == 1);
+    assert(return_state.blocked_count == 0);
+    assert(return_state.receiver_projection_count == 0);
+    assert(return_state.function_symbol_names.size() == 1);
+    assert(return_state.function_symbol_names[0] == "main");
+    assert(return_state.intents[0] == orison::lowering::AggregateProjectionAccessIntent::explicit_transfer);
     assert(
-        rejected_state.statuses[0] ==
-        orison::lowering::AggregateProjectionAccessStatus::requires_explicit_boundary
+        return_state.statuses[0] ==
+        orison::lowering::AggregateProjectionAccessStatus::allowed
     );
-    assert(rejected_state.binding_names[0] == "box.payload");
-    assert(rejected_state.source_type_names[0] == "Payload");
-    assert(
-        rejected_state.diagnostics[0] ==
-        "aggregate path read of owned projection requires an explicit ownership transfer"
-    );
-    assert(!rejected_state.receiver_projections[0]);
+    assert(return_state.binding_names[0] == "box.payload");
+    assert(return_state.source_type_names[0] == "Payload");
+    assert(return_state.diagnostics[0].empty());
+    assert(!return_state.receiver_projections[0]);
 
     auto receiver_source_path = smoke_temp_root / "aggregate_projection_access_plan_state_receiver.or";
     {

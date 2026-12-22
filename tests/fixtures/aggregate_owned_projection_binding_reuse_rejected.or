@@ -1,4 +1,4 @@
-package fixtures.aggregate.ownedprojectionrejected
+package fixtures.aggregate.ownedprojectionbindingreuserejected
 
 record Nested
     value: UInt32
@@ -6,7 +6,10 @@ record Nested
 record Box
     child: Nested
 
+function consume(box: Box) -> UInt32
+    box.child.value
+
 function main() -> UInt32
     let box: Box = Box(Nested(7 as UInt32))
     let child: Nested = box.child
-    child.value
+    consume(box) + child.value

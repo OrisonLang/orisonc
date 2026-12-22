@@ -8406,15 +8406,22 @@ auto main(int argc, char** argv) -> int {
         fixtures / "dynamic_array_owned_element_scalar_projection_run.or",
         smoke_temp_root / "dynamic_array_owned_element_scalar_projection"
     );
-    assert_cli_emit_llvm_existing_fixture_failure(
+    assert_cli_run_fixture_success(
         executable,
-        fixtures / "aggregate_owned_projection_rejected.or",
-        "aggregate path read of owned projection requires an explicit ownership transfer"
+        fixtures / "aggregate_owned_projection_run.or"
+    );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_projection_var_run.or"
+    );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_projection_return_run.or"
     );
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
-        fixtures / "aggregate_owned_projection_return_rejected.or",
-        "aggregate path read of owned projection requires an explicit ownership transfer"
+        fixtures / "aggregate_owned_projection_binding_reuse_rejected.or",
+        "use after move: box.child"
     );
     assert_cli_dynamic_array_owned_result_fixture_full_production_success(
         executable,

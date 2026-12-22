@@ -392,6 +392,10 @@ inventing semantics outside the spec/tour.
   fallthrough paths dispatch each owner once in reverse declaration order before the return or loop backedge.
 - Tag- and presence-gated owners preserve the same nested interleaving. Their conditional cleanup CFGs merge before
   the next earlier owner, so active and empty payloads follow one lexical sequence without duplicate finalization.
+- Explicitly typed `let` and `var` initializers treat owned named aggregate projections as ownership transfers, matching
+  the established indexed-projection and owned call-argument boundaries. A declared function return type supplies the
+  same explicit transfer context for a final projected value. The projected owner is consumed, later parent reuse is
+  rejected, and no source-visible move or cleanup syntax is added.
 
 ## Consequences
 

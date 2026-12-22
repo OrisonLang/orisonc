@@ -149,6 +149,13 @@ auto is_indexed_aggregate_projection(
     );
 }
 
+auto is_aggregate_projection(
+    syntax::ExpressionSyntax const& expression
+) -> bool {
+    auto path = collect_named_aggregate_path(expression);
+    return path.has_value() && !path->steps.empty();
+}
+
 auto owned_aggregate_projection_access_diagnostic(
     syntax::ExpressionSyntax const& expression,
     LoweringContext const& context,
@@ -160,8 +167,19 @@ auto owned_aggregate_projection_access_diagnostic(
         expression,
         context,
         state,
-        intent
+        intent == AggregateProjectionAccessIntent::explicit_transfer
+            ? AggregateProjectionAccessIntent::value_read
+            : intent
     );
+    if (intent == AggregateProjectionAccessIntent::explicit_transfer &&
+        plan.status == AggregateProjectionAccessStatus::requires_explicit_boundary) {
+        plan = describe_named_aggregate_projection_access(
+            expression,
+            context,
+            state,
+            AggregateProjectionAccessIntent::explicit_transfer
+        );
+    }
     if (emission_context.options.collect_aggregate_projection_access_metadata &&
         plan.status != AggregateProjectionAccessStatus::not_named_aggregate_path) {
         state.aggregate_projection_access_plans.push_back(plan);
@@ -2927,10 +2945,10 @@ auto lower_let_statement(
         }
     }
 
-    auto const explicitly_typed_indexed_projection =
+    auto const explicitly_typed_aggregate_projection =
         !statement.annotated_type.name.empty() &&
-        is_indexed_aggregate_projection(statement.expression);
-    auto const projection_intent = explicitly_typed_indexed_projection
+        is_aggregate_projection(statement.expression);
+    auto const projection_intent = explicitly_typed_aggregate_projection
         ? AggregateProjectionAccessIntent::explicit_transfer
         : AggregateProjectionAccessIntent::value_read;
     if (reject_owned_aggregate_projection_access(
@@ -2949,7 +2967,8 @@ auto lower_let_statement(
         return false;
     }
 
-    auto lowered = explicitly_typed_indexed_projection &&
+    auto lowered = explicitly_typed_aggregate_projection &&
+            is_indexed_aggregate_projection(statement.expression) &&
             !is_statically_indexed_aggregate_projection(statement.expression)
         ? lower_runtime_indexed_owned_projection_transfer(
             statement.expression,
@@ -3110,11 +3129,16 @@ auto lower_var_statement(
         }
     }
 
+    auto const explicitly_typed_aggregate_projection =
+        !statement.annotated_type.name.empty() &&
+        is_aggregate_projection(statement.expression);
     if (reject_owned_aggregate_projection_access(
             statement.expression,
             context,
             session,
-            AggregateProjectionAccessIntent::value_read
+            explicitly_typed_aggregate_projection
+                ? AggregateProjectionAccessIntent::explicit_transfer
+                : AggregateProjectionAccessIntent::value_read
         )) {
         diagnostics.error(
             statement.line,

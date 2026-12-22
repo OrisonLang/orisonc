@@ -1,0 +1,13 @@
+package fixtures.aggregate.ownedprojectionreturnrun
+
+record Nested
+    value: UInt32
+
+record Box
+    child: Nested
+
+function child(box: Box) -> Nested
+    box.child
+
+function main() -> UInt32
+    child(Box(Nested(11 as UInt32))).value - 11 as UInt32
