@@ -1,0 +1,19 @@
+package fixtures.aggregate.ownedprojectionparentreinitializationrun
+
+record Nested
+    values: DynamicArray<UInt32>
+
+record Box
+    child: Nested
+    sibling: Nested
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function main() -> UInt32
+    var box: Box = Box(Nested(make_values(7 as UInt32)), Nested(make_values(11 as UInt32)))
+    let moved: Nested = box.child
+    box = Box(Nested(make_values(19 as UInt32)), Nested(make_values(23 as UInt32)))
+    moved.values[0 as UInt64] + box.child.values[0 as UInt64] + box.sibling.values[0 as UInt64] - 49 as UInt32

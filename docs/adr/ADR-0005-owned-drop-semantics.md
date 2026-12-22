@@ -402,8 +402,9 @@ inventing semantics outside the spec/tour.
   assignment remains a value-read context.
 - Assigning a complete replacement to the exact statically named path of a moved owned projection reinitializes that
   path. Lowering does not finalize the moved-out slot, restores ownership only after the replacement store, and reseeds
-  automatic cleanup for the replacement. Assignment through a moved ancestor or replacement of an ancestor containing
-  a moved descendant remains invalid until selective cleanup is available.
+  automatic cleanup for the replacement. Replacing a static ancestor of a moved projection selectively finalizes its
+  still-live subtrees, skips moved-out subtrees, and restores the complete replacement. Runtime-indexed partial ancestors
+  remain invalid until index-sensitive replacement cleanup is available.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

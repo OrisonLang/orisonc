@@ -1825,6 +1825,10 @@ auto emit_dynamic_array_assignment_storage_cleanup(
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> bool {
+    if (is_owned_binding_consumed(session.state.ownership_transfers, owner_name)) {
+        return true;
+    }
+
     if (is_dynamic_array_source_type(source_type_name)) {
         return emit_dynamic_array_descriptor_assignment_storage_cleanup(
             owner_name,
@@ -3248,6 +3252,7 @@ auto lower_assignment_statement(
     }
 
     auto reinitializes_exact_moved_target = false;
+    auto reinitializes_partially_moved_target = false;
     if (statement.assignment_operator == "=" &&
         target->ownership_owner_name.has_value() &&
         target->source_type_name.has_value() &&
@@ -3266,11 +3271,26 @@ auto lower_assignment_statement(
                 session.state.ownership_transfers,
                 target_owner_name
             );
-            if (consumed_ancestor.has_value() || consumed_descendant.has_value()) {
+            if (consumed_ancestor.has_value()) {
                 diagnostics.error(
                     statement.line,
-                    "use after move: " +
-                        (consumed_ancestor.has_value() ? *consumed_ancestor : *consumed_descendant)
+                    "use after move: " + *consumed_ancestor
+                );
+                return false;
+            }
+            reinitializes_partially_moved_target = consumed_descendant.has_value();
+        }
+
+        auto target_descendant_prefix = target_owner_name + ".";
+        for (auto const& runtime_owner :
+             session.state.ownership_transfers.runtime_indexed_partial_owners) {
+            if (runtime_owner.constructor_move_enabled &&
+                (runtime_owner.owner_name == target_owner_name ||
+                 runtime_owner.owner_name.starts_with(target_descendant_prefix))) {
+                diagnostics.error(
+                    statement.line,
+                    "use after move: " + runtime_owner.owner_name + "[" +
+                        runtime_owner.index_expression_text + "]"
                 );
                 return false;
             }
@@ -3378,7 +3398,7 @@ auto lower_assignment_statement(
     release_moved_owned_cleanup_expression(statement.expression, context.lowering, session.state);
     output << "  store " << target->type.type << " " << lowered->value
            << ", ptr " << target->pointer << "\n";
-    if (reinitializes_exact_moved_target) {
+    if (reinitializes_exact_moved_target || reinitializes_partially_moved_target) {
         mark_owned_binding_reinitialized(
             session.state.ownership_transfers,
             *target->ownership_owner_name

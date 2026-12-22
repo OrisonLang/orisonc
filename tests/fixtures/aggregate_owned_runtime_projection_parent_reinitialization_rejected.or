@@ -1,0 +1,14 @@
+package fixtures.aggregate.ownedruntimeprojectionparentreinitializationrejected
+
+record Item
+    value: UInt32
+
+record Box
+    items: Array<Item, 2>
+
+function main() -> UInt32
+    var box: Box = Box([Item(7 as UInt32), Item(11 as UInt32)])
+    let index: UInt64 = 0 as UInt64
+    let selected: Item = box.items[index]
+    box = Box([Item(19 as UInt32), Item(23 as UInt32)])
+    selected.value
