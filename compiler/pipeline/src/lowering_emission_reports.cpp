@@ -354,7 +354,12 @@ auto runtime_indexed_member_cleanup_promotion_integrated(
         return false;
     }
 
+    auto found_member_cleanup_gate = false;
     for (auto const& gate : result.runtime_indexed_member_cleanup_typed_promotion_gates) {
+        if (gate.moved_member_path.empty()) {
+            continue;
+        }
+        found_member_cleanup_gate = true;
         auto const* production_readiness = runtime_indexed_member_cleanup_find_matching_record(
             gate,
             result.runtime_indexed_member_cleanup_production_readiness
@@ -383,7 +388,7 @@ auto runtime_indexed_member_cleanup_promotion_integrated(
         }
     }
 
-    return true;
+    return found_member_cleanup_gate;
 }
 
 auto reconcile_runtime_indexed_cleanup_module_readiness_with_member_promotion(
@@ -403,7 +408,12 @@ auto reconcile_runtime_indexed_cleanup_module_readiness_with_member_promotion(
     readiness.function_splice_conflict_free = true;
     readiness.member_cleanup_promotion_integrated = true;
     readiness.member_cleanup_promotion_count =
-        result.runtime_indexed_member_cleanup_typed_promotion_gates.size();
+        static_cast<std::size_t>(std::ranges::count_if(
+            result.runtime_indexed_member_cleanup_typed_promotion_gates,
+            [](auto const& gate) {
+                return !gate.moved_member_path.empty();
+            }
+        ));
     readiness.production_ready = readiness.ir_shape_ready;
     readiness.blockers.clear();
     readiness.diagnostic_blocker_kind = RuntimeIndexedCleanupModuleIrProductionReadinessBlockerKind::None;
@@ -3565,7 +3575,12 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
                 }
             ),
         .candidate_count =
-            emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans.size(),
+            static_cast<std::size_t>(std::ranges::count_if(
+                emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans,
+                [](auto const& plan) {
+                    return !plan.moved_member_path.empty();
+                }
+            )),
     };
     if (!state.mutation_requested ||
         emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans.empty() ||
@@ -3593,6 +3608,9 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
             emission.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans[index];
         auto const& edit_plan =
             emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans[index];
+        if (edit_plan.moved_member_path.empty()) {
+            continue;
+        }
         auto const candidate_ready =
             execution_plan.execution_enabled &&
             edit_plan.edit_script_ready &&
@@ -3630,20 +3648,48 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
             return state;
         }
 
-        auto const selected_element_address =
-            selected_runtime_indexed_member_cleanup_element_address(edit_plan, original_function_ir);
-        auto const selected_index_operand =
-            selected_runtime_indexed_member_cleanup_index_operand(selected_element_address, original_function_ir);
-        auto additional_member_cleanups = std::vector<SelectedMemberCleanupInvocation> {};
         auto const composite_emission_plan = std::ranges::find_if(
             emission.runtime_indexed_cleanup_emission_plans,
             [&](lowering::RuntimeIndexedCleanupEmissionPlan const& plan) {
                 return plan.owner_name == edit_plan.owner_name &&
-                    plan.index_expression_text == edit_plan.index_expression_text &&
                     !plan.ir_plan.additional_index_operand_values.empty();
             }
         );
+        auto expected_selected_index_operand = std::string {};
+        auto composes_additional_member_plans = false;
         if (composite_emission_plan != emission.runtime_indexed_cleanup_emission_plans.end()) {
+            if (composite_emission_plan->index_expression_text == edit_plan.index_expression_text) {
+                expected_selected_index_operand =
+                    composite_emission_plan->ir_plan.index_operand_value;
+                composes_additional_member_plans = true;
+            } else if (
+                composite_emission_plan->ir_plan.additional_index_operand_values.size() == 1
+            ) {
+                expected_selected_index_operand =
+                    composite_emission_plan->ir_plan.additional_index_operand_values.front();
+            }
+        } else {
+            auto const matching_emission_plan = std::ranges::find_if(
+                emission.runtime_indexed_cleanup_emission_plans,
+                [&](lowering::RuntimeIndexedCleanupEmissionPlan const& plan) {
+                    return plan.owner_name == edit_plan.owner_name &&
+                        plan.index_expression_text == edit_plan.index_expression_text;
+                }
+            );
+            if (matching_emission_plan != emission.runtime_indexed_cleanup_emission_plans.end()) {
+                expected_selected_index_operand = matching_emission_plan->ir_plan.index_operand_value;
+            }
+        }
+        auto const selected_element_address =
+            selected_runtime_indexed_member_cleanup_element_address(
+                edit_plan,
+                original_function_ir,
+                expected_selected_index_operand
+            );
+        auto const selected_index_operand =
+            selected_runtime_indexed_member_cleanup_index_operand(selected_element_address, original_function_ir);
+        auto additional_member_cleanups = std::vector<SelectedMemberCleanupInvocation> {};
+        if (composes_additional_member_plans) {
             for (auto const& additional_index_operand :
                  composite_emission_plan->ir_plan.additional_index_operand_values) {
                 for (auto secondary_index = std::size_t {0};

@@ -9017,11 +9017,57 @@ auto main(int argc, char** argv) -> int {
     assert(fixed_array_two_runtime_different_members_ancestor_ir.find(
         "%box.marker.dynamic_array_reassign_cleanup"
     ) != std::string::npos);
-    assert_cli_emit_llvm_existing_fixture_failure(
+    assert_cli_run_fixture_success(
         executable,
-        fixtures / "fixed_array_runtime_element_and_member_parent_reinitialization_rejected.or",
-        "use after move: items[first_index]"
+        fixtures / "fixed_array_runtime_element_and_member_parent_reinitialization_run.or"
     );
+    auto fixed_array_runtime_element_and_member_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_runtime_element_and_member_parent_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        fixed_array_runtime_element_and_member_ir,
+        "define void @__orison_member_cleanup.Item.except.right(ptr %value)"
+    ) == 1);
+    assert(fixed_array_runtime_element_and_member_ir.find(
+        "call void @__orison_member_cleanup.Item.except.right(ptr %tmp17)"
+    ) != std::string::npos);
+    assert(fixed_array_runtime_element_and_member_ir.find(
+        "%items.runtime_cleanup.skip_moved.combined.1 = or i1"
+    ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "fixed_array_runtime_member_and_element_parent_reinitialization_run.or"
+    );
+    auto fixed_array_runtime_member_and_element_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_runtime_member_and_element_parent_reinitialization_run.or").string()
+    );
+    assert(fixed_array_runtime_member_and_element_ir.find(
+        "call void @__orison_member_cleanup.Item.except.right(ptr %tmp11)"
+    ) != std::string::npos);
+    assert(fixed_array_runtime_member_and_element_ir.find(
+        "%items.runtime_cleanup.skip_moved.combined.1 = or i1"
+    ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "fixed_array_runtime_element_and_member_ancestor_reinitialization_run.or"
+    );
+    auto fixed_array_runtime_element_and_member_ancestor_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures /
+         "fixed_array_runtime_element_and_member_ancestor_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        fixed_array_runtime_element_and_member_ancestor_ir,
+        "call void @__orison_member_cleanup.Item.except.right(ptr %"
+    ) == 1);
+    assert(fixed_array_runtime_element_and_member_ancestor_ir.find(
+        "%box.marker.dynamic_array_reassign_cleanup"
+    ) != std::string::npos);
+    assert(fixed_array_runtime_element_and_member_ancestor_ir.find(
+        "%box.items.runtime_cleanup.skip_moved.combined.1 = or i1"
+    ) != std::string::npos);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "fixed_array_three_runtime_elements_parent_reinitialization_rejected.or",

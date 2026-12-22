@@ -1,0 +1,25 @@
+package fixtures.fixedarray.runtimeelementandmemberparentreinitializationrun
+
+record Item
+    left: DynamicArray<UInt32>
+    right: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32) -> Item
+    Item(make_values(value), make_values(value))
+
+function make_items(first: UInt32, second: UInt32, third: UInt32) -> Array<Item, 3>
+    [make_item(first), make_item(second), make_item(third)]
+
+function main() -> UInt32
+    var items: Array<Item, 3> = make_items(7 as UInt32, 11 as UInt32, 13 as UInt32)
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let first: Item = items[first_index]
+    let second: DynamicArray<UInt32> = items[second_index].right
+    items = make_items(17 as UInt32, 19 as UInt32, 23 as UInt32)
+    first.left[0 as UInt64] + first.right[0 as UInt64] + second[0 as UInt64] + items[0 as UInt64].left[0 as UInt64] + items[0 as UInt64].right[0 as UInt64] + items[1 as UInt64].left[0 as UInt64] + items[1 as UInt64].right[0 as UInt64] + items[2 as UInt64].left[0 as UInt64] + items[2 as UInt64].right[0 as UInt64] - 143 as UInt32

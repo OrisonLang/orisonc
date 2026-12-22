@@ -3402,12 +3402,17 @@ auto lower_assignment_statement(
                 runtime_partial_owners.size() == 2 &&
                 !runtime_partial_owners[0]->moved_member_path.empty() &&
                 !runtime_partial_owners[1]->moved_member_path.empty();
+            auto const one_whole_element_and_one_member_move =
+                runtime_partial_owners.size() == 2 &&
+                runtime_partial_owners[0]->moved_member_path.empty() !=
+                    runtime_partial_owners[1]->moved_member_path.empty();
             auto const two_disjoint_fixed_array_moves =
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
                 runtime_partial_owners[0]->element_source_type_name ==
                     runtime_partial_owners[1]->element_source_type_name &&
-                (two_whole_element_moves || two_member_moves) &&
+                (two_whole_element_moves || two_member_moves ||
+                 one_whole_element_and_one_member_move) &&
                 !runtime_partial_owners[0]->static_length_value.empty() &&
                 runtime_partial_owners[0]->static_length_value ==
                     runtime_partial_owners[1]->static_length_value &&
@@ -3437,15 +3442,23 @@ auto lower_assignment_statement(
                 );
                 return false;
             }
-            runtime_reinitialization_owner = *runtime_owner;
             if (two_disjoint_fixed_array_moves) {
+                auto const* cleanup_primary_owner = runtime_partial_owners[0];
+                auto const* cleanup_secondary_owner = runtime_partial_owners[1];
+                if (one_whole_element_and_one_member_move &&
+                    !cleanup_primary_owner->moved_member_path.empty()) {
+                    std::swap(cleanup_primary_owner, cleanup_secondary_owner);
+                }
+                runtime_reinitialization_owner = *cleanup_primary_owner;
                 runtime_reinitialization_additional_index_operands.push_back(
-                    runtime_partial_owners[1]->index_operand_value
+                    cleanup_secondary_owner->index_operand_value
                 );
                 runtime_reinitialization_owner->additional_index_operand_values =
                     runtime_reinitialization_additional_index_operands;
                 runtime_reinitialization_secondary_index_expression =
-                    runtime_partial_owners[1]->index_expression_text;
+                    cleanup_secondary_owner->index_expression_text;
+            } else {
+                runtime_reinitialization_owner = *runtime_owner;
             }
             reinitializes_partially_moved_target = true;
         }
