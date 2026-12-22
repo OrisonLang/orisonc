@@ -1832,6 +1832,12 @@ auto emit_dynamic_array_assignment_storage_cleanup(
     }
 
     if (is_dynamic_array_source_type(source_type_name)) {
+        if (runtime_skip_owner != nullptr &&
+            runtime_skip_owner->owner_name == owner_name &&
+            runtime_skip_owner->static_length_value.empty() &&
+            !runtime_skip_owner->moved_member_path.empty()) {
+            return true;
+        }
         return emit_dynamic_array_descriptor_assignment_storage_cleanup(
             owner_name,
             source_type_name,
@@ -3364,9 +3370,13 @@ auto lower_assignment_statement(
         }
         if (!runtime_partial_owners.empty()) {
             auto const* runtime_owner = runtime_partial_owners.front();
+            auto const dynamic_array_member_reinitialization =
+                runtime_owner->static_length_value.empty() &&
+                !runtime_owner->moved_member_path.empty();
             auto const runtime_reinitialization_supported =
                 runtime_partial_owners.size() == 1 &&
-                !runtime_owner->static_length_value.empty() &&
+                (!runtime_owner->static_length_value.empty() ||
+                 dynamic_array_member_reinitialization) &&
                 !runtime_owner->index_operand_value.empty();
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(

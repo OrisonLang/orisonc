@@ -3708,6 +3708,11 @@ auto lower_dynamic_array_element_path_read(
     if (!lowered_index.has_value()) {
         return std::nullopt;
     }
+    retarget_runtime_indexed_constructor_cleanup_index_operand(
+        session.state,
+        runtime_index_constructor_argument_key,
+        lowered_index->value
+    );
 
     auto prefix = "%" + llvm_owner_name + ".dynamic_array_element_path" +
         std::to_string(session.state.next_temporary_index++);

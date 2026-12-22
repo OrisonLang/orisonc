@@ -8715,6 +8715,127 @@ auto main(int argc, char** argv) -> int {
     assert(aggregate_runtime_member_owned_dynamic_array_deallocate != std::string::npos);
     assert(aggregate_runtime_member_owned_dynamic_array_element_cleanup <
         aggregate_runtime_member_owned_dynamic_array_deallocate);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "dynamic_array_owned_runtime_member_parent_reinitialization_run.or"
+    );
+    auto dynamic_array_runtime_member_parent_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "dynamic_array_owned_runtime_member_parent_reinitialization_run.or").string()
+    );
+    auto dynamic_array_runtime_member_index_mutation =
+        dynamic_array_runtime_member_parent_ir.find("store i64 1, ptr %index.addr");
+    auto dynamic_array_runtime_member_cleanup_entry =
+        dynamic_array_runtime_member_parent_ir.find(
+            "br label %items.member_cleanup.entry",
+            dynamic_array_runtime_member_index_mutation
+        );
+    auto dynamic_array_runtime_member_final_cleanup =
+        dynamic_array_runtime_member_parent_ir.find(
+            "items.final-cleanup:",
+            dynamic_array_runtime_member_cleanup_entry
+        );
+    auto dynamic_array_runtime_member_replacement_store =
+        dynamic_array_runtime_member_parent_ir.find(
+            "store { ptr, i64, i64 } %tmp6, ptr %items.addr",
+            dynamic_array_runtime_member_final_cleanup
+        );
+    auto dynamic_array_runtime_member_helper_call =
+        dynamic_array_runtime_member_parent_ir.find(
+            "call void @__orison_member_cleanup.Item.except.selected",
+            dynamic_array_runtime_member_replacement_store
+        );
+    auto dynamic_array_runtime_member_element_cleanup =
+        dynamic_array_runtime_member_parent_ir.find(
+            "call void @__orison_owned_cleanup.Item",
+            dynamic_array_runtime_member_helper_call
+        );
+    auto dynamic_array_runtime_member_deallocate =
+        dynamic_array_runtime_member_parent_ir.find(
+            "call void @__orison_dynamic_array_deallocate",
+            dynamic_array_runtime_member_element_cleanup
+        );
+    auto dynamic_array_runtime_member_zero =
+        dynamic_array_runtime_member_parent_ir.find(
+            "store { ptr, i64, i64 } zeroinitializer, ptr %items.addr",
+            dynamic_array_runtime_member_deallocate
+        );
+    auto dynamic_array_runtime_member_cleanup_exit =
+        dynamic_array_runtime_member_parent_ir.find(
+            "br label %items.final-cleanup",
+            dynamic_array_runtime_member_zero
+        );
+    assert(dynamic_array_runtime_member_index_mutation != std::string::npos);
+    assert(dynamic_array_runtime_member_cleanup_entry != std::string::npos);
+    assert(dynamic_array_runtime_member_final_cleanup != std::string::npos);
+    assert(dynamic_array_runtime_member_replacement_store != std::string::npos);
+    assert(dynamic_array_runtime_member_helper_call != std::string::npos);
+    assert(dynamic_array_runtime_member_element_cleanup != std::string::npos);
+    assert(dynamic_array_runtime_member_deallocate != std::string::npos);
+    assert(dynamic_array_runtime_member_zero != std::string::npos);
+    assert(dynamic_array_runtime_member_cleanup_exit != std::string::npos);
+    assert(dynamic_array_runtime_member_parent_ir.find(
+        "load i64, ptr %index.addr",
+        dynamic_array_runtime_member_index_mutation
+    ) == std::string::npos);
+    assert(dynamic_array_runtime_member_parent_ir.find(
+        "%items.member_cleanup.is_moved = icmp eq i64 %items.member_cleanup.index, %tmp1"
+    ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "dynamic_array_owned_runtime_member_ancestor_reinitialization_run.or"
+    );
+    auto dynamic_array_runtime_member_ancestor_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "dynamic_array_owned_runtime_member_ancestor_reinitialization_run.or").string()
+    );
+    auto dynamic_array_runtime_member_ancestor_mutation =
+        dynamic_array_runtime_member_ancestor_ir.find("store i64 1, ptr %index.addr");
+    auto dynamic_array_runtime_member_ancestor_entry =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "br label %box.items.member_cleanup.entry",
+            dynamic_array_runtime_member_ancestor_mutation
+        );
+    auto dynamic_array_runtime_member_ancestor_final_cleanup =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "box.items.final-cleanup:",
+            dynamic_array_runtime_member_ancestor_entry
+        );
+    auto dynamic_array_runtime_member_marker_cleanup =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "%box.marker.dynamic_array_reassign_cleanup",
+            dynamic_array_runtime_member_ancestor_final_cleanup
+        );
+    auto dynamic_array_runtime_member_marker_deallocate =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "call void @__orison_dynamic_array_deallocate",
+            dynamic_array_runtime_member_marker_cleanup
+        );
+    auto dynamic_array_runtime_member_ancestor_store =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "store %record.Box %tmp9, ptr %box.addr",
+            dynamic_array_runtime_member_marker_deallocate
+        );
+    auto dynamic_array_runtime_member_ancestor_exit =
+        dynamic_array_runtime_member_ancestor_ir.find(
+            "br label %box.items.final-cleanup",
+            dynamic_array_runtime_member_ancestor_store
+        );
+    assert(dynamic_array_runtime_member_ancestor_mutation != std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_entry != std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_final_cleanup != std::string::npos);
+    assert(dynamic_array_runtime_member_marker_cleanup != std::string::npos);
+    assert(dynamic_array_runtime_member_marker_deallocate != std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_store != std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_exit != std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_ir.find(
+        "load i64, ptr %index.addr",
+        dynamic_array_runtime_member_ancestor_mutation
+    ) == std::string::npos);
+    assert(dynamic_array_runtime_member_ancestor_ir.find(
+        "%box.items.member_cleanup.is_moved = icmp eq i64 "
+        "%box.items.member_cleanup.index, %tmp4"
+    ) != std::string::npos);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_moved_field_read_rejected.or",

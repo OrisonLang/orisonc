@@ -410,8 +410,12 @@ inventing semantics outside the spec/tour.
   available for every live sibling in the selected element. The selected-element helper finalizes those siblings while
   index-sensitive cleanup finalizes every non-selected element before the replacement store. Direct `DynamicArray`
   siblings use inline descriptor cleanup in that helper; owned elements are finalized before descriptor deallocation.
-  Multiple partial moves and dynamic-array owners remain invalid at this boundary. Static fixed-array descendants use
-  canonical `.elementN` ownership paths and participate in the same selective replacement cleanup.
+  A single runtime-indexed nested-member move from a `DynamicArray` owner supports direct owner replacement and ancestor
+  replacement through the same helper. Lowering retains the move-time index, finalizes selected-element siblings and
+  every non-selected element, deallocates and clears the old descriptor, continues cleanup of enclosing live siblings,
+  stores the replacement, and restores complete ownership. Multiple runtime partial moves remain invalid at this
+  boundary. Static fixed-array descendants use canonical `.elementN` ownership paths and participate in the same
+  selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

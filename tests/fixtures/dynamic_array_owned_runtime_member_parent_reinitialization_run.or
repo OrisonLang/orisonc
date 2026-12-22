@@ -1,0 +1,33 @@
+package fixtures.dynamicarray.ownedruntimememberparentreinitializationrun
+
+record Payload
+    values: DynamicArray<UInt32>
+
+record Sibling
+    values: DynamicArray<UInt32>
+
+record Item
+    selected: Payload
+    sibling: Sibling
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32, sibling: UInt32) -> Item
+    Item(Payload(make_values(value)), Sibling(make_values(sibling)))
+
+function make_items(first: UInt32, first_sibling: UInt32, second: UInt32, second_sibling: UInt32) -> DynamicArray<Item>
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(make_item(first, first_sibling))
+    items.push(make_item(second, second_sibling))
+    items
+
+function main() -> UInt32
+    var items: DynamicArray<Item> = make_items(7 as UInt32, 11 as UInt32, 13 as UInt32, 17 as UInt32)
+    var index: UInt64 = 0 as UInt64
+    let moved: Payload = items[index].selected
+    index = 1 as UInt64
+    items = make_items(19 as UInt32, 23 as UInt32, 29 as UInt32, 31 as UInt32)
+    moved.values[0 as UInt64] + items[0 as UInt64].selected.values[0 as UInt64] + items[0 as UInt64].sibling.values[0 as UInt64] + items[1 as UInt64].selected.values[0 as UInt64] + items[1 as UInt64].sibling.values[0 as UInt64] - 109 as UInt32
