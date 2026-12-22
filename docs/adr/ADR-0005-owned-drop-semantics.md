@@ -404,7 +404,8 @@ inventing semantics outside the spec/tour.
   path. Lowering does not finalize the moved-out slot, restores ownership only after the replacement store, and reseeds
   automatic cleanup for the replacement. Replacing a static ancestor of a moved projection selectively finalizes its
   still-live subtrees, skips moved-out subtrees, and restores the complete replacement. Runtime-indexed partial ancestors
-  remain invalid until index-sensitive replacement cleanup is available.
+  remain invalid until index-sensitive replacement cleanup is available. Static fixed-array descendants use canonical
+  `.elementN` ownership paths and participate in the same selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

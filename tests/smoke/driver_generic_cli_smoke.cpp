@@ -8438,6 +8438,28 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "aggregate_owned_projection_parent_reinitialization_run.or"
     );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_static_indexed_parent_reinitialization_run.or"
+    );
+    auto aggregate_static_indexed_parent_reinitialization_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "aggregate_owned_static_indexed_parent_reinitialization_run.or").string()
+    );
+    auto aggregate_static_indexed_parent_live_cleanup =
+        aggregate_static_indexed_parent_reinitialization_ir.find(
+            "%box.items.element1.values.dynamic_array_reassign_cleanup"
+        );
+    auto aggregate_static_indexed_parent_store = aggregate_static_indexed_parent_reinitialization_ir.find(
+        "store %record.Box",
+        aggregate_static_indexed_parent_live_cleanup
+    );
+    assert(aggregate_static_indexed_parent_live_cleanup != std::string::npos);
+    assert(aggregate_static_indexed_parent_store != std::string::npos);
+    assert(aggregate_static_indexed_parent_live_cleanup < aggregate_static_indexed_parent_store);
+    assert(aggregate_static_indexed_parent_reinitialization_ir.find(
+        "%box.items.element0.values.dynamic_array_reassign_cleanup"
+    ) == std::string::npos);
     auto aggregate_projection_parent_reinitialization_ir = read_command_output(
         executable.string() + " --emit-llvm " +
         (fixtures / "aggregate_owned_projection_parent_reinitialization_run.or").string()
