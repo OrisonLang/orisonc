@@ -1,0 +1,23 @@
+package fixtures.aggregate.ownedruntimeprojectionparentreinitializationrun
+
+record Item
+    values: DynamicArray<UInt32>
+
+record Box
+    items: Array<Item, 2>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32) -> Item
+    Item(make_values(value))
+
+function main() -> UInt32
+    var box: Box = Box([make_item(7 as UInt32), make_item(11 as UInt32)])
+    var index: UInt64 = 0 as UInt64
+    let moved: Item = box.items[index]
+    index = 1 as UInt64
+    box = Box([make_item(19 as UInt32), make_item(23 as UInt32)])
+    moved.values[0 as UInt64] + box.items[0].values[0 as UInt64] + box.items[1].values[0 as UInt64] - 49 as UInt32

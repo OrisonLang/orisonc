@@ -1721,7 +1721,8 @@ auto emit_dynamic_array_assignment_storage_cleanup(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
-    std::ostringstream& output
+    std::ostringstream& output,
+    RuntimeIndexedPartialOwner const* runtime_skip_owner = nullptr
 ) -> bool;
 
 auto emit_dynamic_array_descriptor_assignment_storage_cleanup(
@@ -1823,7 +1824,8 @@ auto emit_dynamic_array_assignment_storage_cleanup(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
-    std::ostringstream& output
+    std::ostringstream& output,
+    RuntimeIndexedPartialOwner const* runtime_skip_owner
 ) -> bool {
     if (is_owned_binding_consumed(session.state.ownership_transfers, owner_name)) {
         return true;
@@ -1852,6 +1854,9 @@ auto emit_dynamic_array_assignment_storage_cleanup(
             diagnostics.error(source_line, "source fixed-array dynamic array cleanup could not be planned");
             return false;
         }
+        if (runtime_skip_owner != nullptr && runtime_skip_owner->owner_name == owner_name) {
+            return true;
+        }
 
         for (auto index = std::size_t {0}; index < array->length; ++index) {
             auto element_owner_name = std::string {owner_name};
@@ -1869,7 +1874,8 @@ auto emit_dynamic_array_assignment_storage_cleanup(
                     context,
                     session,
                     diagnostics,
-                    output
+                    output,
+                    runtime_skip_owner
                 )) {
                 return false;
             }
@@ -1898,7 +1904,8 @@ auto emit_dynamic_array_assignment_storage_cleanup(
                     context,
                     session,
                     diagnostics,
-                    output
+                    output,
+                    runtime_skip_owner
                 )) {
                 return false;
             }
@@ -1914,10 +1921,21 @@ auto emit_dynamic_array_assignment_target_cleanup(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
-    std::ostringstream& output
+    std::ostringstream& output,
+    RuntimeIndexedPartialOwner const* runtime_skip_owner
 ) -> bool {
     if (!target.owner_name.has_value() || !target.source_type_name.has_value()) {
         return true;
+    }
+    if (runtime_skip_owner != nullptr) {
+        auto const block_index = next_llvm_block_index(session.state.next_block_index);
+        auto const continuation_block = llvm_block_name(
+            std::string {*target.owner_name} + ".runtime_reassign_continue",
+            block_index
+        );
+        output << "  br label %" << continuation_block << "\n";
+        emit_llvm_block_label(output, continuation_block);
+        session.state.current_block = continuation_block;
     }
 
     return emit_dynamic_array_assignment_storage_cleanup(
@@ -1928,7 +1946,8 @@ auto emit_dynamic_array_assignment_target_cleanup(
         context,
         session,
         diagnostics,
-        output
+        output,
+        runtime_skip_owner
     );
 }
 
@@ -3253,6 +3272,7 @@ auto lower_assignment_statement(
 
     auto reinitializes_exact_moved_target = false;
     auto reinitializes_partially_moved_target = false;
+    auto runtime_reinitialization_owner = std::optional<RuntimeIndexedPartialOwner> {};
     if (statement.assignment_operator == "=" &&
         target->ownership_owner_name.has_value() &&
         target->source_type_name.has_value() &&
@@ -3282,18 +3302,32 @@ auto lower_assignment_statement(
         }
 
         auto target_descendant_prefix = target_owner_name + ".";
+        auto runtime_partial_owners = std::vector<RuntimeIndexedPartialOwner const*> {};
         for (auto const& runtime_owner :
              session.state.ownership_transfers.runtime_indexed_partial_owners) {
             if (runtime_owner.constructor_move_enabled &&
                 (runtime_owner.owner_name == target_owner_name ||
                  runtime_owner.owner_name.starts_with(target_descendant_prefix))) {
+                runtime_partial_owners.push_back(&runtime_owner);
+            }
+        }
+        if (!runtime_partial_owners.empty()) {
+            auto const* runtime_owner = runtime_partial_owners.front();
+            auto const runtime_reinitialization_supported =
+                runtime_partial_owners.size() == 1 &&
+                runtime_owner->moved_member_path.empty() &&
+                !runtime_owner->static_length_value.empty() &&
+                !runtime_owner->index_operand_value.empty();
+            if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
-                    "use after move: " + runtime_owner.owner_name + "[" +
-                        runtime_owner.index_expression_text + "]"
+                    "use after move: " + runtime_owner->owner_name + "[" +
+                        runtime_owner->index_expression_text + "]"
                 );
                 return false;
             }
+            runtime_reinitialization_owner = *runtime_owner;
+            reinitializes_partially_moved_target = true;
         }
     }
 
@@ -3391,7 +3425,10 @@ auto lower_assignment_statement(
             context,
             session,
             diagnostics,
-            output
+            output,
+            runtime_reinitialization_owner.has_value()
+                ? &*runtime_reinitialization_owner
+                : nullptr
         )) {
         return false;
     }

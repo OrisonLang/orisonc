@@ -661,6 +661,12 @@ void retarget_runtime_indexed_constructor_cleanup_index_operand(
     if (key.empty() || index_operand_value.empty()) {
         return;
     }
+    for (auto& owner : state.ownership_transfers.runtime_indexed_partial_owners) {
+        auto const owner_key = owner.owner_name + "[" + owner.index_expression_text + "]";
+        if (owner_key == key && owner.index_operand_value.empty()) {
+            owner.index_operand_value = index_operand_value;
+        }
+    }
     for (auto& plan : state.ownership_transfers.runtime_indexed_cleanup_emission_plans) {
         auto const plan_key = plan.owner_name + "[" + plan.index_expression_text + "]";
         if (plan_key != key) {
@@ -3071,6 +3077,14 @@ auto lower_aggregate_path_read_from_storage(
         );
         if (!lowered_index.has_value()) {
             return std::nullopt;
+        }
+        if (runtime_index &&
+            !session.state.active_runtime_indexed_constructor_argument_keys.empty()) {
+            retarget_runtime_indexed_constructor_cleanup_index_operand(
+                session.state,
+                session.state.active_runtime_indexed_constructor_argument_keys.back(),
+                lowered_index->value
+            );
         }
         if (auto dynamic_element_source_type =
                 dynamic_array_element_source_type_name(cursor->source_type_name)) {

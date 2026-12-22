@@ -8520,9 +8520,58 @@ auto main(int argc, char** argv) -> int {
         fixtures / "aggregate_owned_projection_assignment_reuse_rejected.or",
         "use after move: box.child"
     );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_runtime_projection_parent_reinitialization_run.or"
+    );
+    auto aggregate_runtime_parent_reinitialization_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "aggregate_owned_runtime_projection_parent_reinitialization_run.or").string()
+    );
+    auto aggregate_runtime_parent_index_mutation = aggregate_runtime_parent_reinitialization_ir.find(
+        "store i64 1, ptr %index.addr"
+    );
+    auto aggregate_runtime_parent_cleanup_anchor = aggregate_runtime_parent_reinitialization_ir.find(
+        "br label %box.items.runtime_cleanup.entry",
+        aggregate_runtime_parent_index_mutation
+    );
+    auto aggregate_runtime_parent_store = aggregate_runtime_parent_reinitialization_ir.find(
+        "store %record.Box",
+        aggregate_runtime_parent_cleanup_anchor
+    );
+    auto aggregate_runtime_parent_skip_compare = aggregate_runtime_parent_reinitialization_ir.find(
+        "%box.items.runtime_cleanup.skip_moved = icmp eq i64",
+        aggregate_runtime_parent_store
+    );
+    auto aggregate_runtime_parent_cleanup = aggregate_runtime_parent_reinitialization_ir.find(
+        "call void @__orison_owned_cleanup.Item",
+        aggregate_runtime_parent_skip_compare
+    );
+    auto aggregate_runtime_parent_cleanup_exit = aggregate_runtime_parent_reinitialization_ir.find(
+        "br label %box.runtime_reassign_continue.",
+        aggregate_runtime_parent_cleanup
+    );
+    assert(aggregate_runtime_parent_index_mutation != std::string::npos);
+    assert(aggregate_runtime_parent_cleanup_anchor != std::string::npos);
+    assert(aggregate_runtime_parent_store != std::string::npos);
+    assert(aggregate_runtime_parent_skip_compare != std::string::npos);
+    assert(aggregate_runtime_parent_cleanup != std::string::npos);
+    assert(aggregate_runtime_parent_cleanup_exit != std::string::npos);
+    assert(aggregate_runtime_parent_reinitialization_ir.find(
+        "load i64, ptr %index.addr",
+        aggregate_runtime_parent_index_mutation
+    ) == std::string::npos);
+    assert(aggregate_runtime_parent_index_mutation < aggregate_runtime_parent_cleanup_anchor);
+    assert(aggregate_runtime_parent_cleanup_anchor < aggregate_runtime_parent_store);
+    assert(aggregate_runtime_parent_store < aggregate_runtime_parent_skip_compare);
+    assert(aggregate_runtime_parent_skip_compare < aggregate_runtime_parent_cleanup);
+    assert(aggregate_runtime_parent_cleanup < aggregate_runtime_parent_cleanup_exit);
+    assert(aggregate_runtime_parent_reinitialization_ir.find(
+        "%box.items.element0.values.dynamic_array_reassign_cleanup"
+    ) == std::string::npos);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
-        fixtures / "aggregate_owned_runtime_projection_parent_reinitialization_rejected.or",
+        fixtures / "aggregate_owned_runtime_member_parent_reinitialization_rejected.or",
         "use after move: box.items[index]"
     );
     assert_cli_emit_llvm_existing_fixture_failure(

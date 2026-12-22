@@ -168,6 +168,12 @@ auto mark_owned_binding_reinitialized(
             return consumed_name == binding_name || consumed_name.starts_with(descendant_prefix);
         }
     );
+    std::erase_if(
+        state.runtime_indexed_partial_owners,
+        [&](RuntimeIndexedPartialOwner const& owner) {
+            return owner.owner_name == binding_name || owner.owner_name.starts_with(descendant_prefix);
+        }
+    );
 }
 
 auto record_runtime_indexed_partial_owner(

@@ -31,8 +31,19 @@ int main() {
         "maybe.Some.value"
     );
     orison::lowering::mark_owned_binding_consumed(transfers, "maybe.Some.value.child");
+    transfers.runtime_indexed_partial_owners.push_back(
+        orison::lowering::RuntimeIndexedPartialOwner {
+            .owner_name = "maybe.items",
+            .index_expression_text = "index",
+            .index_operand_value = "%index",
+            .constructor_move_enabled = true,
+        }
+    );
     orison::lowering::mark_owned_binding_reinitialized(transfers, "maybe.Some.value");
     assert(!orison::lowering::consumed_owned_binding_or_descendant_name(transfers, "maybe").has_value());
+    assert(transfers.runtime_indexed_partial_owners.size() == 1);
+    orison::lowering::mark_owned_binding_reinitialized(transfers, "maybe");
+    assert(transfers.runtime_indexed_partial_owners.empty());
 
     auto matching = orison::lowering::merge_ownership_transfer_states({
         transfers,

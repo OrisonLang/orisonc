@@ -403,9 +403,12 @@ inventing semantics outside the spec/tour.
 - Assigning a complete replacement to the exact statically named path of a moved owned projection reinitializes that
   path. Lowering does not finalize the moved-out slot, restores ownership only after the replacement store, and reseeds
   automatic cleanup for the replacement. Replacing a static ancestor of a moved projection selectively finalizes its
-  still-live subtrees, skips moved-out subtrees, and restores the complete replacement. Runtime-indexed partial ancestors
-  remain invalid until index-sensitive replacement cleanup is available. Static fixed-array descendants use canonical
-  `.elementN` ownership paths and participate in the same selective replacement cleanup.
+  still-live subtrees, skips moved-out subtrees, and restores the complete replacement. A single runtime-indexed whole-
+  element move from a fixed array may also replace an ancestor: lowering retains the move-time index operand, runs the
+  existing index-sensitive live-element cleanup before the replacement store, and restores complete ownership. Runtime-
+  indexed nested-member moves, multiple partial moves, and dynamic-array owners remain invalid at this boundary. Static
+  fixed-array descendants use canonical `.elementN` ownership paths and participate in the same selective replacement
+  cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 
