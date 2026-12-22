@@ -1,0 +1,19 @@
+package fixtures.aggregate.ownedruntimeprojectionassignmentrun
+
+record Item
+    values: DynamicArray<UInt32>
+
+record Box
+    items: Array<Item, 2>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function main() -> UInt32
+    var selected: Item = Item(make_values(1 as UInt32))
+    let box: Box = Box([Item(make_values(20 as UInt32)), Item(make_values(23 as UInt32))])
+    let index: UInt64 = 1 as UInt64
+    selected = box.items[index]
+    selected.values[0 as UInt64] - 23 as UInt32

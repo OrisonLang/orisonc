@@ -396,6 +396,10 @@ inventing semantics outside the spec/tour.
   the established indexed-projection and owned call-argument boundaries. A declared function return type supplies the
   same explicit transfer context for a final projected value. The projected owner is consumed, later parent reuse is
   rejected, and no source-visible move or cleanup syntax is added.
+- Simple `=` assignment into an existing mutable owned binding supplies the same explicit transfer context. Lowering
+  evaluates the replacement, finalizes the old binding value, marks the source projection consumed, and stores the
+  transferred value. Runtime-indexed projections use the same guarded transfer path as typed initialization. Compound
+  assignment remains a value-read context.
 
 ## Consequences
 

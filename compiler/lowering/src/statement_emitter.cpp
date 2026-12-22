@@ -3221,6 +3221,29 @@ auto lower_assignment_statement(
         return false;
     }
 
+    auto const explicitly_transferred_aggregate_projection =
+        statement.assignment_operator == "=" &&
+        target->source_type_name.has_value() &&
+        is_owned_transfer_source_type(*target->source_type_name, context.lowering) &&
+        is_aggregate_projection(statement.expression);
+    if (reject_owned_aggregate_projection_access(
+            statement.expression,
+            context,
+            session,
+            explicitly_transferred_aggregate_projection
+                ? AggregateProjectionAccessIntent::explicit_transfer
+                : AggregateProjectionAccessIntent::value_read
+        )) {
+        diagnostics.error(
+            statement.line,
+            append_expression_lowering_failure(
+                "lowering does not yet support this assignment value",
+                session.failures.expression
+            )
+        );
+        return false;
+    }
+
     auto lowered = std::optional<LoweredExpression> {};
     if (statement.assignment_operator != "=") {
         auto instruction = binary_instruction_for_assignment_operator(
@@ -3276,15 +3299,27 @@ auto lower_assignment_statement(
             .signedness = target->type.signedness,
         };
     } else {
-        lowered = lower_expression(
-            statement.expression,
-            target->type.type,
-            target->type.signedness,
-            context,
-            session,
-            output,
-            target->source_type_name
-        );
+        lowered = explicitly_transferred_aggregate_projection &&
+                is_indexed_aggregate_projection(statement.expression) &&
+                !is_statically_indexed_aggregate_projection(statement.expression)
+            ? lower_runtime_indexed_owned_projection_transfer(
+                statement.expression,
+                *target->source_type_name,
+                target->type.type,
+                target->type.signedness,
+                context,
+                session,
+                output
+            )
+            : lower_expression(
+                statement.expression,
+                target->type.type,
+                target->type.signedness,
+                context,
+                session,
+                output,
+                target->source_type_name
+            );
     }
     if (!lowered.has_value()) {
         diagnostics.error(
@@ -3307,6 +3342,7 @@ auto lower_assignment_statement(
         )) {
         return false;
     }
+    release_moved_owned_cleanup_expression(statement.expression, context.lowering, session.state);
     output << "  store " << target->type.type << " " << lowered->value
            << ", ptr " << target->pointer << "\n";
     if (target->consumes_owned_value_on_store && target->source_type_name.has_value()) {

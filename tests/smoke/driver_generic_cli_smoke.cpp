@@ -8418,9 +8418,36 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "aggregate_owned_projection_return_run.or"
     );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_projection_assignment_run.or"
+    );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_runtime_projection_assignment_run.or"
+    );
+    auto aggregate_projection_assignment_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "aggregate_owned_projection_assignment_run.or").string()
+    );
+    auto aggregate_projection_assignment_cleanup = aggregate_projection_assignment_ir.find(
+        "%selected.values.dynamic_array_reassign_cleanup"
+    );
+    auto aggregate_projection_assignment_store = aggregate_projection_assignment_ir.find(
+        "store %record.Nested",
+        aggregate_projection_assignment_cleanup
+    );
+    assert(aggregate_projection_assignment_cleanup != std::string::npos);
+    assert(aggregate_projection_assignment_store != std::string::npos);
+    assert(aggregate_projection_assignment_cleanup < aggregate_projection_assignment_store);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_binding_reuse_rejected.or",
+        "use after move: box.child"
+    );
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "aggregate_owned_projection_assignment_reuse_rejected.or",
         "use after move: box.child"
     );
     assert_cli_dynamic_array_owned_result_fixture_full_production_success(

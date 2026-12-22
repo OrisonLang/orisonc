@@ -1,0 +1,16 @@
+package fixtures.aggregate.ownedprojectionassignmentreuserejected
+
+record Nested
+    value: UInt32
+
+record Box
+    child: Nested
+
+function consume(box: Box) -> UInt32
+    box.child.value
+
+function main() -> UInt32
+    var selected: Nested = Nested(1 as UInt32)
+    let box: Box = Box(Nested(7 as UInt32))
+    selected = box.child
+    consume(box) + selected.value
