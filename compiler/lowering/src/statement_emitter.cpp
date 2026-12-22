@@ -3394,15 +3394,20 @@ auto lower_assignment_statement(
             auto const dynamic_array_member_reinitialization =
                 runtime_owner->static_length_value.empty() &&
                 !runtime_owner->moved_member_path.empty();
+            auto const two_whole_element_moves =
+                runtime_partial_owners.size() == 2 &&
+                runtime_partial_owners[0]->moved_member_path.empty() &&
+                runtime_partial_owners[1]->moved_member_path.empty();
+            auto const two_member_moves =
+                runtime_partial_owners.size() == 2 &&
+                !runtime_partial_owners[0]->moved_member_path.empty() &&
+                !runtime_partial_owners[1]->moved_member_path.empty();
             auto const two_disjoint_fixed_array_moves =
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
                 runtime_partial_owners[0]->element_source_type_name ==
                     runtime_partial_owners[1]->element_source_type_name &&
-                runtime_partial_owners[0]->moved_source_type_name ==
-                    runtime_partial_owners[1]->moved_source_type_name &&
-                runtime_partial_owners[0]->moved_member_path ==
-                    runtime_partial_owners[1]->moved_member_path &&
+                (two_whole_element_moves || two_member_moves) &&
                 !runtime_partial_owners[0]->static_length_value.empty() &&
                 runtime_partial_owners[0]->static_length_value ==
                     runtime_partial_owners[1]->static_length_value &&
