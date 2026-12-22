@@ -409,8 +409,9 @@ inventing semantics outside the spec/tour.
   runtime-indexed nested-member move from a fixed array may also replace an ancestor when compiler-derived cleanup is
   available for every live sibling in the selected element. The selected-element helper finalizes those siblings while
   index-sensitive cleanup finalizes every non-selected element before the replacement store. Direct `DynamicArray`
-  sibling fields, multiple partial moves, and dynamic-array owners remain invalid at this boundary. Static fixed-array
-  descendants use canonical `.elementN` ownership paths and participate in the same selective replacement cleanup.
+  siblings use inline descriptor cleanup in that helper; owned elements are finalized before descriptor deallocation.
+  Multiple partial moves and dynamic-array owners remain invalid at this boundary. Static fixed-array descendants use
+  canonical `.elementN` ownership paths and participate in the same selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

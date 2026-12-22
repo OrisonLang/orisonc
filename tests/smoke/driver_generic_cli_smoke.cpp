@@ -8630,6 +8630,91 @@ auto main(int argc, char** argv) -> int {
     assert(aggregate_runtime_member_cleanup_entry < aggregate_runtime_member_parent_store);
     assert(aggregate_runtime_member_parent_store < aggregate_runtime_member_helper_call);
     assert(aggregate_runtime_member_helper_call < aggregate_runtime_member_cleanup_exit);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures /
+            "aggregate_owned_runtime_member_dynamic_array_sibling_parent_reinitialization_run.or"
+    );
+    auto aggregate_runtime_member_dynamic_array_sibling_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures /
+            "aggregate_owned_runtime_member_dynamic_array_sibling_parent_reinitialization_run.or").string()
+    );
+    auto aggregate_runtime_member_dynamic_array_helper_start =
+        aggregate_runtime_member_dynamic_array_sibling_ir.find(
+            "define void @__orison_member_cleanup.Item.except.selected"
+        );
+    auto aggregate_runtime_member_dynamic_array_helper_end =
+        aggregate_runtime_member_dynamic_array_sibling_ir.find(
+            "}\n",
+            aggregate_runtime_member_dynamic_array_helper_start
+        );
+    assert(aggregate_runtime_member_dynamic_array_helper_start != std::string::npos);
+    assert(aggregate_runtime_member_dynamic_array_helper_end != std::string::npos);
+    auto aggregate_runtime_member_dynamic_array_helper =
+        aggregate_runtime_member_dynamic_array_sibling_ir.substr(
+            aggregate_runtime_member_dynamic_array_helper_start,
+            aggregate_runtime_member_dynamic_array_helper_end -
+                aggregate_runtime_member_dynamic_array_helper_start
+        );
+    assert(aggregate_runtime_member_dynamic_array_helper.find(
+        "%Item.member_cleanup.sibling.descriptor = load { ptr, i64, i64 }"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_dynamic_array_helper.find(
+        "call void @__orison_dynamic_array_deallocate"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_dynamic_array_helper.find(
+        "store { ptr, i64, i64 } zeroinitializer, ptr %Item.member_cleanup.sibling.addr"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_dynamic_array_sibling_ir.find(
+        "%box.items.runtime_member_reassign_skip"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_dynamic_array_sibling_ir.find(
+        "%box.items.element1.selected.values.dynamic_array_reassign_cleanup"
+    ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures /
+            "aggregate_owned_runtime_member_owned_dynamic_array_sibling_parent_reinitialization_run.or"
+    );
+    auto aggregate_runtime_member_owned_dynamic_array_sibling_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures /
+            "aggregate_owned_runtime_member_owned_dynamic_array_sibling_parent_reinitialization_run.or").string()
+    );
+    auto aggregate_runtime_member_owned_dynamic_array_helper_start =
+        aggregate_runtime_member_owned_dynamic_array_sibling_ir.find(
+            "define void @__orison_member_cleanup.Item.except.selected"
+        );
+    auto aggregate_runtime_member_owned_dynamic_array_helper_end =
+        aggregate_runtime_member_owned_dynamic_array_sibling_ir.find(
+            "}\n",
+            aggregate_runtime_member_owned_dynamic_array_helper_start
+        );
+    assert(aggregate_runtime_member_owned_dynamic_array_helper_start != std::string::npos);
+    assert(aggregate_runtime_member_owned_dynamic_array_helper_end != std::string::npos);
+    auto aggregate_runtime_member_owned_dynamic_array_helper =
+        aggregate_runtime_member_owned_dynamic_array_sibling_ir.substr(
+            aggregate_runtime_member_owned_dynamic_array_helper_start,
+            aggregate_runtime_member_owned_dynamic_array_helper_end -
+                aggregate_runtime_member_owned_dynamic_array_helper_start
+        );
+    auto aggregate_runtime_member_owned_dynamic_array_element_cleanup =
+        aggregate_runtime_member_owned_dynamic_array_helper.find(
+            "call void @__orison_owned_cleanup.Sibling"
+        );
+    auto aggregate_runtime_member_owned_dynamic_array_deallocate =
+        aggregate_runtime_member_owned_dynamic_array_helper.find(
+            "call void @__orison_dynamic_array_deallocate",
+            aggregate_runtime_member_owned_dynamic_array_element_cleanup
+        );
+    assert(aggregate_runtime_member_owned_dynamic_array_helper.find(
+        "%Item.member_cleanup.siblings.drop.walk"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_owned_dynamic_array_element_cleanup != std::string::npos);
+    assert(aggregate_runtime_member_owned_dynamic_array_deallocate != std::string::npos);
+    assert(aggregate_runtime_member_owned_dynamic_array_element_cleanup <
+        aggregate_runtime_member_owned_dynamic_array_deallocate);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_moved_field_read_rejected.or",

@@ -1439,7 +1439,8 @@ auto collect_direct_owned_cleanup_definition_symbols(
 auto collect_runtime_indexed_member_cleanup_sibling_fields(
     LoweringContext const& context,
     std::vector<RuntimeIndexedMemberCleanupFunctionRewriteEditScriptPlan> const& edit_script_plans,
-    std::vector<std::string> const& owned_cleanup_symbols
+    std::vector<std::string> const& owned_cleanup_symbols,
+    std::vector<semantics::OwnedCleanupLoweringAuthorization> const& authorizations
 ) -> std::vector<RuntimeIndexedMemberCleanupSiblingField> {
     auto fields = std::vector<RuntimeIndexedMemberCleanupSiblingField> {};
     for (auto const& plan : edit_script_plans) {
@@ -1480,9 +1481,62 @@ auto collect_runtime_indexed_member_cleanup_sibling_fields(
                     context.package_name,
                     field.source_type_name
                 );
-                auto const owned_cleanup_definition_available =
+                auto owned_cleanup_definition_available =
                     std::ranges::find(owned_cleanup_symbols, owned_cleanup_symbol_name) !=
                     owned_cleanup_symbols.end();
+                if (!owned_cleanup_definition_available) {
+                    auto const authorization = std::ranges::find_if(
+                        authorizations,
+                        [&](semantics::OwnedCleanupLoweringAuthorization const& candidate) {
+                            return candidate.authorized &&
+                                candidate.site.source_type_name == field.source_type_name &&
+                                !candidate.site.abi_symbol_name.empty();
+                        }
+                    );
+                    if (authorization != authorizations.end()) {
+                        owned_cleanup_symbol_name = authorization->site.abi_symbol_name;
+                        owned_cleanup_definition_available = true;
+                    }
+                }
+
+                auto dynamic_array_cleanup_plan = plan_dynamic_array_descriptor_cleanup(
+                    plan.owner_name + ".member_cleanup." + field.name,
+                    field.source_type_name,
+                    context
+                );
+                auto dynamic_array_element_owned_cleanup_symbol_name = std::string {};
+                auto dynamic_array_cleanup_available = false;
+                if (dynamic_array_cleanup_plan.has_value()) {
+                    dynamic_array_cleanup_available = is_scalar_or_nonowning_source_type(
+                        dynamic_array_cleanup_plan->element_source_type_name
+                    );
+                    if (!dynamic_array_cleanup_available) {
+                        auto const expected_element_symbol = semantics::owned_cleanup_abi_symbol_name(
+                            context.package_name,
+                            dynamic_array_cleanup_plan->element_source_type_name
+                        );
+                        if (std::ranges::find(owned_cleanup_symbols, expected_element_symbol) !=
+                            owned_cleanup_symbols.end()) {
+                            dynamic_array_element_owned_cleanup_symbol_name = expected_element_symbol;
+                            dynamic_array_cleanup_available = true;
+                        } else {
+                            auto const element_authorization = std::ranges::find_if(
+                                authorizations,
+                                [&](semantics::OwnedCleanupLoweringAuthorization const& candidate) {
+                                    return candidate.authorized &&
+                                        candidate.site.source_type_name ==
+                                            dynamic_array_cleanup_plan->element_source_type_name &&
+                                        !candidate.site.abi_symbol_name.empty();
+                                }
+                            );
+                            if (element_authorization != authorizations.end()) {
+                                dynamic_array_element_owned_cleanup_symbol_name =
+                                    element_authorization->site.abi_symbol_name;
+                                dynamic_array_cleanup_available = true;
+                            }
+                        }
+                    }
+                }
 
                 auto field_path = field_path_prefix;
                 field_path.push_back(field.name);
@@ -1503,6 +1557,19 @@ auto collect_runtime_indexed_member_cleanup_sibling_fields(
                     .owned_cleanup_symbol_name = std::move(owned_cleanup_symbol_name),
                     .field_index = field.index,
                     .owned_cleanup_definition_available = owned_cleanup_definition_available,
+                    .inline_dynamic_array_cleanup = dynamic_array_cleanup_plan.has_value(),
+                    .dynamic_array_element_source_type_name = dynamic_array_cleanup_plan.has_value()
+                        ? dynamic_array_cleanup_plan->element_source_type_name
+                        : "",
+                    .dynamic_array_element_llvm_type_name = dynamic_array_cleanup_plan.has_value()
+                        ? dynamic_array_cleanup_plan->element_llvm_type
+                        : "",
+                    .dynamic_array_element_size_bytes = dynamic_array_cleanup_plan.has_value()
+                        ? dynamic_array_cleanup_plan->element_size_bytes
+                        : 0,
+                    .dynamic_array_element_owned_cleanup_symbol_name =
+                        std::move(dynamic_array_element_owned_cleanup_symbol_name),
+                    .dynamic_array_cleanup_available = dynamic_array_cleanup_available,
                 });
             }
 
@@ -1561,8 +1628,9 @@ auto collect_runtime_indexed_member_cleanup_helper_owned_cleanup_bindings(
             matching_fields,
             [](RuntimeIndexedMemberCleanupSiblingField const* field) {
                 return field != nullptr &&
-                    field->owned_cleanup_definition_available &&
-                    !field->owned_cleanup_symbol_name.empty() &&
+                    ((field->inline_dynamic_array_cleanup && field->dynamic_array_cleanup_available) ||
+                     (field->owned_cleanup_definition_available &&
+                      !field->owned_cleanup_symbol_name.empty())) &&
                     !field->field_llvm_type_name.empty();
             }
         );
@@ -1621,9 +1689,10 @@ auto collect_runtime_indexed_member_cleanup_helper_bodies(
                 !field.field_path.empty() &&
                 field.field_indices.size() == field.field_path.size() &&
                 field.container_llvm_type_names.size() == field.field_path.size();
-            auto const owned_cleanup_call_ready =
-                field.owned_cleanup_definition_available &&
-                !field.owned_cleanup_symbol_name.empty();
+            auto const owned_cleanup_call_ready = field.inline_dynamic_array_cleanup
+                ? field.dynamic_array_cleanup_available
+                : field.owned_cleanup_definition_available &&
+                    !field.owned_cleanup_symbol_name.empty();
             operations.push_back(RuntimeIndexedMemberCleanupHelperBodyOperation {
                 .field_path = field.field_path,
                 .field_indices = field.field_indices,
@@ -1633,6 +1702,14 @@ auto collect_runtime_indexed_member_cleanup_helper_bodies(
                 .address_projection_ready = address_projection_ready,
                 .owned_cleanup_call_ready = owned_cleanup_call_ready,
                 .zero_store_ready = !field.field_llvm_type_name.empty(),
+                .inline_dynamic_array_cleanup = field.inline_dynamic_array_cleanup,
+                .dynamic_array_element_source_type_name =
+                    field.dynamic_array_element_source_type_name,
+                .dynamic_array_element_llvm_type_name =
+                    field.dynamic_array_element_llvm_type_name,
+                .dynamic_array_element_size_bytes = field.dynamic_array_element_size_bytes,
+                .dynamic_array_element_owned_cleanup_symbol_name =
+                    field.dynamic_array_element_owned_cleanup_symbol_name,
             });
         }
 
@@ -6002,7 +6079,8 @@ auto emit_module(
             collect_runtime_indexed_member_cleanup_sibling_fields(
                 context,
                 result.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans,
-                owned_cleanup_symbols
+                owned_cleanup_symbols,
+                result.semantic_owned_cleanup_lowering_authorizations
             );
         result.runtime_indexed_member_cleanup_helper_owned_cleanup_bindings =
             collect_runtime_indexed_member_cleanup_helper_owned_cleanup_bindings(

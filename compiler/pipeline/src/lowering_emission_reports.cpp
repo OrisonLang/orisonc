@@ -3337,6 +3337,78 @@ auto member_cleanup_helper_body(
     return nullptr;
 }
 
+auto emit_member_cleanup_inline_dynamic_array_sequence(
+    lowering::RuntimeIndexedMemberCleanupHelperBodyOperation const& operation,
+    std::string_view field_address_name,
+    std::string_view name_prefix
+) -> std::string {
+    if (!operation.inline_dynamic_array_cleanup ||
+        operation.dynamic_array_element_source_type_name.empty() ||
+        operation.dynamic_array_element_llvm_type_name.empty()) {
+        return {};
+    }
+
+    auto output = std::ostringstream {};
+    auto prefix = std::string {name_prefix};
+    auto label_prefix = prefix;
+    if (!label_prefix.empty() && label_prefix.front() == '%') {
+        label_prefix.erase(label_prefix.begin());
+    }
+    auto const descriptor_type = lowering::dynamic_array_descriptor_llvm_type();
+    output << "  " << prefix << ".descriptor = load " << descriptor_type
+           << ", ptr " << field_address_name << "\n";
+    output << lowering::emit_dynamic_array_descriptor_field_projection(
+        prefix + ".cleanup.data",
+        prefix + ".descriptor",
+        lowering::DynamicArrayDescriptorField::data
+    );
+    output << lowering::emit_dynamic_array_descriptor_field_projection(
+        prefix + ".cleanup.length",
+        prefix + ".descriptor",
+        lowering::DynamicArrayDescriptorField::length
+    );
+    output << lowering::emit_dynamic_array_descriptor_field_projection(
+        prefix + ".cleanup.capacity",
+        prefix + ".descriptor",
+        lowering::DynamicArrayDescriptorField::capacity
+    );
+    if (!operation.dynamic_array_element_owned_cleanup_symbol_name.empty()) {
+        auto const cleanup_plan = lowering::DynamicArrayDescriptorCleanupPlan {
+            .element_source_type_name = operation.dynamic_array_element_source_type_name,
+            .element_llvm_type = operation.dynamic_array_element_llvm_type_name,
+            .element_size_bytes = operation.dynamic_array_element_size_bytes,
+        };
+        output << "  br label %" << label_prefix << ".cleanup.entry\n"
+               << label_prefix << ".cleanup.entry:\n"
+               << "  br label %" << label_prefix << ".drop.walk\n"
+               << label_prefix << ".drop.walk:\n"
+               << "  " << prefix << ".drop.index = phi i64 [ 0, %" << label_prefix
+               << ".cleanup.entry ], [ " << prefix << ".drop.next, %" << label_prefix
+               << ".drop.body ]\n"
+               << "  " << prefix << ".drop.more = icmp ult i64 " << prefix
+               << ".drop.index, " << prefix << ".cleanup.length\n"
+               << "  br i1 " << prefix << ".drop.more, label %" << label_prefix
+               << ".drop.body, label %" << label_prefix << ".drop.done\n"
+               << label_prefix << ".drop.body:\n";
+        output << lowering::emit_dynamic_array_element_address(
+            cleanup_plan,
+            prefix + ".drop.element.addr",
+            prefix + ".cleanup.data",
+            prefix + ".drop.index"
+        );
+        output << "  call void @" << operation.dynamic_array_element_owned_cleanup_symbol_name
+               << "(ptr " << prefix << ".drop.element.addr)\n"
+               << "  " << prefix << ".drop.next = add i64 " << prefix << ".drop.index, 1\n"
+               << "  br label %" << label_prefix << ".drop.walk\n"
+               << label_prefix << ".drop.done:\n";
+    }
+    output << "  call void @__orison_dynamic_array_deallocate(ptr " << prefix
+           << ".cleanup.data, i64 " << operation.dynamic_array_element_size_bytes
+           << ", i64 " << prefix << ".cleanup.capacity)\n";
+    output << lowering::emit_dynamic_array_descriptor_finalization(field_address_name);
+    return output.str();
+}
+
 auto member_cleanup_helper_definition(
     lowering::RuntimeIndexedMemberCleanupHelperBody const& helper_body,
     lowering::RuntimeIndexedMemberCleanupFunctionRewriteEditScriptPlan const& plan
@@ -3357,7 +3429,11 @@ auto member_cleanup_helper_definition(
             if (!operation.address_projection_ready ||
                 !operation.owned_cleanup_call_ready ||
                 !operation.zero_store_ready ||
-                operation.owned_cleanup_symbol_name.empty() ||
+                (!operation.inline_dynamic_array_cleanup &&
+                 operation.owned_cleanup_symbol_name.empty()) ||
+                (operation.inline_dynamic_array_cleanup &&
+                 (operation.dynamic_array_element_source_type_name.empty() ||
+                  operation.dynamic_array_element_llvm_type_name.empty())) ||
                 operation.field_llvm_type_name.empty() ||
                 operation.field_path.empty() ||
                 operation.field_indices.size() != operation.field_path.size() ||
@@ -3382,10 +3458,22 @@ auto member_cleanup_helper_definition(
                 }
                 source_pointer_name = field_address_name;
             }
-            output << "  call void @" << operation.owned_cleanup_symbol_name
-                   << "(ptr " << field_address_name << ")\n"
-                   << "  store " << operation.field_llvm_type_name << " zeroinitializer, ptr "
-                   << field_address_name << "\n";
+            if (operation.inline_dynamic_array_cleanup) {
+                auto const cleanup_ir = emit_member_cleanup_inline_dynamic_array_sequence(
+                    operation,
+                    field_address_name,
+                    "%" + plan.element_source_type_name + ".member_cleanup." + path_prefix
+                );
+                if (cleanup_ir.empty()) {
+                    return {};
+                }
+                output << cleanup_ir;
+            } else {
+                output << "  call void @" << operation.owned_cleanup_symbol_name
+                       << "(ptr " << field_address_name << ")\n"
+                       << "  store " << operation.field_llvm_type_name << " zeroinitializer, ptr "
+                       << field_address_name << "\n";
+            }
         }
     } else {
         output << "  ; no sibling cleanup targets for %record." << plan.element_source_type_name

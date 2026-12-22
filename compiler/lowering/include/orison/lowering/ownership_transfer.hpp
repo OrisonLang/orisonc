@@ -287,6 +287,12 @@ struct RuntimeIndexedMemberCleanupSiblingField {
     std::string owned_cleanup_symbol_name;
     std::size_t field_index = 0;
     bool owned_cleanup_definition_available = false;
+    bool inline_dynamic_array_cleanup = false;
+    std::string dynamic_array_element_source_type_name;
+    std::string dynamic_array_element_llvm_type_name;
+    std::size_t dynamic_array_element_size_bytes = 0;
+    std::string dynamic_array_element_owned_cleanup_symbol_name;
+    bool dynamic_array_cleanup_available = false;
 
     auto operator==(RuntimeIndexedMemberCleanupSiblingField const&) const -> bool = default;
 };
@@ -317,6 +323,11 @@ struct RuntimeIndexedMemberCleanupHelperBodyOperation {
     bool address_projection_ready = false;
     bool owned_cleanup_call_ready = false;
     bool zero_store_ready = false;
+    bool inline_dynamic_array_cleanup = false;
+    std::string dynamic_array_element_source_type_name;
+    std::string dynamic_array_element_llvm_type_name;
+    std::size_t dynamic_array_element_size_bytes = 0;
+    std::string dynamic_array_element_owned_cleanup_symbol_name;
 
     auto operator==(RuntimeIndexedMemberCleanupHelperBodyOperation const&) const -> bool = default;
 };
