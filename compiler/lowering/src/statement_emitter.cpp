@@ -1854,7 +1854,9 @@ auto emit_dynamic_array_assignment_storage_cleanup(
             diagnostics.error(source_line, "source fixed-array dynamic array cleanup could not be planned");
             return false;
         }
-        if (runtime_skip_owner != nullptr && runtime_skip_owner->owner_name == owner_name) {
+        if (runtime_skip_owner != nullptr &&
+            runtime_skip_owner->owner_name == owner_name &&
+            runtime_skip_owner->moved_member_path.empty()) {
             return true;
         }
 
@@ -1866,6 +1868,50 @@ auto emit_dynamic_array_assignment_storage_cleanup(
                 std::to_string(session.state.next_temporary_index++);
             output << "  " << element_pointer << " = getelementptr " << array_type->type;
             output << ", ptr " << descriptor_storage_name << ", i64 0, i64 " << index << "\n";
+            auto const skips_runtime_element = runtime_skip_owner != nullptr &&
+                runtime_skip_owner->owner_name == owner_name;
+            if (skips_runtime_element) {
+                auto const skip_condition = "%" + std::string {owner_name} +
+                    ".runtime_member_reassign_skip" +
+                    std::to_string(session.state.next_temporary_index++);
+                output << "  " << skip_condition << " = icmp eq i64 "
+                       << runtime_skip_owner->index_operand_value << ", " << index << "\n";
+                auto const block_index = next_llvm_block_index(session.state.next_block_index);
+                auto const cleanup_block = llvm_block_name(
+                    std::string {owner_name} + ".runtime_member_reassign_cleanup",
+                    block_index
+                );
+                auto const skip_block = llvm_block_name(
+                    std::string {owner_name} + ".runtime_member_reassign_skip",
+                    block_index
+                );
+                auto const merge_block = llvm_block_name(
+                    std::string {owner_name} + ".runtime_member_reassign_merge",
+                    block_index
+                );
+                emit_llvm_conditional_branch(output, skip_condition, skip_block, cleanup_block);
+                emit_llvm_block_label(output, cleanup_block);
+                session.state.current_block = cleanup_block;
+                if (!emit_dynamic_array_assignment_storage_cleanup(
+                        element_owner_name,
+                        array->element_source_type_name,
+                        element_pointer,
+                        source_line,
+                        context,
+                        session,
+                        diagnostics,
+                        output,
+                        runtime_skip_owner
+                    )) {
+                    return false;
+                }
+                output << "  br label %" << merge_block << "\n";
+                emit_llvm_block_label(output, skip_block);
+                output << "  br label %" << merge_block << "\n";
+                emit_llvm_block_label(output, merge_block);
+                session.state.current_block = merge_block;
+                continue;
+            }
             if (!emit_dynamic_array_assignment_storage_cleanup(
                     element_owner_name,
                     array->element_source_type_name,
@@ -1928,11 +1974,16 @@ auto emit_dynamic_array_assignment_target_cleanup(
         return true;
     }
     if (runtime_skip_owner != nullptr) {
-        auto const block_index = next_llvm_block_index(session.state.next_block_index);
-        auto const continuation_block = llvm_block_name(
-            std::string {*target.owner_name} + ".runtime_reassign_continue",
-            block_index
-        );
+        auto continuation_block = std::string {};
+        if (runtime_skip_owner->moved_member_path.empty()) {
+            auto const block_index = next_llvm_block_index(session.state.next_block_index);
+            continuation_block = llvm_block_name(
+                std::string {*target.owner_name} + ".runtime_reassign_continue",
+                block_index
+            );
+        } else {
+            continuation_block = runtime_skip_owner->owner_name + ".final-cleanup";
+        }
         output << "  br label %" << continuation_block << "\n";
         emit_llvm_block_label(output, continuation_block);
         session.state.current_block = continuation_block;
@@ -3315,7 +3366,6 @@ auto lower_assignment_statement(
             auto const* runtime_owner = runtime_partial_owners.front();
             auto const runtime_reinitialization_supported =
                 runtime_partial_owners.size() == 1 &&
-                runtime_owner->moved_member_path.empty() &&
                 !runtime_owner->static_length_value.empty() &&
                 !runtime_owner->index_operand_value.empty();
             if (!runtime_reinitialization_supported) {

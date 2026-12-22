@@ -405,10 +405,12 @@ inventing semantics outside the spec/tour.
   automatic cleanup for the replacement. Replacing a static ancestor of a moved projection selectively finalizes its
   still-live subtrees, skips moved-out subtrees, and restores the complete replacement. A single runtime-indexed whole-
   element move from a fixed array may also replace an ancestor: lowering retains the move-time index operand, runs the
-  existing index-sensitive live-element cleanup before the replacement store, and restores complete ownership. Runtime-
-  indexed nested-member moves, multiple partial moves, and dynamic-array owners remain invalid at this boundary. Static
-  fixed-array descendants use canonical `.elementN` ownership paths and participate in the same selective replacement
-  cleanup.
+  existing index-sensitive live-element cleanup before the replacement store, and restores complete ownership. One
+  runtime-indexed nested-member move from a fixed array may also replace an ancestor when compiler-derived cleanup is
+  available for every live sibling in the selected element. The selected-element helper finalizes those siblings while
+  index-sensitive cleanup finalizes every non-selected element before the replacement store. Direct `DynamicArray`
+  sibling fields, multiple partial moves, and dynamic-array owners remain invalid at this boundary. Static fixed-array
+  descendants use canonical `.elementN` ownership paths and participate in the same selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

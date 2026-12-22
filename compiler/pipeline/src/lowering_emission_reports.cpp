@@ -3035,6 +3035,43 @@ auto selected_runtime_indexed_member_cleanup_element_address(
         }
         position += needle.size();
     }
+
+    auto const fixed_array_element_marker = " x %record." + plan.element_source_type_name + "], ptr ";
+    auto const fixed_array_index_marker = std::string_view {", i64 0, i64 "};
+    position = 0;
+    while ((position = function_ir.find(fixed_array_element_marker, position)) != std::string::npos) {
+        auto const line_start = function_ir.rfind('\n', position);
+        auto const line_end = function_ir.find('\n', position);
+        auto const value_start = line_start == std::string::npos ? std::string::size_type {0} : line_start + 1;
+        auto const value_end = function_ir.find(" = getelementptr [", value_start);
+        if (value_end == std::string::npos ||
+            (line_end != std::string::npos && value_end >= line_end)) {
+            position += fixed_array_element_marker.size();
+            continue;
+        }
+        auto const index_position = function_ir.rfind(
+            fixed_array_index_marker,
+            line_end == std::string::npos ? function_ir.size() : line_end
+        );
+        if (index_position == std::string::npos || index_position < position ||
+            (line_end != std::string::npos && index_position >= line_end)) {
+            position += fixed_array_element_marker.size();
+            continue;
+        }
+        auto const index_value_start = index_position + fixed_array_index_marker.size();
+        if (index_value_start >= function_ir.size() || function_ir[index_value_start] != '%') {
+            position += fixed_array_element_marker.size();
+            continue;
+        }
+        auto trimmed_value_start = value_start;
+        while (trimmed_value_start < value_end && function_ir[trimmed_value_start] == ' ') {
+            ++trimmed_value_start;
+        }
+        if (trimmed_value_start < value_end && function_ir[trimmed_value_start] == '%') {
+            return function_ir.substr(trimmed_value_start, value_end - trimmed_value_start);
+        }
+        position += fixed_array_element_marker.size();
+    }
     return selected;
 }
 

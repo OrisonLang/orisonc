@@ -8569,11 +8569,67 @@ auto main(int argc, char** argv) -> int {
     assert(aggregate_runtime_parent_reinitialization_ir.find(
         "%box.items.element0.values.dynamic_array_reassign_cleanup"
     ) == std::string::npos);
-    assert_cli_emit_llvm_existing_fixture_failure(
+    assert_cli_run_fixture_success(
         executable,
-        fixtures / "aggregate_owned_runtime_member_parent_reinitialization_rejected.or",
-        "use after move: box.items[index]"
+        fixtures / "aggregate_owned_runtime_member_parent_reinitialization_run.or"
     );
+    auto aggregate_runtime_member_parent_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "aggregate_owned_runtime_member_parent_reinitialization_run.or").string()
+    );
+    auto aggregate_runtime_member_helper_start = aggregate_runtime_member_parent_ir.find(
+        "define void @__orison_member_cleanup.Item.except.selected"
+    );
+    auto aggregate_runtime_member_helper_end = aggregate_runtime_member_parent_ir.find(
+        "}\n",
+        aggregate_runtime_member_helper_start
+    );
+    auto aggregate_runtime_member_index_mutation = aggregate_runtime_member_parent_ir.find(
+        "store i64 1, ptr %index.addr"
+    );
+    auto aggregate_runtime_member_cleanup_entry = aggregate_runtime_member_parent_ir.find(
+        "br label %box.items.member_cleanup.entry",
+        aggregate_runtime_member_index_mutation
+    );
+    auto aggregate_runtime_member_parent_store = aggregate_runtime_member_parent_ir.find(
+        "store %record.Box",
+        aggregate_runtime_member_cleanup_entry
+    );
+    auto aggregate_runtime_member_helper_call = aggregate_runtime_member_parent_ir.find(
+        "call void @__orison_member_cleanup.Item.except.selected",
+        aggregate_runtime_member_parent_store
+    );
+    auto aggregate_runtime_member_cleanup_exit = aggregate_runtime_member_parent_ir.find(
+        "br label %box.items.final-cleanup",
+        aggregate_runtime_member_helper_call
+    );
+    assert(aggregate_runtime_member_helper_start != std::string::npos);
+    assert(aggregate_runtime_member_helper_end != std::string::npos);
+    auto aggregate_runtime_member_helper = aggregate_runtime_member_parent_ir.substr(
+        aggregate_runtime_member_helper_start,
+        aggregate_runtime_member_helper_end - aggregate_runtime_member_helper_start
+    );
+    assert(aggregate_runtime_member_helper.find("@__orison_owned_cleanup.Sibling") != std::string::npos);
+    assert(aggregate_runtime_member_helper.find("@__orison_owned_cleanup.Payload") == std::string::npos);
+    assert(aggregate_runtime_member_index_mutation != std::string::npos);
+    assert(aggregate_runtime_member_cleanup_entry != std::string::npos);
+    assert(aggregate_runtime_member_parent_store != std::string::npos);
+    assert(aggregate_runtime_member_helper_call != std::string::npos);
+    assert(aggregate_runtime_member_cleanup_exit != std::string::npos);
+    assert(aggregate_runtime_member_parent_ir.find(
+        "load i64, ptr %index.addr",
+        aggregate_runtime_member_index_mutation
+    ) == std::string::npos);
+    assert(aggregate_runtime_member_parent_ir.find(
+        "%box.items.runtime_member_reassign_skip"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_parent_ir.find(
+        "%box.items.element1.selected.values.dynamic_array_reassign_cleanup"
+    ) != std::string::npos);
+    assert(aggregate_runtime_member_index_mutation < aggregate_runtime_member_cleanup_entry);
+    assert(aggregate_runtime_member_cleanup_entry < aggregate_runtime_member_parent_store);
+    assert(aggregate_runtime_member_parent_store < aggregate_runtime_member_helper_call);
+    assert(aggregate_runtime_member_helper_call < aggregate_runtime_member_cleanup_exit);
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_moved_field_read_rejected.or",
