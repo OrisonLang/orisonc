@@ -11,4 +11,4 @@ function main() -> UInt32
     var box: Box = Box(Nested(7 as UInt32), Nested(11 as UInt32))
     let moved: Nested = box.child
     box.sibling = Nested(23 as UInt32)
-    moved.value - 7 as UInt32
+    moved.value + box.sibling.value - 30 as UInt32

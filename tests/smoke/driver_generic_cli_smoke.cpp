@@ -8482,6 +8482,11 @@ auto main(int argc, char** argv) -> int {
         fixtures / "aggregate_owned_projection_parent_reinitialization_rejected.or",
         "use after move: box.child"
     );
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "aggregate_owned_projection_moved_field_read_rejected.or",
+        "use after move: box.child"
+    );
     assert_cli_dynamic_array_owned_result_fixture_full_production_success(
         executable,
         fixtures / "dynamic_array_receiver_append_missing_drop.or",
