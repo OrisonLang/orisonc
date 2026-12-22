@@ -1000,6 +1000,11 @@ auto mark_owned_binding_consumed(
     std::string binding_name
 ) -> void;
 
+auto mark_owned_binding_reinitialized(
+    OwnershipTransferState& state,
+    std::string_view binding_name
+) -> void;
+
 auto record_runtime_indexed_partial_owner(
     OwnershipTransferState& state,
     RuntimeIndexedPartialOwner owner,
@@ -1395,6 +1400,11 @@ auto is_owned_binding_consumed(
 ) -> bool;
 
 auto consumed_owned_binding_or_descendant_name(
+    OwnershipTransferState const& state,
+    std::string_view binding_name
+) -> std::optional<std::string>;
+
+auto consumed_owned_binding_or_ancestor_name(
     OwnershipTransferState const& state,
     std::string_view binding_name
 ) -> std::optional<std::string>;

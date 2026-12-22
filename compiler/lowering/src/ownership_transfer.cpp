@@ -156,6 +156,20 @@ auto mark_owned_binding_consumed(
     state.consumed_owned_bindings.insert(std::move(binding_name));
 }
 
+auto mark_owned_binding_reinitialized(
+    OwnershipTransferState& state,
+    std::string_view binding_name
+) -> void {
+    auto descendant_prefix = std::string {binding_name};
+    descendant_prefix += ".";
+    std::erase_if(
+        state.consumed_owned_bindings,
+        [&](std::string const& consumed_name) {
+            return consumed_name == binding_name || consumed_name.starts_with(descendant_prefix);
+        }
+    );
+}
+
 auto record_runtime_indexed_partial_owner(
     OwnershipTransferState& state,
     RuntimeIndexedPartialOwner owner,
@@ -3726,6 +3740,24 @@ auto consumed_owned_binding_or_descendant_name(
     }
     std::ranges::sort(matches);
     return matches.front();
+}
+
+auto consumed_owned_binding_or_ancestor_name(
+    OwnershipTransferState const& state,
+    std::string_view binding_name
+) -> std::optional<std::string> {
+    auto matches = std::vector<std::string> {};
+    for (auto const& consumed_name : state.consumed_owned_bindings) {
+        auto descendant_prefix = consumed_name + ".";
+        if (binding_name == consumed_name || binding_name.starts_with(descendant_prefix)) {
+            matches.push_back(consumed_name);
+        }
+    }
+    if (matches.empty()) {
+        return std::nullopt;
+    }
+    std::ranges::sort(matches);
+    return matches.back();
 }
 
 auto consumed_owned_descendant_names(

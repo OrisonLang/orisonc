@@ -1031,6 +1031,7 @@ struct LoweredAssignmentTarget {
     std::string pointer;
     std::optional<std::string> source_type_name;
     std::optional<std::string> owner_name;
+    std::optional<std::string> ownership_owner_name;
     bool consumes_owned_value_on_store = false;
 };
 
@@ -1475,6 +1476,7 @@ auto lower_aggregate_assignment_target_path(
         .pointer = std::move(cursor->pointer),
         .source_type_name = cursor->source_type_name,
         .owner_name = std::move(cleanup_owner_name),
+        .ownership_owner_name = std::move(ownership_owner_name),
         .consumes_owned_value_on_store = is_owned_transfer_source_type(cursor->source_type_name, context.lowering),
     };
 }
@@ -1596,6 +1598,7 @@ auto lower_assignment_target(
                 return source_type->second;
             }(),
             .owner_name = target.text,
+            .ownership_owner_name = target.text,
         };
     }
 
@@ -3244,6 +3247,36 @@ auto lower_assignment_statement(
         return false;
     }
 
+    auto reinitializes_exact_moved_target = false;
+    if (statement.assignment_operator == "=" &&
+        target->ownership_owner_name.has_value() &&
+        target->source_type_name.has_value() &&
+        is_owned_transfer_source_type(*target->source_type_name, context.lowering)) {
+        auto const& target_owner_name = *target->ownership_owner_name;
+        reinitializes_exact_moved_target = is_owned_binding_consumed(
+            session.state.ownership_transfers,
+            target_owner_name
+        );
+        if (!reinitializes_exact_moved_target) {
+            auto consumed_ancestor = consumed_owned_binding_or_ancestor_name(
+                session.state.ownership_transfers,
+                target_owner_name
+            );
+            auto consumed_descendant = consumed_owned_binding_or_descendant_name(
+                session.state.ownership_transfers,
+                target_owner_name
+            );
+            if (consumed_ancestor.has_value() || consumed_descendant.has_value()) {
+                diagnostics.error(
+                    statement.line,
+                    "use after move: " +
+                        (consumed_ancestor.has_value() ? *consumed_ancestor : *consumed_descendant)
+                );
+                return false;
+            }
+        }
+    }
+
     auto lowered = std::optional<LoweredExpression> {};
     if (statement.assignment_operator != "=") {
         auto instruction = binary_instruction_for_assignment_operator(
@@ -3332,7 +3365,7 @@ auto lower_assignment_statement(
         return false;
     }
 
-    if (!emit_dynamic_array_assignment_target_cleanup(
+    if (!reinitializes_exact_moved_target && !emit_dynamic_array_assignment_target_cleanup(
             *target,
             statement.line,
             context,
@@ -3345,6 +3378,24 @@ auto lower_assignment_statement(
     release_moved_owned_cleanup_expression(statement.expression, context.lowering, session.state);
     output << "  store " << target->type.type << " " << lowered->value
            << ", ptr " << target->pointer << "\n";
+    if (reinitializes_exact_moved_target) {
+        mark_owned_binding_reinitialized(
+            session.state.ownership_transfers,
+            *target->ownership_owner_name
+        );
+        if (!seed_record_type_dynamic_array_local_cleanup_plans(
+                *target->owner_name,
+                *target->source_type_name,
+                target->pointer,
+                statement.line,
+                context,
+                session,
+                diagnostics,
+                output
+            )) {
+            return false;
+        }
+    }
     if (target->consumes_owned_value_on_store && target->source_type_name.has_value()) {
         if (auto consumed_name = consumed_owned_push_argument_name(
                 statement.expression,

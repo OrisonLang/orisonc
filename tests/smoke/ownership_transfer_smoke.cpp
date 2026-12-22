@@ -26,6 +26,13 @@ int main() {
         orison::lowering::consumed_owned_binding_or_descendant_name(transfers, "maybe") ==
         "maybe.Some.value"
     );
+    assert(
+        orison::lowering::consumed_owned_binding_or_ancestor_name(transfers, "maybe.Some.value.field") ==
+        "maybe.Some.value"
+    );
+    orison::lowering::mark_owned_binding_consumed(transfers, "maybe.Some.value.child");
+    orison::lowering::mark_owned_binding_reinitialized(transfers, "maybe.Some.value");
+    assert(!orison::lowering::consumed_owned_binding_or_descendant_name(transfers, "maybe").has_value());
 
     auto matching = orison::lowering::merge_ownership_transfer_states({
         transfers,

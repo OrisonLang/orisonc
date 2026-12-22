@@ -8426,6 +8426,33 @@ auto main(int argc, char** argv) -> int {
         executable,
         fixtures / "aggregate_owned_runtime_projection_assignment_run.or"
     );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_projection_reinitialization_run.or"
+    );
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "aggregate_owned_projection_sibling_assignment_run.or"
+    );
+    auto aggregate_projection_reinitialization_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "aggregate_owned_projection_reinitialization_run.or").string()
+    );
+    auto aggregate_projection_reinitialization_value =
+        aggregate_projection_reinitialization_ir.find("@make_values(i32 23)");
+    auto aggregate_projection_reinitialization_store = aggregate_projection_reinitialization_ir.find(
+        "store %record.Nested",
+        aggregate_projection_reinitialization_value
+    );
+    auto aggregate_projection_reseeded_cleanup = aggregate_projection_reinitialization_ir.find(
+        "%box.child.values.addr",
+        aggregate_projection_reinitialization_store
+    );
+    assert(aggregate_projection_reinitialization_value != std::string::npos);
+    assert(aggregate_projection_reinitialization_store != std::string::npos);
+    assert(aggregate_projection_reseeded_cleanup != std::string::npos);
+    assert(aggregate_projection_reinitialization_ir.find("%box.child.dynamic_array_reassign_cleanup") ==
+        std::string::npos);
     auto aggregate_projection_assignment_ir = read_command_output(
         executable.string() + " --emit-llvm " +
         (fixtures / "aggregate_owned_projection_assignment_run.or").string()
@@ -8448,6 +8475,11 @@ auto main(int argc, char** argv) -> int {
     assert_cli_emit_llvm_existing_fixture_failure(
         executable,
         fixtures / "aggregate_owned_projection_assignment_reuse_rejected.or",
+        "use after move: box.child"
+    );
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "aggregate_owned_projection_parent_reinitialization_rejected.or",
         "use after move: box.child"
     );
     assert_cli_dynamic_array_owned_result_fixture_full_production_success(

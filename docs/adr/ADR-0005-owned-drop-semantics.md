@@ -400,6 +400,10 @@ inventing semantics outside the spec/tour.
   evaluates the replacement, finalizes the old binding value, marks the source projection consumed, and stores the
   transferred value. Runtime-indexed projections use the same guarded transfer path as typed initialization. Compound
   assignment remains a value-read context.
+- Assigning a complete replacement to the exact statically named path of a moved owned projection reinitializes that
+  path. Lowering does not finalize the moved-out slot, restores ownership only after the replacement store, and reseeds
+  automatic cleanup for the replacement. Assignment through a moved ancestor or replacement of an ancestor containing
+  a moved descendant remains invalid until selective cleanup is available.
 
 ## Consequences
 
