@@ -4403,3 +4403,8 @@ representation.
   must complete. Failure emits a stage-specific compiler diagnostic and discards the incomplete module IR. Report-only,
   unrequested, and cleanup-free member plans remain unaffected. No protected syntax, semantic rule, ABI, or artifact
   format changed.
+- 2026-12-23 Production-enabled whole-element runtime-index cleanup rewrites now fail closed after lowering. Direct
+  single-candidate replacement must pass candidate, target, module-match, and LLVM verification checks; staged
+  multi-candidate composition must also complete branch replacement, cleanup-CFG append, and PHI retargeting. Failure
+  emits a stage-specific compiler diagnostic and discards the incomplete module IR. Metadata-only member projections
+  remain unaffected. No protected syntax, semantic rule, ABI, or artifact format changed.

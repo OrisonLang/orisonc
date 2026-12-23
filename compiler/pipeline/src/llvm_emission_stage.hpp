@@ -4,6 +4,12 @@
 
 namespace orison::pipeline {
 
+auto runtime_indexed_cleanup_mutation_error_text(
+    RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState const& state,
+    bool rewrite_execution_enabled,
+    bool cleanup_required
+) -> std::string;
+
 auto runtime_indexed_member_cleanup_mutation_error_text(
     RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState const& state,
     bool rewrite_execution_enabled,
