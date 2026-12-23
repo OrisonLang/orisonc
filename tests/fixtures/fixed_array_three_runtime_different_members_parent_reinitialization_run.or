@@ -1,4 +1,4 @@
-package fixtures.fixedarray.threeruntimedifferentmembersparentreinitializationrejected
+package fixtures.fixedarray.threeruntimedifferentmembersparentreinitializationrun
 
 record Item
     left: DynamicArray<UInt32>
@@ -22,4 +22,4 @@ function main() -> UInt32
     let second: DynamicArray<UInt32> = items[second_index].middle
     let third: DynamicArray<UInt32> = items[third_index].right
     items = [make_item(41 as UInt32, 43 as UInt32, 47 as UInt32), make_item(53 as UInt32, 59 as UInt32, 61 as UInt32), make_item(67 as UInt32, 71 as UInt32, 73 as UInt32)]
-    first[0 as UInt64] + second[0 as UInt64] + third[0 as UInt64]
+    first[0 as UInt64] + second[0 as UInt64] + third[0 as UInt64] + items[0 as UInt64].left[0 as UInt64] + items[0 as UInt64].middle[0 as UInt64] + items[0 as UInt64].right[0 as UInt64] + items[1 as UInt64].left[0 as UInt64] + items[1 as UInt64].middle[0 as UInt64] + items[1 as UInt64].right[0 as UInt64] + items[2 as UInt64].left[0 as UInt64] + items[2 as UInt64].middle[0 as UInt64] + items[2 as UInt64].right[0 as UInt64] - 578 as UInt32
