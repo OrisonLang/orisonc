@@ -177,6 +177,54 @@ void test_runtime_indexed_member_cleanup_mutation_errors_fail_closed() {
     );
 }
 
+void test_runtime_indexed_member_cleanup_missing_bindings_discard_ir() {
+    auto disabled_result = orison::pipeline::CompilePipelineResult {};
+    disabled_result.ir_text = "incomplete module IR";
+    disabled_result.runtime_indexed_member_cleanup_helper_owned_cleanup_bindings.push_back(
+        orison::lowering::RuntimeIndexedMemberCleanupHelperOwnedCleanupBindings {
+            .owner_name = "items",
+            .index_expression_text = "index",
+            .element_source_type_name = "Wrap",
+            .moved_source_type_name = "Inner",
+            .moved_member_path = {"box", "item"},
+            .helper_symbol_name = "__orison_member_cleanup.Wrap.except.box.item",
+            .source_line = 2,
+        }
+    );
+    assert(
+        !orison::pipeline::reject_runtime_indexed_member_cleanup_with_missing_bindings(
+            disabled_result,
+            orison::pipeline::CompilePipelineOptions {}
+        )
+    );
+    assert(disabled_result.error_text.empty());
+    assert(disabled_result.ir_text == "incomplete module IR");
+
+    auto enabled_result = std::move(disabled_result);
+    enabled_result.source_file.emplace(
+        "missing_member_cleanup_bindings.or",
+        "function demo() -> Unit\n"
+        "    let selected: Inner = items[index].box.item\n"
+    );
+    auto options = orison::pipeline::CompilePipelineOptions {};
+    options.runtime_indexed_member_cleanup_rewrite_execution_enabled = true;
+    assert(
+        orison::pipeline::reject_runtime_indexed_member_cleanup_with_missing_bindings(
+            enabled_result,
+            options
+        )
+    );
+    assert(enabled_result.has_errors());
+    assert(enabled_result.ir_text.empty());
+    assert(
+        enabled_result.error_text ==
+        "runtime-index member cleanup blocked: member cleanup helper Drop bindings are missing "
+        "owner items index index element Wrap moved Inner member-path box.item "
+        "helper __orison_member_cleanup.Wrap.except.box.item source-line 2 "
+        "source-text let selected: Inner = items[index].box.item"
+    );
+}
+
 void test_runtime_indexed_cleanup_mutation_errors_fail_closed() {
     auto complete = orison::pipeline::RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState {
         .mutation_requested = true,
@@ -2012,6 +2060,7 @@ void assert_runtime_indexed_constructor_move_shape_faults(
 auto main() -> int {
     test_production_compile_pipeline_options_gate_promotions();
     test_runtime_indexed_cleanup_mutation_errors_fail_closed();
+    test_runtime_indexed_member_cleanup_missing_bindings_discard_ir();
     test_runtime_indexed_member_cleanup_mutation_errors_fail_closed();
     test_runtime_indexed_cleanup_production_readiness_formatter_scalar_success();
     test_runtime_indexed_cleanup_production_readiness_formatter_splice_conflict();

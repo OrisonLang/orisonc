@@ -119,6 +119,19 @@ auto runtime_indexed_cleanup_rewrite_required(CompilePipelineResult const& resul
 
 }  // namespace
 
+auto reject_runtime_indexed_member_cleanup_with_missing_bindings(
+    CompilePipelineResult& result,
+    CompilePipelineOptions const& options
+) -> bool {
+    auto error_text = runtime_indexed_member_cleanup_binding_error_text(result, options);
+    if (error_text.empty()) {
+        return false;
+    }
+    result.error_text = std::move(error_text);
+    result.ir_text.clear();
+    return true;
+}
+
 auto runtime_indexed_cleanup_mutation_error_text(
     RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState const& state,
     bool rewrite_execution_enabled,
@@ -250,9 +263,7 @@ auto run_llvm_emission_stage(
         result.ir_text.clear();
         return result;
     }
-    if (auto error_text = runtime_indexed_member_cleanup_binding_error_text(result, options);
-        !error_text.empty()) {
-        result.error_text = std::move(error_text);
+    if (reject_runtime_indexed_member_cleanup_with_missing_bindings(result, options)) {
         return result;
     }
     if (auto error_text = runtime_indexed_member_cleanup_mutation_error_text(

@@ -4408,3 +4408,7 @@ representation.
   multi-candidate composition must also complete branch replacement, cleanup-CFG append, and PHI retargeting. Failure
   emits a stage-specific compiler diagnostic and discards the incomplete module IR. Metadata-only member projections
   remain unaffected. No protected syntax, semantic rule, ABI, or artifact format changed.
+- 2026-12-23 Enabled runtime-index member cleanup now discards module IR when compiler-derived helper bindings are
+  incomplete. The existing source-correlated diagnostic remains the error surface, while a disabled rewrite check
+  leaves report-only IR untouched. Focused pipeline coverage pins both outcomes. No protected syntax, semantic rule,
+  ABI, or artifact format changed.
