@@ -4,6 +4,12 @@
 
 namespace orison::pipeline {
 
+auto runtime_indexed_member_cleanup_mutation_error_text(
+    RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState const& state,
+    bool rewrite_execution_enabled,
+    bool cleanup_required
+) -> std::string;
+
 auto run_llvm_emission_stage(
     CompilePipeline const& pipeline,
     std::filesystem::path const& source_path,

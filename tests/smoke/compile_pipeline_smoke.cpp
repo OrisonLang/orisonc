@@ -17,6 +17,7 @@
 #include "orison/semantics/package_interface.hpp"
 
 #include "lowering_emission_reports.hpp"
+#include "llvm_emission_stage.hpp"
 
 #include <algorithm>
 #include <array>
@@ -82,6 +83,98 @@ void test_production_compile_pipeline_options_gate_promotions() {
     auto explicit_semantic_owned_cleanup_options = options;
     explicit_semantic_owned_cleanup_options.semantic_owned_cleanup_lowering_enabled = true;
     assert(explicit_semantic_owned_cleanup_options.semantic_owned_cleanup_lowering_enabled);
+}
+
+void test_runtime_indexed_member_cleanup_mutation_errors_fail_closed() {
+    auto complete = orison::pipeline::RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState {
+        .mutation_requested = true,
+        .candidate_verified = true,
+        .replacement_targets_unique = true,
+        .mutation_applied = true,
+        .module_matches_candidate = true,
+        .llvm_verifier_passed = true,
+        .rewrite_apply_stage_available = true,
+        .branch_replacements_applied = true,
+        .cleanup_cfg_appended = true,
+        .phi_predecessors_retargeted = true,
+    };
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(complete, true, true).empty()
+    );
+
+    auto not_requested = complete;
+    not_requested.mutation_requested = false;
+    not_requested.candidate_verified = false;
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            not_requested,
+            true,
+            true
+        ).empty()
+    );
+
+    auto candidate_failure = complete;
+    candidate_failure.candidate_verified = false;
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            candidate_failure,
+            false,
+            true
+        ).empty()
+    );
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            candidate_failure,
+            true,
+            false
+        ).empty()
+    );
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            candidate_failure,
+            true,
+            true
+        ) ==
+        "runtime-index member cleanup blocked: required cleanup CFG rewrite did not complete: "
+        "candidate verification failed"
+    );
+
+    auto composition_failure = complete;
+    composition_failure.composition_failure =
+        orison::pipeline::RuntimeIndexedCleanupIrCompositionFailure::phi_retarget_failed;
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            composition_failure,
+            true,
+            true
+        ) ==
+        "runtime-index member cleanup blocked: required cleanup CFG rewrite did not complete: "
+        "IR composition failed phi-retarget-failed"
+    );
+
+    auto cleanup_cfg_failure = complete;
+    cleanup_cfg_failure.cleanup_cfg_appended = false;
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            cleanup_cfg_failure,
+            true,
+            true
+        ) ==
+        "runtime-index member cleanup blocked: required cleanup CFG rewrite did not complete: "
+        "cleanup CFG append failed"
+    );
+
+    auto verification_failure = complete;
+    verification_failure.llvm_verifier_passed = false;
+    assert(
+        orison::pipeline::runtime_indexed_member_cleanup_mutation_error_text(
+            verification_failure,
+            true,
+            true
+        ) ==
+        "runtime-index member cleanup blocked: required cleanup CFG rewrite did not complete: "
+        "LLVM verification failed"
+    );
 }
 
 void test_no_option_pipeline_emission_uses_production_defaults(
@@ -1826,6 +1919,7 @@ void assert_runtime_indexed_constructor_move_shape_faults(
 
 auto main() -> int {
     test_production_compile_pipeline_options_gate_promotions();
+    test_runtime_indexed_member_cleanup_mutation_errors_fail_closed();
     test_runtime_indexed_cleanup_production_readiness_formatter_scalar_success();
     test_runtime_indexed_cleanup_production_readiness_formatter_splice_conflict();
     test_runtime_indexed_member_cleanup_promotion_blocker_audit_line_source_text();

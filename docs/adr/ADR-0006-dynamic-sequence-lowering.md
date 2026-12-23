@@ -4398,3 +4398,8 @@ representation.
   fixed-array indices. Sequential transfers of `box.primary` and `box.sibling` emit two selected-descriptor zero stores
   while concrete cleanup retains both field plans for every array leaf. Linked execution required no compiler, syntax,
   semantic, or ABI change.
+- 2026-12-23 Enabled runtime-index member cleanup rewrites now fail closed after lowering. When owned sibling cleanup or
+  owner deallocation is required, every candidate, composition, staged-apply, module-match, and LLVM verification step
+  must complete. Failure emits a stage-specific compiler diagnostic and discards the incomplete module IR. Report-only,
+  unrequested, and cleanup-free member plans remain unaffected. No protected syntax, semantic rule, ABI, or artifact
+  format changed.

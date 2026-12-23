@@ -103,6 +103,52 @@ auto runtime_indexed_member_cleanup_binding_error_text(
 
 }  // namespace
 
+auto runtime_indexed_member_cleanup_mutation_error_text(
+    RuntimeIndexedCleanupFunctionIrModuleRewriteMutationState const& state,
+    bool rewrite_execution_enabled,
+    bool cleanup_required
+) -> std::string {
+    if (!rewrite_execution_enabled || !cleanup_required || !state.mutation_requested) {
+        return {};
+    }
+
+    auto const prefix = std::string {
+        "runtime-index member cleanup blocked: required cleanup CFG rewrite did not complete: "
+    };
+    if (state.composition_failure != RuntimeIndexedCleanupIrCompositionFailure::none) {
+        return prefix + "IR composition failed " +
+            std::string {runtime_indexed_cleanup_ir_composition_failure_token(state.composition_failure)};
+    }
+    if (!state.candidate_verified) {
+        return prefix + "candidate verification failed";
+    }
+    if (!state.replacement_targets_unique) {
+        return prefix + "replacement target is not unique";
+    }
+    if (!state.rewrite_apply_stage_available) {
+        return prefix + "rewrite apply stage is unavailable";
+    }
+    if (!state.branch_replacements_applied) {
+        return prefix + "branch replacement failed";
+    }
+    if (!state.cleanup_cfg_appended) {
+        return prefix + "cleanup CFG append failed";
+    }
+    if (!state.phi_predecessors_retargeted) {
+        return prefix + "PHI predecessor retarget failed";
+    }
+    if (!state.mutation_applied) {
+        return prefix + "module rewrite was not applied";
+    }
+    if (!state.module_matches_candidate) {
+        return prefix + "rewritten module does not match the verified candidate";
+    }
+    if (!state.llvm_verifier_passed) {
+        return prefix + "LLVM verification failed";
+    }
+    return {};
+}
+
 auto run_llvm_emission_stage(
     CompilePipeline const& pipeline,
     std::filesystem::path const& source_path,
@@ -139,6 +185,27 @@ auto run_llvm_emission_stage(
     if (auto error_text = runtime_indexed_member_cleanup_binding_error_text(result, options);
         !error_text.empty()) {
         result.error_text = std::move(error_text);
+        return result;
+    }
+    if (auto error_text = runtime_indexed_member_cleanup_mutation_error_text(
+            result.runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation_state,
+            options.runtime_indexed_member_cleanup_rewrite_execution_enabled,
+            std::ranges::any_of(
+                result.runtime_indexed_member_cleanup_mutation_rewrite_execution_plans,
+                [](auto const& plan) {
+                    return plan.execution_enabled;
+                }
+            ) &&
+                (!result.runtime_indexed_member_cleanup_sibling_fields.empty() ||
+                 std::ranges::any_of(
+                     result.runtime_indexed_cleanup_emission_plan_state.plans,
+                     [](auto const& plan) {
+                         return plan.owner_deallocation_planned;
+                     }
+                 ))
+        ); !error_text.empty()) {
+        result.error_text = std::move(error_text);
+        result.ir_text.clear();
     }
     return result;
 }
