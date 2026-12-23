@@ -685,6 +685,10 @@ analysis, and lowering components.
 - Host linking publishes executables atomically. The host linker writes to a uniquely named sibling temporary path and
   renames it over the requested output only after successful linking. Failed links remove the temporary output and
   preserve any existing executable. Driver artifact coverage pins successful replacement and failed replacement.
+- Object files, package interfaces, and specialization-request artifacts use the same publication contract. The driver
+  writes complete bytes to a uniquely named sibling temporary path and renames only after a successful close. Compile
+  and publication failures preserve existing destinations and remove temporary files. Driver artifact coverage pins
+  stale-file replacement and failed-compilation preservation for all three artifact kinds.
 
 ## Follow-up work
 

@@ -168,6 +168,10 @@ auto main() -> int {
     );
 
     auto object_path = smoke_temp_root / "artifact_scalar.o";
+    {
+        auto stale_object = std::ofstream(object_path, std::ios::out | std::ios::binary);
+        stale_object << "stale object";
+    }
     auto object_result = run_emit_object(app, scalar_path, object_path);
     assert_success_with_empty_stdout(object_result);
     assert(std::filesystem::file_size(object_path) > 0);
@@ -191,6 +195,10 @@ auto main() -> int {
         }
     );
     auto package_interface_path = smoke_temp_root / "external_types.opi";
+    {
+        auto stale_interface = std::ofstream(package_interface_path);
+        stale_interface << "stale interface\n";
+    }
     auto package_interface_result = run_emit_package_interface(app, package_source_path, package_interface_path);
     assert_success_with_empty_stdout(package_interface_result);
     {
@@ -919,6 +927,10 @@ auto main() -> int {
         }
     );
     auto specialization_requests_path = smoke_temp_root / "generic_consumer.osr";
+    {
+        auto stale_requests = std::ofstream(specialization_requests_path);
+        stale_requests << "stale requests\n";
+    }
     auto specialization_requests_result = run_emit_specialization_requests(
         app,
         generic_interface_path,
@@ -1523,6 +1535,53 @@ auto main() -> int {
     assert(invalid_package_interface_result.stderr_text.find("unknown type 'MissingType'") != std::string::npos);
     assert(!std::filesystem::exists(invalid_package_interface_path));
 
+    auto preserved_object = std::string {};
+    auto preserved_interface = std::string {};
+    auto preserved_requests = std::string {};
+    {
+        auto input = std::ifstream(object_path, std::ios::in | std::ios::binary);
+        preserved_object.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    }
+    {
+        auto input = std::ifstream(package_interface_path, std::ios::in | std::ios::binary);
+        preserved_interface.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    }
+    {
+        auto input = std::ifstream(specialization_requests_path, std::ios::in | std::ios::binary);
+        preserved_requests.assign(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+    }
+
+    auto invalid_object_result = run_emit_object(app, invalid_package_source_path, object_path);
+    assert(invalid_object_result.exit_code == 1);
+    auto invalid_interface_replacement_result = run_emit_package_interface(
+        app,
+        invalid_package_source_path,
+        package_interface_path
+    );
+    assert(invalid_interface_replacement_result.exit_code == 1);
+    auto invalid_requests_result = run_emit_specialization_requests(
+        app,
+        generic_interface_path,
+        invalid_package_source_path,
+        specialization_requests_path
+    );
+    assert(invalid_requests_result.exit_code == 1);
+    {
+        auto input = std::ifstream(object_path, std::ios::in | std::ios::binary);
+        auto contents = std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        assert(contents == preserved_object);
+    }
+    {
+        auto input = std::ifstream(package_interface_path, std::ios::in | std::ios::binary);
+        auto contents = std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        assert(contents == preserved_interface);
+    }
+    {
+        auto input = std::ifstream(specialization_requests_path, std::ios::in | std::ios::binary);
+        auto contents = std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        assert(contents == preserved_requests);
+    }
+
     auto missing_directory = smoke_temp_root / "orison_missing_object_directory";
     std::filesystem::remove_all(missing_directory);
     auto object_write_failure = run_emit_object(app, scalar_path, missing_directory / "output.o");
@@ -1554,6 +1613,20 @@ auto main() -> int {
         "error: unable to write specialization requests '" +
             specialization_requests_write_path.string() + "'\n"
     );
+
+    auto publication_failure_path = smoke_temp_root / "atomic_publication_failure.o";
+    std::filesystem::create_directory(publication_failure_path);
+    auto publication_failure = run_emit_object(app, scalar_path, publication_failure_path);
+    assert(publication_failure.exit_code == 1);
+    assert(publication_failure.stderr_text == "error: unable to write object file\n");
+    assert(std::filesystem::is_directory(publication_failure_path));
+    for (auto const& entry : std::filesystem::directory_iterator(smoke_temp_root)) {
+        assert(
+            !entry.path().filename().string().starts_with(
+                ".atomic_publication_failure.o.orison-write-"
+            )
+        );
+    }
 
     auto view_descriptor_path = smoke_temp_root / "view_descriptor_reads.or";
     write_fixture(

@@ -13,13 +13,17 @@
 #include "orison/pipeline/runtime_indexed_member_cleanup_readiness_report.hpp"
 #include "orison/semantics/package_interface.hpp"
 
+#include <atomic>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <optional>
 #include <sstream>
 #include <string_view>
+#include <system_error>
+#include <unistd.h>
 #include <utility>
 #include <vector>
 
@@ -34,6 +38,32 @@ auto render_report_lines(std::vector<std::string> const& lines) -> std::string {
         output << line << '\n';
     }
     return output.str();
+}
+
+auto publish_file_atomically(std::filesystem::path const& path, std::string_view bytes) -> bool {
+    static auto next_id = std::atomic<std::uint64_t> {0};
+    auto temporary_path = path.parent_path() /
+        ("." + path.filename().string() + ".orison-write-" + std::to_string(getpid()) + "-" +
+         std::to_string(next_id++) + ".tmp");
+    auto output = std::ofstream(temporary_path, std::ios::out | std::ios::binary | std::ios::trunc);
+    if (!output) {
+        return false;
+    }
+    output.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    output.close();
+    if (!output) {
+        auto error = std::error_code {};
+        std::filesystem::remove(temporary_path, error);
+        return false;
+    }
+
+    auto error = std::error_code {};
+    std::filesystem::rename(temporary_path, path, error);
+    if (error) {
+        std::filesystem::remove(temporary_path, error);
+        return false;
+    }
+    return true;
 }
 
 auto owned_cleanup_declaration_state_report(
@@ -1503,21 +1533,13 @@ auto CompilerApp::run(std::span<char const* const> args) const -> CompileResult 
         }
 
         auto output_path = std::filesystem::path(args[command_index + 3]);
-        auto output = std::ofstream(output_path, std::ios::out | std::ios::binary | std::ios::trunc);
-        if (!output) {
-            return CompileResult {
-                .exit_code = 1,
-                .stderr_text = "error: unable to write package interface '" + output_path.string() + "'\n",
-            };
-        }
-        output << semantics::serialize_package_interface(
+        auto interface_text = semantics::serialize_package_interface(
             semantics::build_package_interface(
                 result.parse_result.module,
                 result.semantic_owned_cleanup_lowering_authorizations
             )
         );
-        output.close();
-        if (!output) {
+        if (!publish_file_atomically(output_path, interface_text)) {
             return CompileResult {
                 .exit_code = 1,
                 .stderr_text = "error: unable to write package interface '" + output_path.string() + "'\n",
@@ -1539,18 +1561,10 @@ auto CompilerApp::run(std::span<char const* const> args) const -> CompileResult 
         }
 
         auto output_path = std::filesystem::path(args[command_index + 3]);
-        auto output = std::ofstream(output_path, std::ios::out | std::ios::binary | std::ios::trunc);
-        if (!output) {
-            return CompileResult {
-                .exit_code = 1,
-                .stderr_text = "error: unable to write specialization requests '" + output_path.string() + "'\n",
-            };
-        }
-        output << semantics::serialize_generic_function_specialization_requests(
+        auto request_text = semantics::serialize_generic_function_specialization_requests(
             result.generic_function_specialization_requests
         );
-        output.close();
-        if (!output) {
+        if (!publish_file_atomically(output_path, request_text)) {
             return CompileResult {
                 .exit_code = 1,
                 .stderr_text = "error: unable to write specialization requests '" + output_path.string() + "'\n",
@@ -1571,19 +1585,7 @@ auto CompilerApp::run(std::span<char const* const> args) const -> CompileResult 
         }
 
         auto output_path = std::filesystem::path(args[command_index + 3]);
-        auto output = std::ofstream(output_path, std::ios::out | std::ios::binary | std::ios::trunc);
-        if (!output) {
-            return CompileResult {
-                .exit_code = 1,
-                .stderr_text = "error: unable to write object file\n",
-            };
-        }
-        output.write(
-            result.object_bytes.data(),
-            static_cast<std::streamsize>(result.object_bytes.size())
-        );
-        output.close();
-        if (!output) {
+        if (!publish_file_atomically(output_path, result.object_bytes)) {
             return CompileResult {
                 .exit_code = 1,
                 .stderr_text = "error: unable to write object file\n",
