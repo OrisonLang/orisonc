@@ -122,11 +122,19 @@ struct RuntimeIndexedCleanupCapability {
     auto operator==(RuntimeIndexedCleanupCapability const&) const -> bool = default;
 };
 
+struct RuntimeIndexedMemberCleanupIndexOperand {
+    std::string index_expression_text;
+    std::string index_operand_value;
+
+    auto operator==(RuntimeIndexedMemberCleanupIndexOperand const&) const -> bool = default;
+};
+
 struct RuntimeIndexedCleanupIrPlan {
     std::string owner_name;
     std::string index_expression_text;
     std::string index_operand_value;
     std::vector<std::string> additional_index_operand_values;
+    std::vector<RuntimeIndexedMemberCleanupIndexOperand> member_cleanup_index_operands;
     std::string element_source_type_name;
     std::string element_llvm_type_name;
     std::string owner_llvm_type_name;

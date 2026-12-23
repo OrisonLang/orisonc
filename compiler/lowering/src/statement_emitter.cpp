@@ -3351,6 +3351,8 @@ auto lower_assignment_statement(
     auto runtime_reinitialization_owner = std::optional<RuntimeIndexedPartialOwner> {};
     auto runtime_reinitialization_additional_index_operands = std::vector<std::string> {};
     auto runtime_reinitialization_secondary_index_expressions = std::vector<std::string> {};
+    auto runtime_reinitialization_member_cleanup_index_operands =
+        std::vector<RuntimeIndexedMemberCleanupIndexOperand> {};
     if (statement.assignment_operator == "=" &&
         target->ownership_owner_name.has_value() &&
         target->source_type_name.has_value() &&
@@ -3394,29 +3396,14 @@ auto lower_assignment_statement(
             auto const dynamic_array_member_reinitialization =
                 runtime_owner->static_length_value.empty() &&
                 !runtime_owner->moved_member_path.empty();
-            auto const two_whole_element_moves =
-                runtime_partial_owners.size() == 2 &&
-                runtime_partial_owners[0]->moved_member_path.empty() &&
-                runtime_partial_owners[1]->moved_member_path.empty();
-            auto const two_member_moves =
-                runtime_partial_owners.size() == 2 &&
-                !runtime_partial_owners[0]->moved_member_path.empty() &&
-                !runtime_partial_owners[1]->moved_member_path.empty();
-            auto const one_whole_element_and_one_member_move =
-                runtime_partial_owners.size() == 2 &&
-                runtime_partial_owners[0]->moved_member_path.empty() !=
-                    runtime_partial_owners[1]->moved_member_path.empty();
             auto const fixed_array_moves_are_disjoint =
-                [&](bool whole_element_moves) {
+                [&]() {
                     auto disjoint = runtime_partial_owners.size() >= 2;
                     for (auto index = std::size_t {0};
                          disjoint && index < runtime_partial_owners.size();
                          ++index) {
                         auto const* candidate = runtime_partial_owners[index];
                         disjoint =
-                            (whole_element_moves
-                                 ? candidate->moved_member_path.empty()
-                                 : !candidate->moved_member_path.empty()) &&
                             candidate->owner_name == runtime_owner->owner_name &&
                             candidate->element_source_type_name ==
                                 runtime_owner->element_source_type_name &&
@@ -3439,40 +3426,13 @@ auto lower_assignment_statement(
                     }
                     return disjoint;
                 };
-            auto const disjoint_fixed_array_whole_element_moves =
-                fixed_array_moves_are_disjoint(true);
-            auto const disjoint_fixed_array_member_moves =
-                fixed_array_moves_are_disjoint(false);
-            auto const two_disjoint_fixed_array_moves =
-                runtime_partial_owners.size() == 2 &&
-                runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
-                runtime_partial_owners[0]->element_source_type_name ==
-                    runtime_partial_owners[1]->element_source_type_name &&
-                (two_whole_element_moves || two_member_moves ||
-                 one_whole_element_and_one_member_move) &&
-                !runtime_partial_owners[0]->static_length_value.empty() &&
-                runtime_partial_owners[0]->static_length_value ==
-                    runtime_partial_owners[1]->static_length_value &&
-                !runtime_partial_owners[0]->index_operand_value.empty() &&
-                !runtime_partial_owners[1]->index_operand_value.empty() &&
-                runtime_partial_owners[0]->resolved_index_constant.has_value() &&
-                runtime_partial_owners[1]->resolved_index_constant.has_value() &&
-                runtime_partial_owners[0]->resolved_index_constant->bit_width == 64 &&
-                runtime_partial_owners[1]->resolved_index_constant->bit_width == 64 &&
-                runtime_partial_owners[0]->resolved_index_constant->signedness ==
-                    IntegerSignedness::unsigned_integer &&
-                runtime_partial_owners[1]->resolved_index_constant->signedness ==
-                    IntegerSignedness::unsigned_integer &&
-                runtime_partial_owners[0]->resolved_index_constant->value !=
-                    runtime_partial_owners[1]->resolved_index_constant->value;
+            auto const disjoint_fixed_array_moves = fixed_array_moves_are_disjoint();
             auto const runtime_reinitialization_supported =
                 (runtime_partial_owners.size() == 1 &&
                  (!runtime_owner->static_length_value.empty() ||
                   dynamic_array_member_reinitialization) &&
                  !runtime_owner->index_operand_value.empty()) ||
-                two_disjoint_fixed_array_moves ||
-                disjoint_fixed_array_whole_element_moves ||
-                disjoint_fixed_array_member_moves;
+                disjoint_fixed_array_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3481,37 +3441,39 @@ auto lower_assignment_statement(
                 );
                 return false;
             }
-            if (disjoint_fixed_array_whole_element_moves ||
-                disjoint_fixed_array_member_moves) {
-                runtime_reinitialization_owner = *runtime_owner;
-                for (auto index = std::size_t {1};
-                     index < runtime_partial_owners.size();
-                     ++index) {
+            if (disjoint_fixed_array_moves) {
+                auto const cleanup_primary_owner = std::ranges::find_if(
+                    runtime_partial_owners,
+                    [](auto const* candidate) {
+                        return candidate->moved_member_path.empty();
+                    }
+                );
+                auto const* selected_primary_owner =
+                    cleanup_primary_owner != runtime_partial_owners.end()
+                        ? *cleanup_primary_owner
+                        : runtime_owner;
+                runtime_reinitialization_owner = *selected_primary_owner;
+                for (auto const* candidate : runtime_partial_owners) {
+                    if (!candidate->moved_member_path.empty()) {
+                        runtime_reinitialization_member_cleanup_index_operands.push_back(
+                            RuntimeIndexedMemberCleanupIndexOperand {
+                                .index_expression_text = candidate->index_expression_text,
+                                .index_operand_value = candidate->index_operand_value,
+                            }
+                        );
+                    }
+                    if (candidate == selected_primary_owner) {
+                        continue;
+                    }
                     runtime_reinitialization_additional_index_operands.push_back(
-                        runtime_partial_owners[index]->index_operand_value
+                        candidate->index_operand_value
                     );
                     runtime_reinitialization_secondary_index_expressions.push_back(
-                        runtime_partial_owners[index]->index_expression_text
+                        candidate->index_expression_text
                     );
                 }
                 runtime_reinitialization_owner->additional_index_operand_values =
                     runtime_reinitialization_additional_index_operands;
-            } else if (two_disjoint_fixed_array_moves) {
-                auto const* cleanup_primary_owner = runtime_partial_owners[0];
-                auto const* cleanup_secondary_owner = runtime_partial_owners[1];
-                if (one_whole_element_and_one_member_move &&
-                    !cleanup_primary_owner->moved_member_path.empty()) {
-                    std::swap(cleanup_primary_owner, cleanup_secondary_owner);
-                }
-                runtime_reinitialization_owner = *cleanup_primary_owner;
-                runtime_reinitialization_additional_index_operands.push_back(
-                    cleanup_secondary_owner->index_operand_value
-                );
-                runtime_reinitialization_owner->additional_index_operand_values =
-                    runtime_reinitialization_additional_index_operands;
-                runtime_reinitialization_secondary_index_expressions.push_back(
-                    cleanup_secondary_owner->index_expression_text
-                );
             } else {
                 runtime_reinitialization_owner = *runtime_owner;
             }
@@ -3652,6 +3614,8 @@ auto lower_assignment_statement(
         primary_plan.function_predecessor_block_name = session.state.current_block;
         primary_plan.ir_plan.additional_index_operand_values =
             runtime_reinitialization_additional_index_operands;
+        primary_plan.ir_plan.member_cleanup_index_operands =
+            runtime_reinitialization_member_cleanup_index_operands;
         primary_plan.gated_ir_slice_lines = render_runtime_indexed_cleanup_ir_plan(
             primary_plan.ir_plan
         );

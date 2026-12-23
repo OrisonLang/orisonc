@@ -3658,15 +3658,31 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
         auto expected_selected_index_operand = std::string {};
         auto composes_additional_member_plans = false;
         if (composite_emission_plan != emission.runtime_indexed_cleanup_emission_plans.end()) {
-            if (composite_emission_plan->index_expression_text == edit_plan.index_expression_text) {
-                expected_selected_index_operand =
-                    composite_emission_plan->ir_plan.index_operand_value;
-                composes_additional_member_plans = true;
-            } else if (
-                composite_emission_plan->ir_plan.additional_index_operand_values.size() == 1
-            ) {
-                expected_selected_index_operand =
-                    composite_emission_plan->ir_plan.additional_index_operand_values.front();
+            auto const& member_index_operands =
+                composite_emission_plan->ir_plan.member_cleanup_index_operands;
+            if (!member_index_operands.empty()) {
+                auto const member_index_operand = std::ranges::find_if(
+                    member_index_operands,
+                    [&](lowering::RuntimeIndexedMemberCleanupIndexOperand const& candidate) {
+                        return candidate.index_expression_text == edit_plan.index_expression_text;
+                    }
+                );
+                if (member_index_operand != member_index_operands.end()) {
+                    expected_selected_index_operand = member_index_operand->index_operand_value;
+                    composes_additional_member_plans =
+                        member_index_operand == member_index_operands.begin();
+                }
+            } else {
+                if (composite_emission_plan->index_expression_text == edit_plan.index_expression_text) {
+                    expected_selected_index_operand =
+                        composite_emission_plan->ir_plan.index_operand_value;
+                    composes_additional_member_plans = true;
+                } else if (
+                    composite_emission_plan->ir_plan.additional_index_operand_values.size() == 1
+                ) {
+                    expected_selected_index_operand =
+                        composite_emission_plan->ir_plan.additional_index_operand_values.front();
+                }
             }
         } else {
             auto const matching_emission_plan = std::ranges::find_if(
@@ -3690,8 +3706,26 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
             selected_runtime_indexed_member_cleanup_index_operand(selected_element_address, original_function_ir);
         auto additional_member_cleanups = std::vector<SelectedMemberCleanupInvocation> {};
         if (composes_additional_member_plans) {
-            for (auto const& additional_index_operand :
-                 composite_emission_plan->ir_plan.additional_index_operand_values) {
+            auto const& member_index_operands =
+                composite_emission_plan->ir_plan.member_cleanup_index_operands;
+            auto const additional_cleanup_count = member_index_operands.empty()
+                ? composite_emission_plan->ir_plan.additional_index_operand_values.size()
+                : member_index_operands.size() - 1;
+            for (auto additional_cleanup_index = std::size_t {0};
+                 additional_cleanup_index < additional_cleanup_count;
+                 ++additional_cleanup_index) {
+                auto const additional_index_operand = member_index_operands.empty()
+                    ? composite_emission_plan->ir_plan.additional_index_operand_values[
+                          additional_cleanup_index
+                      ]
+                    : member_index_operands[additional_cleanup_index + 1]
+                          .index_operand_value;
+                auto const additional_index_expression = member_index_operands.empty()
+                    ? std::string_view {}
+                    : std::string_view {
+                          member_index_operands[additional_cleanup_index + 1]
+                              .index_expression_text
+                      };
                 for (auto secondary_index = std::size_t {0};
                      secondary_index <
                         emission.runtime_indexed_member_cleanup_function_rewrite_edit_script_plans.size();
@@ -3712,6 +3746,8 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
                         secondary_edit_plan.function_symbol_name != edit_plan.function_symbol_name ||
                         secondary_edit_plan.owner_name != edit_plan.owner_name ||
                         secondary_edit_plan.element_source_type_name != edit_plan.element_source_type_name ||
+                        (!additional_index_expression.empty() &&
+                         secondary_edit_plan.index_expression_text != additional_index_expression) ||
                         secondary_edit_plan.member_cleanup_target_symbol_name.empty()) {
                         continue;
                     }
@@ -3747,8 +3783,7 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
                     break;
                 }
             }
-            if (additional_member_cleanups.size() !=
-                composite_emission_plan->ir_plan.additional_index_operand_values.size()) {
+            if (additional_member_cleanups.size() != additional_cleanup_count) {
                 state.candidate_verified = false;
                 state.final_module_line_count = logical_line_count(ir_text);
                 return state;
