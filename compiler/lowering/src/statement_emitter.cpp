@@ -3406,33 +3406,44 @@ auto lower_assignment_statement(
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->moved_member_path.empty() !=
                     runtime_partial_owners[1]->moved_member_path.empty();
-            auto disjoint_fixed_array_whole_element_moves =
-                runtime_partial_owners.size() >= 2;
-            for (auto index = std::size_t {0};
-                 disjoint_fixed_array_whole_element_moves &&
-                 index < runtime_partial_owners.size();
-                 ++index) {
-                auto const* candidate = runtime_partial_owners[index];
-                disjoint_fixed_array_whole_element_moves =
-                    candidate->moved_member_path.empty() &&
-                    candidate->owner_name == runtime_owner->owner_name &&
-                    candidate->element_source_type_name ==
-                        runtime_owner->element_source_type_name &&
-                    !candidate->static_length_value.empty() &&
-                    candidate->static_length_value == runtime_owner->static_length_value &&
-                    !candidate->index_operand_value.empty() &&
-                    candidate->resolved_index_constant.has_value() &&
-                    candidate->resolved_index_constant->bit_width == 64 &&
-                    candidate->resolved_index_constant->signedness ==
-                        IntegerSignedness::unsigned_integer;
-                for (auto prior_index = std::size_t {0};
-                     disjoint_fixed_array_whole_element_moves && prior_index < index;
-                     ++prior_index) {
-                    disjoint_fixed_array_whole_element_moves =
-                        runtime_partial_owners[prior_index]->resolved_index_constant->value !=
-                        candidate->resolved_index_constant->value;
-                }
-            }
+            auto const fixed_array_moves_share_path_and_are_disjoint =
+                [&](std::vector<std::string> const& moved_member_path) {
+                    auto disjoint = runtime_partial_owners.size() >= 2;
+                    for (auto index = std::size_t {0};
+                         disjoint && index < runtime_partial_owners.size();
+                         ++index) {
+                        auto const* candidate = runtime_partial_owners[index];
+                        disjoint =
+                            candidate->moved_member_path == moved_member_path &&
+                            candidate->owner_name == runtime_owner->owner_name &&
+                            candidate->element_source_type_name ==
+                                runtime_owner->element_source_type_name &&
+                            !candidate->static_length_value.empty() &&
+                            candidate->static_length_value ==
+                                runtime_owner->static_length_value &&
+                            !candidate->index_operand_value.empty() &&
+                            candidate->resolved_index_constant.has_value() &&
+                            candidate->resolved_index_constant->bit_width == 64 &&
+                            candidate->resolved_index_constant->signedness ==
+                                IntegerSignedness::unsigned_integer;
+                        for (auto prior_index = std::size_t {0};
+                             disjoint && prior_index < index;
+                             ++prior_index) {
+                            disjoint =
+                                runtime_partial_owners[prior_index]
+                                    ->resolved_index_constant->value !=
+                                candidate->resolved_index_constant->value;
+                        }
+                    }
+                    return disjoint;
+                };
+            auto const disjoint_fixed_array_whole_element_moves =
+                fixed_array_moves_share_path_and_are_disjoint({});
+            auto const disjoint_fixed_array_same_member_moves =
+                !runtime_owner->moved_member_path.empty() &&
+                fixed_array_moves_share_path_and_are_disjoint(
+                    runtime_owner->moved_member_path
+                );
             auto const two_disjoint_fixed_array_moves =
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
@@ -3461,7 +3472,8 @@ auto lower_assignment_statement(
                   dynamic_array_member_reinitialization) &&
                  !runtime_owner->index_operand_value.empty()) ||
                 two_disjoint_fixed_array_moves ||
-                disjoint_fixed_array_whole_element_moves;
+                disjoint_fixed_array_whole_element_moves ||
+                disjoint_fixed_array_same_member_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3470,7 +3482,8 @@ auto lower_assignment_statement(
                 );
                 return false;
             }
-            if (disjoint_fixed_array_whole_element_moves) {
+            if (disjoint_fixed_array_whole_element_moves ||
+                disjoint_fixed_array_same_member_moves) {
                 runtime_reinitialization_owner = *runtime_owner;
                 for (auto index = std::size_t {1};
                      index < runtime_partial_owners.size();

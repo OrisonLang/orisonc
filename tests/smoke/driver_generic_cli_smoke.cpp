@@ -8971,6 +8971,54 @@ auto main(int argc, char** argv) -> int {
     ) != std::string::npos);
     assert_cli_run_fixture_success(
         executable,
+        fixtures / "fixed_array_three_runtime_same_member_parent_reinitialization_run.or"
+    );
+    auto fixed_array_three_runtime_same_member_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_three_runtime_same_member_parent_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        fixed_array_three_runtime_same_member_ir,
+        "define void @__orison_member_cleanup.Item.except.selected(ptr %value)"
+    ) == 1);
+    assert(occurrence_count(
+        fixed_array_three_runtime_same_member_ir,
+        "call void @__orison_member_cleanup.Item.except.selected(ptr %"
+    ) == 3);
+    assert(occurrence_count(
+        fixed_array_three_runtime_same_member_ir,
+        ".combined.2 = or i1"
+    ) == 4);
+    assert(fixed_array_three_runtime_same_member_ir.find(
+        ".combined.3 = or i1"
+    ) == std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "fixed_array_three_runtime_same_member_ancestor_reinitialization_run.or"
+    );
+    auto fixed_array_three_runtime_same_member_ancestor_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_three_runtime_same_member_ancestor_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        fixed_array_three_runtime_same_member_ancestor_ir,
+        "call void @__orison_member_cleanup.Item.except.selected(ptr %"
+    ) == 3);
+    assert(occurrence_count(
+        fixed_array_three_runtime_same_member_ancestor_ir,
+        ".combined.2 = or i1"
+    ) == 4);
+    assert(fixed_array_three_runtime_same_member_ancestor_ir.find(
+        "%box.marker.dynamic_array_reassign_cleanup"
+    ) != std::string::npos);
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures /
+            "fixed_array_three_runtime_different_members_parent_reinitialization_rejected.or",
+        "use after move: items[first_index]"
+    );
+    assert_cli_run_fixture_success(
+        executable,
         fixtures / "fixed_array_two_runtime_different_members_parent_reinitialization_run.or"
     );
     auto fixed_array_two_runtime_different_members_ir = read_command_output(

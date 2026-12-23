@@ -1,0 +1,31 @@
+package fixtures.fixedarray.threeruntimesamememberancestorreinitializationrun
+
+record Item
+    selected: DynamicArray<UInt32>
+    sibling: DynamicArray<UInt32>
+
+record Box
+    items: Array<Item, 4>
+    marker: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(selected: UInt32, sibling: UInt32) -> Item
+    Item(make_values(selected), make_values(sibling))
+
+function make_box(first: UInt32, first_sibling: UInt32, second: UInt32, second_sibling: UInt32, third: UInt32, third_sibling: UInt32, fourth: UInt32, fourth_sibling: UInt32, marker: UInt32) -> Box
+    Box([make_item(first, first_sibling), make_item(second, second_sibling), make_item(third, third_sibling), make_item(fourth, fourth_sibling)], make_values(marker))
+
+function main() -> UInt32
+    var box: Box = make_box(7 as UInt32, 11 as UInt32, 13 as UInt32, 17 as UInt32, 19 as UInt32, 23 as UInt32, 29 as UInt32, 31 as UInt32, 67 as UInt32)
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let third_index: UInt64 = 2 as UInt64
+    let first: DynamicArray<UInt32> = box.items[first_index].selected
+    let second: DynamicArray<UInt32> = box.items[second_index].selected
+    let third: DynamicArray<UInt32> = box.items[third_index].selected
+    box = make_box(29 as UInt32, 31 as UInt32, 37 as UInt32, 41 as UInt32, 43 as UInt32, 47 as UInt32, 53 as UInt32, 59 as UInt32, 61 as UInt32)
+    first[0 as UInt64] + second[0 as UInt64] + third[0 as UInt64] + box.items[0 as UInt64].selected[0 as UInt64] + box.items[0 as UInt64].sibling[0 as UInt64] + box.items[1 as UInt64].selected[0 as UInt64] + box.items[1 as UInt64].sibling[0 as UInt64] + box.items[2 as UInt64].selected[0 as UInt64] + box.items[2 as UInt64].sibling[0 as UInt64] + box.items[3 as UInt64].selected[0 as UInt64] + box.items[3 as UInt64].sibling[0 as UInt64] + box.marker[0 as UInt64] - 440 as UInt32

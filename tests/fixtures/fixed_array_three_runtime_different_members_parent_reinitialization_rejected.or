@@ -1,0 +1,25 @@
+package fixtures.fixedarray.threeruntimedifferentmembersparentreinitializationrejected
+
+record Item
+    left: DynamicArray<UInt32>
+    middle: DynamicArray<UInt32>
+    right: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(left: UInt32, middle: UInt32, right: UInt32) -> Item
+    Item(make_values(left), make_values(middle), make_values(right))
+
+function main() -> UInt32
+    var items: Array<Item, 3> = [make_item(7 as UInt32, 11 as UInt32, 13 as UInt32), make_item(17 as UInt32, 19 as UInt32, 23 as UInt32), make_item(29 as UInt32, 31 as UInt32, 37 as UInt32)]
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let third_index: UInt64 = 2 as UInt64
+    let first: DynamicArray<UInt32> = items[first_index].left
+    let second: DynamicArray<UInt32> = items[second_index].middle
+    let third: DynamicArray<UInt32> = items[third_index].right
+    items = [make_item(41 as UInt32, 43 as UInt32, 47 as UInt32), make_item(53 as UInt32, 59 as UInt32, 61 as UInt32), make_item(67 as UInt32, 71 as UInt32, 73 as UInt32)]
+    first[0 as UInt64] + second[0 as UInt64] + third[0 as UInt64]
