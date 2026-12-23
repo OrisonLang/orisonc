@@ -1609,6 +1609,28 @@ auto main() -> int {
     assert(WIFEXITED(replacement_status));
     assert(WEXITSTATUS(replacement_status) == 7);
 
+    auto failed_replacement_path = smoke_temp_root / "artifact_failed_replacement.or";
+    write_fixture(
+        failed_replacement_path,
+        "demo.failedreplacement",
+        {
+            "package foreign \"c\" library \"orison_missing_link_library\"",
+            "    function unavailable() -> Int32",
+            "function main() -> UInt32",
+            "    0 as UInt32",
+        }
+    );
+    auto failed_replacement_result = run_build(app, failed_replacement_path, executable_path);
+    assert(failed_replacement_result.exit_code == 1);
+    assert(failed_replacement_result.stdout_text.empty());
+    assert(
+        failed_replacement_result.stderr_text.find("host linker failed to produce an executable") !=
+        std::string::npos
+    );
+    auto preserved_status = std::system(executable_path.string().c_str());
+    assert(WIFEXITED(preserved_status));
+    assert(WEXITSTATUS(preserved_status) == 7);
+
     auto run_result = run_program(app, scalar_path);
     assert_result_with_empty_output(run_result, 42);
 

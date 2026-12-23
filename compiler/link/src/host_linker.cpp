@@ -24,6 +24,13 @@ auto temporary_object_path() -> std::filesystem::path {
            ("orison-link-" + std::to_string(getpid()) + "-" + std::to_string(next_id++) + ".o");
 }
 
+auto temporary_output_path(std::filesystem::path const& output_path) -> std::filesystem::path {
+    static auto next_id = std::atomic<std::uint64_t> {0};
+    return output_path.parent_path() /
+           ("." + output_path.filename().string() + ".orison-link-" + std::to_string(getpid()) + "-" +
+            std::to_string(next_id++) + ".tmp");
+}
+
 class TemporaryObjects {
 public:
     ~TemporaryObjects() {
@@ -143,18 +150,8 @@ auto HostLinker::link(
     }
 
     auto driver = std::string(ORISON_HOST_LINK_DRIVER);
-    auto output_path_text = output_path.string();
-    if (output_exists) {
-        auto remove_error = std::error_code {};
-        std::filesystem::remove(output_path, remove_error);
-        if (remove_error) {
-            result.diagnostics.error(
-                1,
-                "unable to replace output path '" + output_path.string() + "': " + remove_error.message()
-            );
-            return result;
-        }
-    }
+    auto linked_output_path = temporary_output_path(output_path);
+    auto linked_output_path_text = linked_output_path.string();
     auto argument_storage = std::vector<std::string> {};
     argument_storage.reserve(5 + temporary_objects.paths().size() + libraries.size());
     argument_storage.push_back(driver);
@@ -169,7 +166,8 @@ auto HostLinker::link(
         argument_storage.push_back("-l" + library);
     }
     argument_storage.push_back("-o");
-    argument_storage.push_back(output_path_text);
+    argument_storage.push_back(linked_output_path_text);
+    temporary_objects.add(linked_output_path);
 
     auto arguments = std::vector<char*> {};
     arguments.reserve(argument_storage.size() + 1);
@@ -201,9 +199,17 @@ auto HostLinker::link(
     }
 
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
-        auto error = std::error_code {};
-        std::filesystem::remove(output_path, error);
         result.diagnostics.error(1, "host linker failed to produce an executable");
+        return result;
+    }
+
+    auto publish_error = std::error_code {};
+    std::filesystem::rename(linked_output_path, output_path, publish_error);
+    if (publish_error) {
+        result.diagnostics.error(
+            1,
+            "unable to publish output path '" + output_path.string() + "': " + publish_error.message()
+        );
     }
     return result;
 }

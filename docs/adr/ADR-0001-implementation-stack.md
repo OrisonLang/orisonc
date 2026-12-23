@@ -682,6 +682,9 @@ analysis, and lowering components.
   package interfaces and missing exported declarations report at the import and prevent LLVM lowering. The `--parse`
   command retains semantic validation and accepts the same leading package-interface options as compilation commands.
 - Future ADRs should define the lowering pipeline, incremental compilation architecture, and runtime boundary.
+- Host linking publishes executables atomically. The host linker writes to a uniquely named sibling temporary path and
+  renames it over the requested output only after successful linking. Failed links remove the temporary output and
+  preserve any existing executable. Driver artifact coverage pins successful replacement and failed replacement.
 
 ## Follow-up work
 
