@@ -3426,13 +3426,52 @@ auto lower_assignment_statement(
                     }
                     return disjoint;
                 };
+            auto const dynamic_array_member_moves_are_disjoint =
+                [&]() {
+                    auto disjoint = runtime_partial_owners.size() >= 2;
+                    for (auto index = std::size_t {0};
+                         disjoint && index < runtime_partial_owners.size();
+                         ++index) {
+                        auto const* candidate = runtime_partial_owners[index];
+                        disjoint =
+                            !candidate->moved_member_path.empty() &&
+                            candidate->owner_name == runtime_owner->owner_name &&
+                            candidate->element_source_type_name ==
+                                runtime_owner->element_source_type_name &&
+                            candidate->owner_llvm_type_name ==
+                                dynamic_array_descriptor_llvm_type() &&
+                            candidate->owner_llvm_type_name ==
+                                runtime_owner->owner_llvm_type_name &&
+                            candidate->static_length_value.empty() &&
+                            !candidate->element_size_value.empty() &&
+                            candidate->element_size_value ==
+                                runtime_owner->element_size_value &&
+                            !candidate->index_operand_value.empty() &&
+                            candidate->resolved_index_constant.has_value() &&
+                            candidate->resolved_index_constant->bit_width == 64 &&
+                            candidate->resolved_index_constant->signedness ==
+                                IntegerSignedness::unsigned_integer;
+                        for (auto prior_index = std::size_t {0};
+                             disjoint && prior_index < index;
+                             ++prior_index) {
+                            disjoint =
+                                runtime_partial_owners[prior_index]
+                                    ->resolved_index_constant->value !=
+                                candidate->resolved_index_constant->value;
+                        }
+                    }
+                    return disjoint;
+                };
             auto const disjoint_fixed_array_moves = fixed_array_moves_are_disjoint();
+            auto const disjoint_dynamic_array_member_moves =
+                dynamic_array_member_moves_are_disjoint();
             auto const runtime_reinitialization_supported =
                 (runtime_partial_owners.size() == 1 &&
                  (!runtime_owner->static_length_value.empty() ||
                   dynamic_array_member_reinitialization) &&
                  !runtime_owner->index_operand_value.empty()) ||
-                disjoint_fixed_array_moves;
+                disjoint_fixed_array_moves ||
+                disjoint_dynamic_array_member_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3441,7 +3480,7 @@ auto lower_assignment_statement(
                 );
                 return false;
             }
-            if (disjoint_fixed_array_moves) {
+            if (disjoint_fixed_array_moves || disjoint_dynamic_array_member_moves) {
                 auto const cleanup_primary_owner = std::ranges::find_if(
                     runtime_partial_owners,
                     [](auto const* candidate) {

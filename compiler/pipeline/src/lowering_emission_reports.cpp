@@ -3029,6 +3029,7 @@ auto selected_runtime_indexed_member_cleanup_element_address(
     auto selected = std::string {};
     while ((position = function_ir.find(needle, position)) != std::string::npos) {
         auto const line_start = function_ir.rfind('\n', position);
+        auto const line_end = function_ir.find('\n', position);
         auto const value_start = line_start == std::string::npos ? std::string::size_type {0} : line_start + 1;
         auto const value_end = position;
         auto trimmed_value_start = value_start;
@@ -3042,6 +3043,25 @@ auto selected_runtime_indexed_member_cleanup_element_address(
             ) == 0 &&
             function_ir.substr(trimmed_value_start, value_end - trimmed_value_start).find(".element.addr") !=
                 std::string::npos) {
+            auto constexpr index_marker = std::string_view {", i64 "};
+            auto const index_position = function_ir.rfind(
+                index_marker,
+                line_end == std::string::npos ? function_ir.size() : line_end
+            );
+            if (index_position == std::string::npos || index_position < position ||
+                (line_end != std::string::npos && index_position >= line_end)) {
+                position += needle.size();
+                continue;
+            }
+            auto const index_operand = function_ir.substr(
+                index_position + index_marker.size(),
+                (line_end == std::string::npos ? function_ir.size() : line_end) -
+                    index_position - index_marker.size()
+            );
+            if (!expected_index_operand.empty() && index_operand != expected_index_operand) {
+                position += needle.size();
+                continue;
+            }
             return function_ir.substr(trimmed_value_start, value_end - trimmed_value_start);
         }
         position += needle.size();
@@ -3201,6 +3221,7 @@ auto member_cleanup_descriptor_cleanup_plan(
 struct SelectedMemberCleanupInvocation {
     std::string element_address;
     std::string helper_symbol_name;
+    std::string index_operand;
 };
 
 auto member_cleanup_executable_cfg_append(
@@ -3228,7 +3249,12 @@ auto member_cleanup_executable_cfg_append(
     }
     if (descriptor_cleanup_plan.has_value() &&
         (selected_index_operand.empty() || element_owned_cleanup_symbol_name.empty() ||
-         !additional_member_cleanups.empty())) {
+         std::ranges::any_of(
+             additional_member_cleanups,
+             [](SelectedMemberCleanupInvocation const& cleanup) {
+                 return cleanup.helper_symbol_name.empty() || cleanup.index_operand.empty();
+             }
+         ))) {
         return {};
     }
 
@@ -3285,15 +3311,39 @@ auto member_cleanup_executable_cfg_append(
                << "  " << prefix << ".is_moved = icmp eq i64 " << prefix
                << ".index, " << selected_index_operand << "\n"
                << "  br i1 " << prefix << ".is_moved, label %" << label_prefix
-               << ".drop_siblings_for_moved, label %" << label_prefix << ".drop_element\n"
-               << label_prefix << ".drop_siblings_for_moved:\n"
+               << ".drop_siblings_for_moved, label %" << label_prefix
+               << (additional_member_cleanups.empty() ? ".drop_element\n" : ".check_moved.1\n");
+        for (auto index = std::size_t {0}; index < additional_member_cleanups.size(); ++index) {
+            auto const suffix = std::to_string(index + 1);
+            auto const false_target = index + 1 < additional_member_cleanups.size()
+                ? ".check_moved." + std::to_string(index + 2)
+                : ".drop_element";
+            output << label_prefix << ".check_moved." << suffix << ":\n"
+                   << "  " << prefix << ".is_moved." << suffix << " = icmp eq i64 "
+                   << prefix << ".index, " << additional_member_cleanups[index].index_operand
+                   << "\n"
+                   << "  br i1 " << prefix << ".is_moved." << suffix << ", label %"
+                   << label_prefix << ".drop_siblings_for_moved." << suffix
+                   << ", label %" << label_prefix << false_target << "\n";
+        }
+        output << label_prefix << ".drop_siblings_for_moved:\n"
                << "  " << prefix << ".moved.addr = getelementptr "
                << cleanup_plan.element_llvm_type << ", ptr "
                << prefix << ".cleanup.data, i64 " << prefix << ".index\n"
                << "  call void @" << plan.member_cleanup_target_symbol_name
                << "(ptr " << prefix << ".moved.addr)\n"
-               << "  br label %" << label_prefix << ".continue\n"
-               << label_prefix << ".drop_element:\n"
+               << "  br label %" << label_prefix << ".continue\n";
+        for (auto index = std::size_t {0}; index < additional_member_cleanups.size(); ++index) {
+            auto const suffix = std::to_string(index + 1);
+            output << label_prefix << ".drop_siblings_for_moved." << suffix << ":\n"
+                   << "  " << prefix << ".moved.addr." << suffix << " = getelementptr "
+                   << cleanup_plan.element_llvm_type << ", ptr "
+                   << prefix << ".cleanup.data, i64 " << prefix << ".index\n"
+                   << "  call void @" << additional_member_cleanups[index].helper_symbol_name
+                   << "(ptr " << prefix << ".moved.addr." << suffix << ")\n"
+                   << "  br label %" << label_prefix << ".continue\n";
+        }
+        output << label_prefix << ".drop_element:\n"
                << "  " << prefix << ".element.addr = getelementptr "
                << cleanup_plan.element_llvm_type << ", ptr "
                << prefix << ".cleanup.data, i64 " << prefix << ".index\n"
@@ -3778,6 +3828,7 @@ auto apply_runtime_indexed_member_cleanup_function_ir_module_rewrite_mutation(
                     additional_member_cleanups.push_back(SelectedMemberCleanupInvocation {
                         .element_address = secondary_element_address,
                         .helper_symbol_name = secondary_edit_plan.member_cleanup_target_symbol_name,
+                        .index_operand = additional_index_operand,
                     });
                     composed_secondary_plans[secondary_index] = true;
                     break;

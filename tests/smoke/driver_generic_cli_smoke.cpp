@@ -8838,6 +8838,59 @@ auto main(int argc, char** argv) -> int {
     ) != std::string::npos);
     assert_cli_run_fixture_success(
         executable,
+        fixtures / "dynamic_array_three_runtime_members_parent_reinitialization_run.or"
+    );
+    auto dynamic_array_three_runtime_members_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "dynamic_array_three_runtime_members_parent_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        dynamic_array_three_runtime_members_ir,
+        "call void @__orison_member_cleanup.Item.except.left(ptr %items.member_cleanup.moved.addr"
+    ) == 2);
+    assert(occurrence_count(
+        dynamic_array_three_runtime_members_ir,
+        "call void @__orison_member_cleanup.Item.except.right(ptr %items.member_cleanup.moved.addr"
+    ) == 1);
+    assert(dynamic_array_three_runtime_members_ir.find(
+        "%items.member_cleanup.is_moved.1 = icmp eq i64"
+    ) != std::string::npos);
+    assert(dynamic_array_three_runtime_members_ir.find(
+        "%items.member_cleanup.is_moved.2 = icmp eq i64"
+    ) != std::string::npos);
+    assert(dynamic_array_three_runtime_members_ir.find(
+        "store { ptr, i64, i64 } zeroinitializer, ptr %items.addr"
+    ) != std::string::npos);
+    assert_cli_run_fixture_success(
+        executable,
+        fixtures / "dynamic_array_three_runtime_members_ancestor_reinitialization_run.or"
+    );
+    auto dynamic_array_three_runtime_members_ancestor_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        (fixtures / "dynamic_array_three_runtime_members_ancestor_reinitialization_run.or").string()
+    );
+    assert(occurrence_count(
+        dynamic_array_three_runtime_members_ancestor_ir,
+        "call void @__orison_member_cleanup.Item.except.left(ptr %box.items.member_cleanup.moved.addr"
+    ) == 2);
+    assert(occurrence_count(
+        dynamic_array_three_runtime_members_ancestor_ir,
+        "call void @__orison_member_cleanup.Item.except.right(ptr %box.items.member_cleanup.moved.addr"
+    ) == 1);
+    assert(dynamic_array_three_runtime_members_ancestor_ir.find(
+        "%box.items.member_cleanup.is_moved.2 = icmp eq i64"
+    ) != std::string::npos);
+    assert(dynamic_array_three_runtime_members_ancestor_ir.find(
+        "%box.marker.dynamic_array_reassign_cleanup"
+    ) != std::string::npos);
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures /
+            "dynamic_array_runtime_members_repeated_index_parent_reinitialization_rejected.or",
+        "use after move: items[first_index]"
+    );
+    assert_cli_run_fixture_success(
+        executable,
         fixtures / "fixed_array_two_runtime_elements_parent_reinitialization_run.or"
     );
     auto fixed_array_two_runtime_elements_ir = read_command_output(

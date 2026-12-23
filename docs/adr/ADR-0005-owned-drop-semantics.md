@@ -410,17 +410,18 @@ inventing semantics outside the spec/tour.
   available for every live sibling in the selected element. The selected-element helper finalizes those siblings while
   index-sensitive cleanup finalizes every non-selected element before the replacement store. Direct `DynamicArray`
   siblings use inline descriptor cleanup in that helper; owned elements are finalized before descriptor deallocation.
-  A single runtime-indexed nested-member move from a `DynamicArray` owner supports direct owner replacement and ancestor
-  replacement through the same helper. Lowering retains the move-time index, finalizes selected-element siblings and
-  every non-selected element, deallocates and clears the old descriptor, continues cleanup of enclosing live siblings,
-  stores the replacement, and restores complete ownership. Multiple runtime partial moves remain invalid at this
-  boundary except for whole-element, member, or mixed moves from one fixed-array owner whose folded unsigned 64-bit
-  indices are proven pairwise unequal. Cleanup composes every captured index operand into one cleanup walk. Each
+  Runtime-indexed nested-member moves from one `DynamicArray` owner support direct owner replacement and ancestor
+  replacement when their folded unsigned 64-bit indices are proven pairwise unequal. Lowering retains every move-time
+  index, dispatches each selected element to its path-specific sibling helper, finalizes every non-selected element,
+  deallocates and clears the old descriptor, continues cleanup of enclosing live siblings, stores the replacement, and
+  restores complete ownership. Multiple runtime partial moves remain invalid at this boundary except for these
+  dynamic-array member moves and whole-element, member, or mixed moves from one fixed-array owner whose folded unsigned
+  64-bit indices are proven pairwise unequal. Cleanup composes every captured index operand into one cleanup walk. Each
   member move invokes its path-specific
   selected-element sibling helper before the shared replacement walker skips all moved
   elements. Every supported form finalizes all remaining elements, continues enclosing live-sibling cleanup, and
-  restores complete ownership after direct or ancestor replacement. Dynamic-array owners and indices without a
-  compile-time disjointness proof remain rejected. Static fixed-array
+  restores complete ownership after direct or ancestor replacement. Dynamic-array whole-element moves and indices
+  without a compile-time disjointness proof remain rejected. Static fixed-array
   descendants use canonical `.elementN` ownership paths and participate in the same selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.

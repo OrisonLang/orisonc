@@ -1,0 +1,38 @@
+package fixtures.dynamicarray.threeruntimemembersancestorreinitializationrun
+
+record Item
+    left: DynamicArray<UInt32>
+    right: DynamicArray<UInt32>
+
+record Box
+    items: DynamicArray<Item>
+    marker: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(left: UInt32, right: UInt32) -> Item
+    Item(make_values(left), make_values(right))
+
+function make_items(first_left: UInt32, first_right: UInt32, second_left: UInt32, second_right: UInt32, third_left: UInt32, third_right: UInt32) -> DynamicArray<Item>
+    var items: DynamicArray<Item> = DynamicArray()
+    items.push(make_item(first_left, first_right))
+    items.push(make_item(second_left, second_right))
+    items.push(make_item(third_left, third_right))
+    items
+
+function make_box(first_left: UInt32, first_right: UInt32, second_left: UInt32, second_right: UInt32, third_left: UInt32, third_right: UInt32, marker: UInt32) -> Box
+    Box(make_items(first_left, first_right, second_left, second_right, third_left, third_right), make_values(marker))
+
+function main() -> UInt32
+    var box: Box = make_box(7 as UInt32, 11 as UInt32, 13 as UInt32, 17 as UInt32, 19 as UInt32, 23 as UInt32, 53 as UInt32)
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let third_index: UInt64 = 2 as UInt64
+    let first: DynamicArray<UInt32> = box.items[first_index].left
+    let second: DynamicArray<UInt32> = box.items[second_index].right
+    let third: DynamicArray<UInt32> = box.items[third_index].left
+    box = make_box(29 as UInt32, 31 as UInt32, 37 as UInt32, 41 as UInt32, 43 as UInt32, 47 as UInt32, 59 as UInt32)
+    first[0 as UInt64] + second[0 as UInt64] + third[0 as UInt64] + box.items[0 as UInt64].left[0 as UInt64] + box.items[0 as UInt64].right[0 as UInt64] + box.items[1 as UInt64].left[0 as UInt64] + box.items[1 as UInt64].right[0 as UInt64] + box.items[2 as UInt64].left[0 as UInt64] + box.items[2 as UInt64].right[0 as UInt64] + box.marker[0 as UInt64] - 330 as UInt32
