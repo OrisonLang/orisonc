@@ -1,0 +1,26 @@
+package fixtures.fixedarray.threeruntimeelementsrepeatedindexparentreinitializationrejected
+
+record Payload
+    values: DynamicArray<UInt32>
+
+record Item
+    payload: Payload
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32) -> Item
+    Item(Payload(make_values(value)))
+
+function main() -> UInt32
+    var items: Array<Item, 4> = [make_item(7 as UInt32), make_item(11 as UInt32), make_item(13 as UInt32), make_item(17 as UInt32)]
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let repeated_index: UInt64 = 1 as UInt64
+    let first: Item = items[first_index]
+    let second: Item = items[second_index]
+    let repeated: Item = items[repeated_index]
+    items = [make_item(19 as UInt32), make_item(23 as UInt32), make_item(29 as UInt32), make_item(31 as UInt32)]
+    first.payload.values[0 as UInt64] + second.payload.values[0 as UInt64] + repeated.payload.values[0 as UInt64]

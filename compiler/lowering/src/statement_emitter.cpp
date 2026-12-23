@@ -3350,7 +3350,7 @@ auto lower_assignment_statement(
     auto reinitializes_partially_moved_target = false;
     auto runtime_reinitialization_owner = std::optional<RuntimeIndexedPartialOwner> {};
     auto runtime_reinitialization_additional_index_operands = std::vector<std::string> {};
-    auto runtime_reinitialization_secondary_index_expression = std::optional<std::string> {};
+    auto runtime_reinitialization_secondary_index_expressions = std::vector<std::string> {};
     if (statement.assignment_operator == "=" &&
         target->ownership_owner_name.has_value() &&
         target->source_type_name.has_value() &&
@@ -3406,6 +3406,33 @@ auto lower_assignment_statement(
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->moved_member_path.empty() !=
                     runtime_partial_owners[1]->moved_member_path.empty();
+            auto disjoint_fixed_array_whole_element_moves =
+                runtime_partial_owners.size() >= 2;
+            for (auto index = std::size_t {0};
+                 disjoint_fixed_array_whole_element_moves &&
+                 index < runtime_partial_owners.size();
+                 ++index) {
+                auto const* candidate = runtime_partial_owners[index];
+                disjoint_fixed_array_whole_element_moves =
+                    candidate->moved_member_path.empty() &&
+                    candidate->owner_name == runtime_owner->owner_name &&
+                    candidate->element_source_type_name ==
+                        runtime_owner->element_source_type_name &&
+                    !candidate->static_length_value.empty() &&
+                    candidate->static_length_value == runtime_owner->static_length_value &&
+                    !candidate->index_operand_value.empty() &&
+                    candidate->resolved_index_constant.has_value() &&
+                    candidate->resolved_index_constant->bit_width == 64 &&
+                    candidate->resolved_index_constant->signedness ==
+                        IntegerSignedness::unsigned_integer;
+                for (auto prior_index = std::size_t {0};
+                     disjoint_fixed_array_whole_element_moves && prior_index < index;
+                     ++prior_index) {
+                    disjoint_fixed_array_whole_element_moves =
+                        runtime_partial_owners[prior_index]->resolved_index_constant->value !=
+                        candidate->resolved_index_constant->value;
+                }
+            }
             auto const two_disjoint_fixed_array_moves =
                 runtime_partial_owners.size() == 2 &&
                 runtime_partial_owners[0]->owner_name == runtime_partial_owners[1]->owner_name &&
@@ -3433,7 +3460,8 @@ auto lower_assignment_statement(
                  (!runtime_owner->static_length_value.empty() ||
                   dynamic_array_member_reinitialization) &&
                  !runtime_owner->index_operand_value.empty()) ||
-                two_disjoint_fixed_array_moves;
+                two_disjoint_fixed_array_moves ||
+                disjoint_fixed_array_whole_element_moves;
             if (!runtime_reinitialization_supported) {
                 diagnostics.error(
                     statement.line,
@@ -3442,7 +3470,21 @@ auto lower_assignment_statement(
                 );
                 return false;
             }
-            if (two_disjoint_fixed_array_moves) {
+            if (disjoint_fixed_array_whole_element_moves) {
+                runtime_reinitialization_owner = *runtime_owner;
+                for (auto index = std::size_t {1};
+                     index < runtime_partial_owners.size();
+                     ++index) {
+                    runtime_reinitialization_additional_index_operands.push_back(
+                        runtime_partial_owners[index]->index_operand_value
+                    );
+                    runtime_reinitialization_secondary_index_expressions.push_back(
+                        runtime_partial_owners[index]->index_expression_text
+                    );
+                }
+                runtime_reinitialization_owner->additional_index_operand_values =
+                    runtime_reinitialization_additional_index_operands;
+            } else if (two_disjoint_fixed_array_moves) {
                 auto const* cleanup_primary_owner = runtime_partial_owners[0];
                 auto const* cleanup_secondary_owner = runtime_partial_owners[1];
                 if (one_whole_element_and_one_member_move &&
@@ -3455,8 +3497,9 @@ auto lower_assignment_statement(
                 );
                 runtime_reinitialization_owner->additional_index_operand_values =
                     runtime_reinitialization_additional_index_operands;
-                runtime_reinitialization_secondary_index_expression =
-                    cleanup_secondary_owner->index_expression_text;
+                runtime_reinitialization_secondary_index_expressions.push_back(
+                    cleanup_secondary_owner->index_expression_text
+                );
             } else {
                 runtime_reinitialization_owner = *runtime_owner;
             }
@@ -3557,7 +3600,7 @@ auto lower_assignment_statement(
         auto& emission_plans =
             session.state.ownership_transfers.runtime_indexed_cleanup_emission_plans;
         auto primary_plan_index = std::optional<std::size_t> {};
-        auto secondary_plan_index = std::optional<std::size_t> {};
+        auto secondary_plan_indices = std::vector<std::size_t> {};
         for (auto index = emission_plans.size(); index > 0; --index) {
             auto const& plan = emission_plans[index - 1];
             if (plan.owner_name != runtime_reinitialization_owner->owner_name) {
@@ -3568,15 +3611,28 @@ auto lower_assignment_statement(
                     runtime_reinitialization_owner->index_expression_text) {
                 primary_plan_index = index - 1;
             }
-            if (!secondary_plan_index.has_value() &&
-                runtime_reinitialization_secondary_index_expression.has_value() &&
-                plan.index_expression_text ==
-                    *runtime_reinitialization_secondary_index_expression) {
-                secondary_plan_index = index - 1;
+        }
+        for (auto const& index_expression :
+             runtime_reinitialization_secondary_index_expressions) {
+            auto secondary_plan_index = std::optional<std::size_t> {};
+            for (auto index = emission_plans.size(); index > 0; --index) {
+                if (emission_plans[index - 1].owner_name ==
+                        runtime_reinitialization_owner->owner_name &&
+                    emission_plans[index - 1].index_expression_text == index_expression &&
+                    (!primary_plan_index.has_value() || index - 1 != *primary_plan_index) &&
+                    std::ranges::find(secondary_plan_indices, index - 1) ==
+                        secondary_plan_indices.end()) {
+                    secondary_plan_index = index - 1;
+                    break;
+                }
+            }
+            if (secondary_plan_index.has_value()) {
+                secondary_plan_indices.push_back(*secondary_plan_index);
             }
         }
-        if (!primary_plan_index.has_value() || !secondary_plan_index.has_value() ||
-            primary_plan_index == secondary_plan_index) {
+        if (!primary_plan_index.has_value() ||
+            secondary_plan_indices.size() !=
+                runtime_reinitialization_secondary_index_expressions.size()) {
             diagnostics.error(statement.line, "runtime-indexed replacement cleanup plan is missing");
             return false;
         }
@@ -3588,9 +3644,15 @@ auto lower_assignment_statement(
             primary_plan.ir_plan
         );
         primary_plan.gated_ir_slice_line_count = primary_plan.gated_ir_slice_lines.size();
-        emission_plans.erase(
-            emission_plans.begin() + static_cast<std::ptrdiff_t>(*secondary_plan_index)
+        std::ranges::sort(
+            secondary_plan_indices,
+            [](auto left, auto right) { return left > right; }
         );
+        for (auto secondary_plan_index : secondary_plan_indices) {
+            emission_plans.erase(
+                emission_plans.begin() + static_cast<std::ptrdiff_t>(secondary_plan_index)
+            );
+        }
     }
 
     if (!reinitializes_exact_moved_target && !emit_dynamic_array_assignment_target_cleanup(

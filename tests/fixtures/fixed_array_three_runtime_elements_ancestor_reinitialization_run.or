@@ -1,0 +1,33 @@
+package fixtures.fixedarray.threeruntimeelementsancestorreinitializationrun
+
+record Payload
+    values: DynamicArray<UInt32>
+
+record Item
+    payload: Payload
+
+record Box
+    items: Array<Item, 4>
+    marker: DynamicArray<UInt32>
+
+function make_values(value: UInt32) -> DynamicArray<UInt32>
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+    values
+
+function make_item(value: UInt32) -> Item
+    Item(Payload(make_values(value)))
+
+function make_box(first: UInt32, second: UInt32, third: UInt32, fourth: UInt32, marker: UInt32) -> Box
+    Box([make_item(first), make_item(second), make_item(third), make_item(fourth)], make_values(marker))
+
+function main() -> UInt32
+    var box: Box = make_box(7 as UInt32, 11 as UInt32, 13 as UInt32, 17 as UInt32, 41 as UInt32)
+    let first_index: UInt64 = 0 as UInt64
+    let second_index: UInt64 = 1 as UInt64
+    let third_index: UInt64 = 2 as UInt64
+    let first: Item = box.items[first_index]
+    let second: Item = box.items[second_index]
+    let third: Item = box.items[third_index]
+    box = make_box(19 as UInt32, 23 as UInt32, 29 as UInt32, 31 as UInt32, 37 as UInt32)
+    first.payload.values[0 as UInt64] + second.payload.values[0 as UInt64] + third.payload.values[0 as UInt64] + box.items[0 as UInt64].payload.values[0 as UInt64] + box.items[1 as UInt64].payload.values[0 as UInt64] + box.items[2 as UInt64].payload.values[0 as UInt64] + box.items[3 as UInt64].payload.values[0 as UInt64] + box.marker[0 as UInt64] - 170 as UInt32

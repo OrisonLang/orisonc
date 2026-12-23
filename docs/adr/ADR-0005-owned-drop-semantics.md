@@ -414,14 +414,15 @@ inventing semantics outside the spec/tour.
   replacement through the same helper. Lowering retains the move-time index, finalizes selected-element siblings and
   every non-selected element, deallocates and clears the old descriptor, continues cleanup of enclosing live siblings,
   stores the replacement, and restores complete ownership. Multiple runtime partial moves remain invalid at this
-  boundary except for exactly two moves from one fixed-array owner whose folded unsigned 64-bit indices are proven
-  unequal. The moves may select two whole elements, two nested members, or one of each. Whole-element cleanup composes
-  both captured index operands into one cleanup walk. Each member move invokes its path-specific selected-element
-  sibling helper before the shared replacement walker skips both moved elements. Every supported form finalizes all
+  boundary except for whole-element moves from one fixed-array owner whose folded unsigned 64-bit indices are proven
+  pairwise unequal, or exactly two such moves that select two nested members or one whole element and one nested
+  member. Whole-element cleanup composes every captured index operand into one cleanup walk. Each member move invokes
+  its path-specific selected-element sibling helper before the shared replacement walker skips both moved elements.
+  Every supported form finalizes all
   remaining elements, continues enclosing live-sibling cleanup, and restores complete ownership after direct or
-  ancestor replacement. Three or more moves, dynamic-array owners, and indices without a compile-time disjointness
-  proof remain rejected. Static fixed-array descendants use canonical `.elementN` ownership paths and participate in
-  the same selective replacement cleanup.
+  ancestor replacement. Three or more member or mixed moves, dynamic-array owners, and indices without a compile-time
+  disjointness proof remain rejected. Static fixed-array descendants use canonical `.elementN` ownership paths and
+  participate in the same selective replacement cleanup.
 - Moved-path diagnostics compare scalar record-member reads against each exact ownership prefix. Reads from disjoint
   live siblings remain valid, while reads through the moved path and reads of an ancestor containing it remain invalid.
 

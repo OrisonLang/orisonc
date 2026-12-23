@@ -1,4 +1,4 @@
-package fixtures.fixedarray.threeruntimeelementsparentreinitializationrejected
+package fixtures.fixedarray.threeruntimeelementsparentreinitializationrun
 
 record Payload
     values: DynamicArray<UInt32>
@@ -26,4 +26,4 @@ function main() -> UInt32
     let second: Item = items[second_index]
     let third: Item = items[third_index]
     items = make_items(19 as UInt32, 23 as UInt32, 29 as UInt32, 31 as UInt32)
-    first.payload.values[0 as UInt64] + second.payload.values[0 as UInt64] + third.payload.values[0 as UInt64]
+    first.payload.values[0 as UInt64] + second.payload.values[0 as UInt64] + third.payload.values[0 as UInt64] + items[0 as UInt64].payload.values[0 as UInt64] + items[1 as UInt64].payload.values[0 as UInt64] + items[2 as UInt64].payload.values[0 as UInt64] + items[3 as UInt64].payload.values[0 as UInt64] - 133 as UInt32
