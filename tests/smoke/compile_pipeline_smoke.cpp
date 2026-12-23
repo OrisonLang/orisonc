@@ -23207,8 +23207,14 @@ auto main() -> int {
         source << "function main() -> UInt32\n";
         source << "    -1 as UInt32\n";
     }
-    auto failed_cast_lowering = pipeline.emit_llvm(failed_cast_lowering_path);
+    auto failed_cast_lowering = pipeline.emit_llvm(
+        failed_cast_lowering_path,
+        orison::pipeline::CompilePipelineOptions {
+            .collect_runtime_indexed_cleanup_audit = true,
+        }
+    );
     assert(failed_cast_lowering.has_errors());
+    assert(failed_cast_lowering.ir_text.empty());
     assert(
         failed_cast_lowering.error_text.find(
             "lowering does not yet support this return expression: unsupported cast: negative value to UInt32"

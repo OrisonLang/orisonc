@@ -236,6 +236,7 @@ auto run_llvm_emission_stage(
     auto emission = emitter.emit(result.parse_result.module, result.semantic_result, emission_options);
     if (emission.has_errors()) {
         result.error_text = emission.render(result.source_file->path().string());
+        result.ir_text.clear();
         if (options.collect_computed_dynamic_array_for_descriptor_renders ||
             options.collect_computed_dynamic_array_for_loop_control_renders ||
             options.collect_computed_dynamic_array_for_element_address_renders ||

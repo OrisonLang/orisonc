@@ -4412,3 +4412,8 @@ representation.
   incomplete. The existing source-correlated diagnostic remains the error surface, while a disabled rewrite check
   leaves report-only IR untouched. Focused pipeline coverage pins both outcomes. No protected syntax, semantic rule,
   ABI, or artifact format changed.
+- 2026-12-23 LLVM-emission error exits now have an explicit artifact contract. Lowering failures clear production
+  module IR before optional report extraction; report collection may then retain a separately verified audit candidate.
+  Production rewrite failures discard mutated module IR, while object-emission failures may retain the previously
+  verified module IR. Focused pipeline coverage pins lowering failure with audit collection enabled. No protected
+  syntax, semantic rule, ABI, or artifact format changed.
