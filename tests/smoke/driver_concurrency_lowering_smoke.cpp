@@ -60,7 +60,9 @@ void assert_success_with_stdout_contains(
 
 }  // namespace
 
-auto main() -> int {
+auto main(int argc, char** argv) -> int {
+    assert(argc == 2);
+    auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -70,6 +72,28 @@ auto main() -> int {
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
     auto app = orison::driver::CompilerApp {};
+
+    auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        for_body_thread_ir,
+        {
+            "define i32 @sum_in_thread()",
+            "define private void @__orison_thread_thunk.sum_in_thread.4.0(ptr %environment, ptr %result_storage)",
+            "for.iteration.0.0:",
+            "for.iteration.0.1:",
+            "for.iteration.0.2:",
+            "add i32 %tmp0, 1",
+            "add i32 %tmp2, 2",
+            "add i32 %tmp4, 3",
+            "store i32 %tmp6, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto for_body_thread_run = run_program(app, for_body_thread_fixture);
+    assert(for_body_thread_run.exit_code == 0);
+    assert(for_body_thread_run.stdout_text.empty());
+    assert(for_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

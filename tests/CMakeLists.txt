@@ -469,7 +469,9 @@ target_compile_definitions(orison_driver_concurrency_lowering_smoke
 
 add_test(
     NAME orison_driver_concurrency_lowering_smoke
-    COMMAND orison_driver_concurrency_lowering_smoke
+    COMMAND
+        orison_driver_concurrency_lowering_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_for_body_thread_run.or
 )
 
 add_executable(orison_driver_concurrency_diagnostics_smoke

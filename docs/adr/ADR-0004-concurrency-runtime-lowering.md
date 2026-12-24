@@ -468,6 +468,9 @@ drop/cleanup decisions.
 - `tests/fixtures/tail_call_combined_cleanup_run.or` proves guaranteed scalar tail returns compose with abandoned
   thread and task handles plus deferred cleanup. Tail-call arguments are evaluated first, both handles are destroyed
   in lexical order, deferred cleanup runs next, and `musttail` remains immediately before `ret`.
+- Thread and task body lowering admits `for` prefixes through the shared value-block lowerer. Checked-in thread
+  coverage iterates a fixed array, mutates a worker-local accumulator, publishes the final scalar result, and verifies
+  parent-side join, result load, and handle destruction through linked execution.
 
 ## Follow-up work
 
