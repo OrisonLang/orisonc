@@ -1,0 +1,14 @@
+package fixtures.inferredcallresultboundsrun
+
+function make_values() -> Array<UInt32, 2>
+    [11 as UInt32, 13 as UInt32]
+
+function fixed_item(index: UInt64) -> UInt32
+    let values = make_values()
+    values[index]
+
+function main() -> Int32
+    if fixed_item(1 as UInt64) == 13 as UInt32
+        return 0
+
+    1

@@ -3974,6 +3974,60 @@ auto main(int argc, char** argv) -> int {
         ) == 1
     );
     assert(collect_ir.find("%result.dynamic_array_cleanup") == std::string::npos);
+    auto inferred_fixed_array_bounds_path =
+        fixtures / "inferred_call_result_bounds_run.or";
+    assert_cli_run_fixture_success(executable, inferred_fixed_array_bounds_path);
+    auto inferred_fixed_array_bounds_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        inferred_fixed_array_bounds_path.string()
+    );
+    assert(
+        inferred_fixed_array_bounds_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_fixed_array_bounds_ir.find(
+            "call [2 x i32] @make_values()"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_fixed_array_bounds_ir.find(
+            "icmp ult i64 %index, 2"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_fixed_array_bounds_ir.find(
+            "call void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    auto inferred_view_bounds_path =
+        fixtures / "inferred_view_call_result_bounds_run.or";
+    assert_cli_run_fixture_success(executable, inferred_view_bounds_path);
+    auto inferred_view_bounds_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        inferred_view_bounds_path.string()
+    );
+    assert(
+        inferred_view_bounds_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_view_bounds_ir.find(
+            "call { ptr, i64 } @forward_view({ ptr, i64 } %values)"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_view_bounds_ir.find(
+            "icmp ult i64 %index, %view_index1.length"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_view_bounds_ir.find(
+            "call void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
     auto mutual_recursion_path = fixtures / "mutual_recursion_run.or";
     assert_cli_run_fixture_success(executable, mutual_recursion_path);
     auto mutual_recursion_ir = read_command_output(

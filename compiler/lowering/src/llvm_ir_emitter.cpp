@@ -3227,30 +3227,42 @@ auto has_dynamic_array_append_call(
 }
 
 auto has_view_index_read(
-    syntax::FunctionSyntax const& function
+    syntax::FunctionSyntax const& function,
+    std::vector<syntax::ChoiceSyntax> const& choices,
+    LoweringContext const& context
 ) -> bool {
     auto owner_names = std::unordered_set<std::string> {};
+    auto state = FunctionLoweringState {};
     for (auto const& parameter : function.parameters) {
         if (!parameter.name.empty() && is_view_source_type(parameter.type)) {
             owner_names.insert(parameter.name);
         }
+        if (!parameter.name.empty() && !parameter.type.name.empty()) {
+            state.source_type_names[parameter.name] = render_source_type_name(parameter.type);
+        }
     }
     for (auto const& statement : function.body_statements) {
         collect_view_owner_names(statement, owner_names);
-    }
-    if (owner_names.empty()) {
-        return false;
+        collect_source_type_names(statement, choices, context, state.source_type_names);
     }
 
     auto found = false;
-    walk_function_expressions(function, [&owner_names, &found](syntax::ExpressionSyntax const& expression) {
+    walk_function_expressions(function, [&context, &found, &owner_names, &state](
+        syntax::ExpressionSyntax const& expression
+    ) {
         if (found ||
             expression.kind != syntax::ExpressionKind::index_access ||
-            expression.left == nullptr ||
-            expression.left->kind != syntax::ExpressionKind::name) {
+            expression.left == nullptr) {
             return;
         }
-        found = owner_names.contains(expression.left->text);
+        if (expression.left->kind == syntax::ExpressionKind::name &&
+            owner_names.contains(expression.left->text)) {
+            found = true;
+            return;
+        }
+        auto source_type = source_type_name_for_expression(*expression.left, context, state);
+        found = source_type.has_value() &&
+            view_element_source_type_name(*source_type).has_value();
     });
     return found;
 }
@@ -3388,23 +3400,24 @@ auto has_lowerable_dynamic_array_parameter(
 }
 
 auto has_view_index_read(
-    syntax::ModuleSyntax const& module
+    syntax::ModuleSyntax const& module,
+    LoweringContext const& context
 ) -> bool {
     for (auto const& function : module.functions) {
-        if (has_view_index_read(function)) {
+        if (has_view_index_read(function, module.choices, context)) {
             return true;
         }
     }
     for (auto const& implementation : module.implementations) {
         for (auto const& method : implementation.methods) {
-            if (has_view_index_read(method)) {
+            if (has_view_index_read(method, module.choices, context)) {
                 return true;
             }
         }
     }
     for (auto const& extension : module.extensions) {
         for (auto const& method : extension.methods) {
-            if (has_view_index_read(method)) {
+            if (has_view_index_read(method, module.choices, context)) {
                 return true;
             }
         }
@@ -4469,7 +4482,7 @@ auto collect_dynamic_array_runtime_operations(
     ) {
         push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
     }
-    if (has_view_index_read(module)) {
+    if (has_view_index_read(module, context)) {
         push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::bounds_failed);
     }
     for (auto const& request : options.fixture_dynamic_array_construction_requests) {

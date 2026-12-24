@@ -628,8 +628,10 @@ analysis, and lowering components.
   returning frame. Base and recursive paths each deallocate after result evaluation and before returning; recursive
   paths therefore retain the current frame's owner until the nested call completes.
 - Ordinary recursion can return an owned `DynamicArray<T>` while each outer frame finalizes a distinct local owner.
-  Unannotated call-result bindings retain their inferred source type during runtime-prelude discovery, so indexed
-  returned arrays request the bounds-failure declaration and the forwarded result remains owned by the caller.
+  The forwarded result remains owned by the caller while each outer scratch owner is finalized before return.
+- Runtime-prelude discovery retains inferred source types for unannotated call-result bindings. Indexed
+  `DynamicArray<T>`, fixed `Array<T, N>`, and `View<T>` results request the shared bounds-failure declaration through
+  their container-specific checks; one container kind cannot mask a missing request from another.
 - Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and
