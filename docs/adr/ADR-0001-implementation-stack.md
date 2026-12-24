@@ -23,7 +23,11 @@ analysis, and lowering components.
 
 ## Consequences
 
-- Ordinary non-tail self-recursion lowers to ordinary LLVM calls and consumes native stack frames. Factorial IR and compile-link-run coverage pin the recursive call, base case, recursive case, and merged result. The explicit `recur` form remains the stack-safe self-tail path.
+- Ordinary non-tail self-recursion lowers to ordinary LLVM calls and consumes native stack frames. Factorial IR and
+  compile-link-run coverage pin the recursive call, base case, recursive case, and merged result. The explicit `recur`
+  form remains the stack-safe self-tail path.
+- Module-wide function discovery supports mutual recursion, including a call to a later source declaration. Linked
+  parity coverage executes both outcomes, and function-scoped IR checks pin both cross-function recursive calls.
 
 - The build system should standardize on a `CMake`-based native workflow.
 - Repository layout should separate reusable compiler libraries from tool entry points and tests.

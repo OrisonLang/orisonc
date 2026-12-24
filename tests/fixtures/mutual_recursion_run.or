@@ -1,0 +1,19 @@
+package fixtures.mutualrecursionrun
+
+function is_even(value: UInt32) -> Bool
+    if value == 0 as UInt32
+        return true
+
+    is_odd(value - 1 as UInt32)
+
+function is_odd(value: UInt32) -> Bool
+    if value == 0 as UInt32
+        return false
+
+    is_even(value - 1 as UInt32)
+
+function main() -> Int32
+    if is_even(10 as UInt32) and is_odd(9 as UInt32)
+        return 0
+
+    1

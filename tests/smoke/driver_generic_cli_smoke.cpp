@@ -3916,6 +3916,30 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_dynamic_array_deallocate"
         ) == 2
     );
+    auto mutual_recursion_path = fixtures / "mutual_recursion_run.or";
+    assert_cli_run_fixture_success(executable, mutual_recursion_path);
+    auto mutual_recursion_ir = read_command_output(
+        executable.string() + " --emit-llvm " + mutual_recursion_path.string()
+    );
+    auto is_even_start = mutual_recursion_ir.find("define i1 @is_even");
+    auto is_odd_start = mutual_recursion_ir.find("define i1 @is_odd", is_even_start);
+    auto mutual_recursion_main_start = mutual_recursion_ir.find(
+        "define i32 @main",
+        is_odd_start
+    );
+    assert(is_even_start != std::string::npos);
+    assert(is_odd_start != std::string::npos);
+    assert(mutual_recursion_main_start != std::string::npos);
+    auto is_even_ir = mutual_recursion_ir.substr(
+        is_even_start,
+        is_odd_start - is_even_start
+    );
+    auto is_odd_ir = mutual_recursion_ir.substr(
+        is_odd_start,
+        mutual_recursion_main_start - is_odd_start
+    );
+    assert(is_even_ir.find("call i1 @is_odd(i32 %tmp1)") != std::string::npos);
+    assert(is_odd_ir.find("call i1 @is_even(i32 %tmp1)") != std::string::npos);
     assert_cli_parse_failure(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_argument_type.or",
