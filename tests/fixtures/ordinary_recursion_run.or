@@ -1,0 +1,12 @@
+package fixtures.ordinaryrecursionrun
+
+function factorial(value: Int64) -> Int64
+    switch value
+        0 => 1
+        default => value * factorial(value - 1)
+
+function main() -> Int32
+    if factorial(5) == 120
+        return 0
+
+    1

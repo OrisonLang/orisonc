@@ -388,6 +388,16 @@ auto main() -> int {
     assert(!tail_call_ir.has_errors());
     assert(
         tail_call_ir.ir_text.find(
+            "call i64 @__orison_fn.examples.recursion.factorial(i64 %tmp0)"
+        ) != std::string::npos
+    );
+    assert(
+        tail_call_ir.ir_text.find(
+            "phi i64 [1, %switch.case.0.0], [%tmp2, %switch.default.0]"
+        ) != std::string::npos
+    );
+    assert(
+        tail_call_ir.ir_text.find(
             "musttail call i64 @__orison_fn.examples.recursion.explicit_return(i64 %value)"
         ) !=
         std::string::npos

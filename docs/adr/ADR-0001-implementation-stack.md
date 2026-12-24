@@ -23,6 +23,8 @@ analysis, and lowering components.
 
 ## Consequences
 
+- Ordinary non-tail self-recursion lowers to ordinary LLVM calls and consumes native stack frames. Factorial IR and compile-link-run coverage pin the recursive call, base case, recursive case, and merged result. The explicit `recur` form remains the stack-safe self-tail path.
+
 - The build system should standardize on a `CMake`-based native workflow.
 - Repository layout should separate reusable compiler libraries from tool entry points and tests.
 - The lowering library links LLVM's core, assembly parser, and support components so emitted textual IR is parsed
