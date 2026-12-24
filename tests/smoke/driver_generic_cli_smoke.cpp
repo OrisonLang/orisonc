@@ -3865,6 +3865,57 @@ auto main(int argc, char** argv) -> int {
     if (run_mode("core")) {
     assert_cli_run_fixture_success(executable, fixtures / "unary_plus_run.or");
     assert_cli_run_fixture_success(executable, fixtures / "ordinary_recursion_run.or");
+    auto ordinary_recursion_owned_local_path =
+        fixtures / "ordinary_recursion_owned_local_run.or";
+    assert_cli_run_fixture_success(executable, ordinary_recursion_owned_local_path);
+    auto ordinary_recursion_owned_local_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        ordinary_recursion_owned_local_path.string()
+    );
+    auto ordinary_recursion_function_start = ordinary_recursion_owned_local_ir.find(
+        "define i32 @sum_frames"
+    );
+    auto ordinary_recursion_function_end = ordinary_recursion_owned_local_ir.find(
+        "define i32 @main",
+        ordinary_recursion_function_start
+    );
+    assert(ordinary_recursion_function_start != std::string::npos);
+    assert(ordinary_recursion_function_end != std::string::npos);
+    auto ordinary_recursion_function_ir = ordinary_recursion_owned_local_ir.substr(
+        ordinary_recursion_function_start,
+        ordinary_recursion_function_end - ordinary_recursion_function_start
+    );
+    auto base_cleanup = ordinary_recursion_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate"
+    );
+    auto base_return = ordinary_recursion_function_ir.find("ret i32", base_cleanup);
+    auto recursive_call = ordinary_recursion_function_ir.find(
+        "call i32 @sum_frames",
+        base_return
+    );
+    auto recursive_cleanup = ordinary_recursion_function_ir.find(
+        "call void @__orison_dynamic_array_deallocate",
+        recursive_call
+    );
+    auto recursive_return = ordinary_recursion_function_ir.find(
+        "ret i32",
+        recursive_cleanup
+    );
+    assert(base_cleanup != std::string::npos);
+    assert(base_return != std::string::npos);
+    assert(recursive_call != std::string::npos);
+    assert(recursive_cleanup != std::string::npos);
+    assert(recursive_return != std::string::npos);
+    assert(base_cleanup < base_return);
+    assert(base_return < recursive_call);
+    assert(recursive_call < recursive_cleanup);
+    assert(recursive_cleanup < recursive_return);
+    assert(
+        occurrence_count(
+            ordinary_recursion_function_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 2
+    );
     assert_cli_parse_failure(
         executable,
         smoke_temp_root / "orison_cli_generic_function_dependent_argument_type.or",

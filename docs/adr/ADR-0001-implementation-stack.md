@@ -620,6 +620,9 @@ analysis, and lowering components.
 - Function-top-level direct `DynamicArray<T>` locals now join that active-owner stack. Interleaved direct arrays and
   owned aggregates unwind through their established cleanup emitters in one reverse-lexical sequence, after nested
   lexical-scope cleanup and before a guaranteed tail call.
+- Ordinary non-tail recursive functions automatically finalize function-local `DynamicArray<T>` owners in every
+  returning frame. Base and recursive paths each deallocate after result evaluation and before returning; recursive
+  paths therefore retain the current frame's owner until the nested call completes.
 - Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and

@@ -1,0 +1,16 @@
+package fixtures.ordinaryrecursionownedlocalrun
+
+function sum_frames(value: UInt32) -> UInt32
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(value)
+
+    if value == 0 as UInt32
+        return values[0]
+
+    values[0] + sum_frames(value - 1 as UInt32)
+
+function main() -> Int32
+    if sum_frames(3 as UInt32) == 6 as UInt32
+        return 0
+
+    1
