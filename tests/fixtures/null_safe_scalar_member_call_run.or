@@ -1,0 +1,26 @@
+package fixtures.null_safe_scalar_member_call_run
+
+choice Maybe<T>
+    Some(value: T)
+    Empty
+
+record Profile
+    rating: UInt32
+
+extend Profile
+    function scaled(this: shared This, delta: UInt32) -> UInt32
+        this.rating + delta
+
+function score(profile: Maybe<Profile>) -> UInt32
+    let scaled: Maybe<UInt32> = profile?.scaled(5 as UInt32)
+    switch scaled
+        Some(value) => value
+        Empty => 0 as UInt32
+
+function main() -> Int32
+    let present: Maybe<Profile> = Some(Profile(7 as UInt32))
+    let absent: Maybe<Profile> = Empty
+    if score(present) == 12 as UInt32 and score(absent) == 0 as UInt32
+        return 0
+
+    1

@@ -446,7 +446,9 @@ target_compile_features(orison_driver_null_safe_lowering_smoke PRIVATE cxx_std_2
 
 add_test(
     NAME orison_driver_null_safe_lowering_smoke
-    COMMAND orison_driver_null_safe_lowering_smoke
+    COMMAND
+        orison_driver_null_safe_lowering_smoke
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/null_safe_scalar_member_call_run.or
 )
 
 add_executable(orison_driver_concurrency_lowering_smoke

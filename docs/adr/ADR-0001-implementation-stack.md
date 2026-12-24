@@ -230,6 +230,9 @@ analysis, and lowering components.
   emitter, while null-safe member calls remain future work.
 - Direct scalar member-call statements now lower through explicit receiver arguments and the shared call emitter for
   supported scalar receivers; null-safe member-call statements remain future work.
+- Current null-safe member-call lowering supersedes the earlier future-work notes: value-returning calls produce
+  `Maybe<T>` through receiver-tag control flow, `Unit` calls support both expression and statement positions, and
+  checked-in compile-link-run coverage executes scalar present and empty receiver paths.
 - Receiver-self method parameters (`this: This`, `shared.This`, `exclusive.This`) use the concrete receiver ABI when
   that receiver has a supported LLVM representation. Shared and exclusive record receivers use pointers to addressable
   storage; semantic access controls keep shared receivers read-only while exclusive field assignment mutates caller

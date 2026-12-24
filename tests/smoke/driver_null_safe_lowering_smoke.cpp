@@ -129,7 +129,9 @@ void assert_negative_int32_ternary_null_safe_member_call_emits(orison::driver::C
 
 }  // namespace
 
-auto main() -> int {
+auto main(int argc, char** argv) -> int {
+    assert(argc == 2);
+    auto scalar_member_call_fixture = std::filesystem::path(argv[1]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_null_safe_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -139,6 +141,21 @@ auto main() -> int {
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
     auto app = orison::driver::CompilerApp {};
+
+    auto scalar_member_call_ir = run_emit_llvm(app, scalar_member_call_fixture);
+    assert_success_with_stdout_contains(
+        scalar_member_call_ir,
+        {
+            "define i32 @score({ i1, %record.Profile } %profile)",
+            "br i1 %tmp0, label %nullsafe.call.some.1, label %nullsafe.call.empty.1",
+            "call i32 @__orison_method.fixtures.null_safe_scalar_member_call_run.Profile.scaled(ptr",
+            "phi { i1, i32 } [%tmp1, %nullsafe.call.empty.1], [%tmp6, %nullsafe.call.some.1]",
+            "switch i1 %tmp8",
+            "call i32 @score({ i1, %record.Profile } %tmp2)",
+            "call i32 @score({ i1, %record.Profile } %tmp3)",
+        }
+    );
+    assert_run_success(run_program(app, scalar_member_call_fixture));
 
     auto reject_declared_choice_unknown_member_path =
         std::filesystem::temp_directory_path() / "reject_declared_choice_unknown_member.or";
