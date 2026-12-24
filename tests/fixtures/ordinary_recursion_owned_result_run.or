@@ -1,0 +1,19 @@
+package fixtures.ordinaryrecursionownedresultrun
+
+function collect(value: UInt32) -> DynamicArray<UInt32>
+    var scratch: DynamicArray<UInt32> = DynamicArray()
+    scratch.push(value)
+
+    if value == 0 as UInt32
+        return scratch
+
+    var result = collect(value - 1 as UInt32)
+    result.push(value)
+    result
+
+function main() -> Int32
+    let values = collect(3 as UInt32)
+    if values.length() == 4 and values[0] == 0 as UInt32 and values[3] == 3 as UInt32
+        return 0
+
+    1

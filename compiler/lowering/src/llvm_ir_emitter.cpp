@@ -2979,18 +2979,7 @@ void collect_source_type_names(
     if ((statement.kind == syntax::StatementKind::let_binding ||
          statement.kind == syntax::StatementKind::var_binding) &&
         !statement.name.empty() &&
-        statement.annotated_type.name.empty() &&
-        statement.expression.kind == syntax::ExpressionKind::call &&
-        statement.expression.left != nullptr &&
-        statement.expression.left->kind == syntax::ExpressionKind::name &&
-        context.records.contains(statement.expression.left->text)) {
-        source_type_names[statement.name] = statement.expression.left->text;
-    }
-    if ((statement.kind == syntax::StatementKind::let_binding ||
-         statement.kind == syntax::StatementKind::var_binding) &&
-        !statement.name.empty() &&
-        statement.annotated_type.name.empty() &&
-        statement.expression.kind == syntax::ExpressionKind::array_literal) {
+        statement.annotated_type.name.empty()) {
         auto state = FunctionLoweringState {};
         state.source_type_names = source_type_names;
         if (auto inferred_type = source_type_name_for_expression(statement.expression, context, state)) {
@@ -3142,8 +3131,9 @@ auto has_dynamic_array_index_read(
             expression.left == nullptr) {
             return;
         }
-        if (expression.left->kind == syntax::ExpressionKind::name) {
-            found = owner_names.contains(expression.left->text);
+        if (expression.left->kind == syntax::ExpressionKind::name &&
+            owner_names.contains(expression.left->text)) {
+            found = true;
             return;
         }
         auto source_type = source_type_name_for_expression(*expression.left, context, state);

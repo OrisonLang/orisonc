@@ -627,6 +627,9 @@ analysis, and lowering components.
 - Ordinary non-tail recursive functions automatically finalize function-local `DynamicArray<T>` owners in every
   returning frame. Base and recursive paths each deallocate after result evaluation and before returning; recursive
   paths therefore retain the current frame's owner until the nested call completes.
+- Ordinary recursion can return an owned `DynamicArray<T>` while each outer frame finalizes a distinct local owner.
+  Unannotated call-result bindings retain their inferred source type during runtime-prelude discovery, so indexed
+  returned arrays request the bounds-failure declaration and the forwarded result remains owned by the caller.
 - Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and

@@ -3916,6 +3916,64 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_dynamic_array_deallocate"
         ) == 2
     );
+    auto ordinary_recursion_owned_result_path =
+        fixtures / "ordinary_recursion_owned_result_run.or";
+    assert_cli_run_fixture_success(executable, ordinary_recursion_owned_result_path);
+    auto ordinary_recursion_owned_result_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        ordinary_recursion_owned_result_path.string()
+    );
+    assert(
+        ordinary_recursion_owned_result_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    auto collect_start = ordinary_recursion_owned_result_ir.find(
+        "define { ptr, i64, i64 } @collect"
+    );
+    auto collect_end = ordinary_recursion_owned_result_ir.find(
+        "define i32 @main",
+        collect_start
+    );
+    assert(collect_start != std::string::npos);
+    assert(collect_end != std::string::npos);
+    auto collect_ir = ordinary_recursion_owned_result_ir.substr(
+        collect_start,
+        collect_end - collect_start
+    );
+    auto base_result_return = collect_ir.find("ret { ptr, i64, i64 } %tmp2");
+    auto owned_result_recursive_call = collect_ir.find(
+        "call { ptr, i64, i64 } @collect",
+        base_result_return
+    );
+    auto returned_result_load = collect_ir.find(
+        "load { ptr, i64, i64 }, ptr %result.addr",
+        owned_result_recursive_call
+    );
+    auto scratch_cleanup = collect_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr %scratch.",
+        returned_result_load
+    );
+    auto recursive_result_return = collect_ir.find(
+        "ret { ptr, i64, i64 }",
+        scratch_cleanup
+    );
+    assert(base_result_return != std::string::npos);
+    assert(owned_result_recursive_call != std::string::npos);
+    assert(returned_result_load != std::string::npos);
+    assert(scratch_cleanup != std::string::npos);
+    assert(recursive_result_return != std::string::npos);
+    assert(base_result_return < owned_result_recursive_call);
+    assert(owned_result_recursive_call < returned_result_load);
+    assert(returned_result_load < scratch_cleanup);
+    assert(scratch_cleanup < recursive_result_return);
+    assert(
+        occurrence_count(
+            collect_ir,
+            "call void @__orison_dynamic_array_deallocate"
+        ) == 1
+    );
+    assert(collect_ir.find("%result.dynamic_array_cleanup") == std::string::npos);
     auto mutual_recursion_path = fixtures / "mutual_recursion_run.or";
     assert_cli_run_fixture_success(executable, mutual_recursion_path);
     auto mutual_recursion_ir = read_command_output(
