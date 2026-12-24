@@ -4028,6 +4028,73 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_dynamic_array_bounds_failed()"
         ) != std::string::npos
     );
+    auto inferred_fixed_array_assignment_path =
+        fixtures / "inferred_fixed_array_call_result_assignment_run.or";
+    assert_cli_run_fixture_success(executable, inferred_fixed_array_assignment_path);
+    auto inferred_fixed_array_assignment_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        inferred_fixed_array_assignment_path.string()
+    );
+    assert(
+        inferred_fixed_array_assignment_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_fixed_array_assignment_ir.find(
+            "call [2 x i32] @make_values()"
+        ) != std::string::npos
+    );
+    assert(
+        occurrence_count(
+            inferred_fixed_array_assignment_ir,
+            "icmp ult i64 %index, 2"
+        ) == 2
+    );
+    assert(
+        inferred_fixed_array_assignment_ir.find(
+            "store i32 17, ptr %tmp2"
+        ) != std::string::npos
+    );
+    assert(
+        occurrence_count(
+            inferred_fixed_array_assignment_ir,
+            "call void @__orison_dynamic_array_bounds_failed()"
+        ) == 2
+    );
+    auto inferred_exclusive_view_assignment_path =
+        fixtures / "inferred_exclusive_view_call_result_assignment_run.or";
+    assert_cli_run_fixture_success(executable, inferred_exclusive_view_assignment_path);
+    auto inferred_exclusive_view_assignment_ir = read_command_output(
+        executable.string() + " --emit-llvm " +
+        inferred_exclusive_view_assignment_path.string()
+    );
+    assert(
+        inferred_exclusive_view_assignment_ir.find(
+            "declare void @__orison_dynamic_array_bounds_failed()"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_exclusive_view_assignment_ir.find(
+            "call { ptr, i64 } @forward_view({ ptr, i64 } %values)"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_exclusive_view_assignment_ir.find(
+            "br i1 %forwarded.view_assign1.in_bounds, label %view.assign.in_bounds.0, "
+            "label %view.assign.out_of_bounds.0"
+        ) != std::string::npos
+    );
+    assert(
+        inferred_exclusive_view_assignment_ir.find(
+            "store i32 17, ptr %forwarded.view_assign1.element.addr"
+        ) != std::string::npos
+    );
+    assert_cli_emit_llvm_existing_fixture_failure(
+        executable,
+        fixtures / "inferred_shared_view_call_result_assignment_rejected.or",
+        "assignment target root 'forwarded' has read-only shared access"
+    );
     auto mutual_recursion_path = fixtures / "mutual_recursion_run.or";
     assert_cli_run_fixture_success(executable, mutual_recursion_path);
     auto mutual_recursion_ir = read_command_output(

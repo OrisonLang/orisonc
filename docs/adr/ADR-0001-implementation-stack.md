@@ -632,6 +632,9 @@ analysis, and lowering components.
 - Runtime-prelude discovery retains inferred source types for unannotated call-result bindings. Indexed
   `DynamicArray<T>`, fixed `Array<T, N>`, and `View<T>` results request the shared bounds-failure declaration through
   their container-specific checks; one container kind cannot mask a missing request from another.
+- Indexed assignment preserves inferred call-result access. Mutable fixed-array results and `exclusive.View<T>`
+  results emit checked stores, while inferred `shared.View<T>` results retain read-only access and fail semantic
+  validation before lowering.
 - Nested direct arrays and cleanup-bearing records already compose through the same owner dispatch. Early returns and
   ordinary loop backedges both unwind later array, record, then earlier array before transferring control.
 - Nested direct arrays also compose with tag-sensitive choices and presence-sensitive `Maybe<T>` owners. Active and

@@ -1,0 +1,15 @@
+package fixtures.inferredfixedarraycallresultassignmentrun
+
+function make_values() -> Array<UInt32, 2>
+    [11 as UInt32, 13 as UInt32]
+
+function replace(index: UInt64) -> UInt32
+    var values = make_values()
+    values[index] = 17 as UInt32
+    values[index]
+
+function main() -> Int32
+    if replace(1 as UInt64) == 17 as UInt32
+        return 0
+
+    1
