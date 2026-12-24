@@ -1,0 +1,11 @@
+package fixtures.inferredexclusiveviewcallresultcompoundassignmentrun
+
+function forward_view(values: exclusive.View<UInt32>) -> exclusive.View<UInt32>
+    values
+
+function increment_forwarded(values: exclusive.View<UInt32>, index: UInt64) -> Unit
+    let forwarded = forward_view(values)
+    forwarded[index] += 4 as UInt32
+
+function main() -> Int32
+    0

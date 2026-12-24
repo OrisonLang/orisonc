@@ -26,6 +26,9 @@ analysis, and lowering components.
 - Ordinary non-tail self-recursion lowers to ordinary LLVM calls and consumes native stack frames. Factorial IR and
   compile-link-run coverage pin the recursive call, base case, recursive case, and merged result. The explicit `recur`
   form remains the stack-safe self-tail path.
+- Compound indexed assignment preserves inferred call-result access. Mutable fixed-array results and
+  `exclusive.View<T>` results emit checked load/compute/store sequences, while inferred `shared.View<T>` results
+  retain read-only access and fail semantic validation before lowering.
 - Module-wide function discovery supports mutual recursion, including a call to a later source declaration. Linked
   parity coverage executes both outcomes, and function-scoped IR checks pin both cross-function recursive calls.
 
