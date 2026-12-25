@@ -470,4 +470,15 @@ auto lower_switch_prefix_statement(
         StatementFlow::failed;
 }
 
+auto lower_guard_prefix_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    return lower_while_body_guard(statement, context, session, diagnostics, output) !=
+        StatementFlow::failed;
+}
+
 }  // namespace orison::lowering

@@ -476,6 +476,7 @@ add_test(
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_while_repeat_body_thread_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_unsafe_body_thread_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_if_switch_body_thread_run.or
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_guard_body_thread_run.or
 )
 
 add_executable(orison_driver_concurrency_diagnostics_smoke

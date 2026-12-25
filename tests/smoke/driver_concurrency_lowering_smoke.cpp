@@ -61,12 +61,13 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 6);
+    assert(argc == 7);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
     auto unsafe_body_thread_fixture = std::filesystem::path(argv[4]);
     auto if_switch_body_thread_fixture = std::filesystem::path(argv[5]);
+    auto guard_body_thread_fixture = std::filesystem::path(argv[6]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -259,6 +260,24 @@ auto main(int argc, char** argv) -> int {
     assert(if_switch_body_thread_run.exit_code == 0);
     assert(if_switch_body_thread_run.stdout_text.empty());
     assert(if_switch_body_thread_run.stderr_text.empty());
+
+    auto guard_body_thread_ir = run_emit_llvm(app, guard_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        guard_body_thread_ir,
+        {
+            "define i32 @selected(i1 %valid)",
+            "define private void @__orison_thread_thunk.selected",
+            "br i1 %tmp1, label %guard.merge.0, label %guard.failure.0",
+            "guard.failure.0:\n  store i32 7, ptr %result_storage\n  ret void",
+            "guard.merge.0:\n  store i32 9, ptr %result_storage\n  ret void",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto guard_body_thread_run = run_program(app, guard_body_thread_fixture);
+    assert(guard_body_thread_run.exit_code == 0);
+    assert(guard_body_thread_run.stdout_text.empty());
+    assert(guard_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

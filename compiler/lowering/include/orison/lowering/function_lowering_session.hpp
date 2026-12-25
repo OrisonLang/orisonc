@@ -14,6 +14,7 @@ struct FunctionLoweringSession {
     semantics::SemanticAnalysisResult const* semantics = nullptr;
     std::string_view enclosing_symbol_name;
     LoweredFunctionSignature const* enclosing_signature = nullptr;
+    std::string_view indirect_return_storage_name;
 };
 
 }  // namespace orison::lowering

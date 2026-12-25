@@ -1486,6 +1486,12 @@ void emit_lowered_function_return(
     FunctionLoweringSession const& session,
     std::ostringstream& output
 ) {
+    if (!session.indirect_return_storage_name.empty()) {
+        output << "  store " << lowered.type << " " << lowered.value
+               << ", ptr " << session.indirect_return_storage_name << "\n";
+        output << "  ret void\n";
+        return;
+    }
     auto const* signature = session.enclosing_signature;
     if (signature != nullptr && signature->returns_via_sret) {
         if (!guaranteed_tail_call) {

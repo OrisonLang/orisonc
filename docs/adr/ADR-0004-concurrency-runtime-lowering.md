@@ -483,6 +483,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits non-final `if` and `switch` prefixes through the existing scoped nonvalue
   control-flow emitters. Checked-in thread coverage executes both Boolean branches plus matched and default switch arms
   before result publication, then verifies parent-side synchronization and handle cleanup through linked execution.
+- Thread and task body lowering admits non-final `guard` prefixes through the existing nonvalue guard emitter. A
+  guard failure return stores through the thunk result pointer, performs ordinary automatic cleanup, and terminates
+  the thunk; the success edge continues to the body final expression. Checked-in thread coverage executes both edges.
 
 ## Follow-up work
 

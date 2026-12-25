@@ -4,6 +4,7 @@
 #include "orison/lowering/concurrency_runtime.hpp"
 #include "orison/lowering/control_flow_emitter.hpp"
 #include "orison/lowering/expression_emitter.hpp"
+#include "orison/lowering/function_signature.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/llvm_names.hpp"
 #include "orison/lowering/lowering_diagnostics.hpp"
@@ -61,7 +62,8 @@ auto is_supported_concurrency_body_prefix(
         return true;
     }
     if (statement.kind == syntax::StatementKind::if_statement ||
-        statement.kind == syntax::StatementKind::switch_statement) {
+        statement.kind == syntax::StatementKind::switch_statement ||
+        statement.kind == syntax::StatementKind::guard_statement) {
         return true;
     }
     return statement.kind == syntax::StatementKind::expression_statement &&
@@ -290,11 +292,19 @@ auto emit_concurrency_entry_thunk(
 
     auto thunk_state = FunctionLoweringState {};
     auto thunk_failures = LoweringFailures {};
+    auto thunk_signature = LoweredFunctionSignature {
+        .return_type = plan.result_type.type,
+        .source_return_type_name = plan.result_source_type_name,
+        .return_signedness = plan.result_type.signedness,
+        .symbol_name = plan.thunk_symbol_name,
+    };
     auto thunk_session = FunctionLoweringSession {
         .state = thunk_state,
         .failures = thunk_failures,
         .semantics = parent_session.semantics,
         .enclosing_symbol_name = plan.thunk_symbol_name,
+        .enclosing_signature = &thunk_signature,
+        .indirect_return_storage_name = "%result_storage",
     };
 
     for (auto const& capture : plan.captures) {

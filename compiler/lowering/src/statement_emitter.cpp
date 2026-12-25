@@ -2097,6 +2097,9 @@ auto lower_prefix_statement(
     if (statement.kind == syntax::StatementKind::switch_statement) {
         return lower_switch_prefix_statement(statement, context, session, diagnostics, output);
     }
+    if (statement.kind == syntax::StatementKind::guard_statement) {
+        return lower_guard_prefix_statement(statement, context, session, diagnostics, output);
+    }
     if (statement.kind == syntax::StatementKind::for_statement) {
         if (auto detail = generic_specialization_source_ambiguity_detail(
                 statement.expression,
