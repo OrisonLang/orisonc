@@ -61,10 +61,11 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 4);
+    assert(argc == 5);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
+    auto unsafe_body_thread_fixture = std::filesystem::path(argv[4]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -172,6 +173,43 @@ auto main(int argc, char** argv) -> int {
     assert(while_repeat_body_thread_run.exit_code == 0);
     assert(while_repeat_body_thread_run.stdout_text.empty());
     assert(while_repeat_body_thread_run.stderr_text.empty());
+
+    auto unsafe_body_thread_ir = run_emit_llvm(app, unsafe_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        unsafe_body_thread_ir,
+        {
+            "define i32 @unsafe_result()",
+            "define private void @__orison_thread_thunk.unsafe_result",
+            "%value.addr = alloca i32",
+            "store i32 3, ptr %value.addr",
+            "ptrtoint ptr %value.addr to i64",
+            "inttoptr i64 %tmp0 to ptr",
+            "store i32 9, ptr %tmp1",
+            "load i32, ptr %value.addr",
+            "store i32 %tmp2, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto unsafe_thunk = unsafe_body_thread_ir.stdout_text.find(
+        "define private void @__orison_thread_thunk.unsafe_result"
+    );
+    auto unsafe_store = unsafe_body_thread_ir.stdout_text.find(
+        "store i32 9, ptr %tmp1",
+        unsafe_thunk
+    );
+    auto unsafe_result_store = unsafe_body_thread_ir.stdout_text.find(
+        "store i32 %tmp2, ptr %result_storage",
+        unsafe_store
+    );
+    assert(unsafe_thunk != std::string::npos);
+    assert(unsafe_store != std::string::npos);
+    assert(unsafe_result_store != std::string::npos);
+    assert(unsafe_store < unsafe_result_store);
+    auto unsafe_body_thread_run = run_program(app, unsafe_body_thread_fixture);
+    assert(unsafe_body_thread_run.exit_code == 0);
+    assert(unsafe_body_thread_run.stdout_text.empty());
+    assert(unsafe_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

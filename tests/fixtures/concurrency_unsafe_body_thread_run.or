@@ -1,0 +1,17 @@
+package tests.concurrency_unsafe_body_thread_run
+
+function unsafe_result() -> UInt32
+    let worker = thread
+        var value = 3 as UInt32
+        unsafe
+            raw_write(address_of(value), 9 as UInt32)
+
+        value
+
+    worker.join()
+
+function main() -> Int32
+    if unsafe_result() == 9 as UInt32
+        return 0
+
+    1

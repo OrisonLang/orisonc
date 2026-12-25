@@ -477,6 +477,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits `while` and `repeat` prefixes through the existing loop emitters. Checked-in
   thread coverage executes both CFG forms, mutates worker-local scalars, publishes their combined result, and verifies
   parent-side synchronization and handle cleanup through linked execution.
+- Thread and task body lowering admits `unsafe` prefixes through the existing scoped nonvalue-block emitter. Checked-in
+  thread coverage takes a worker-local address, performs a raw write, publishes the updated scalar, and verifies
+  parent-side synchronization and handle cleanup through linked execution.
 
 ## Follow-up work
 

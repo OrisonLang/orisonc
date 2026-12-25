@@ -2088,6 +2088,9 @@ auto lower_prefix_statement(
     if (statement.kind == syntax::StatementKind::repeat_statement) {
         return lower_repeat_loop_statement(statement, context, session, diagnostics, output);
     }
+    if (statement.kind == syntax::StatementKind::unsafe_statement) {
+        return lower_unsafe_statement(statement, context, session, diagnostics, output);
+    }
     if (statement.kind == syntax::StatementKind::for_statement) {
         if (auto detail = generic_specialization_source_ambiguity_detail(
                 statement.expression,

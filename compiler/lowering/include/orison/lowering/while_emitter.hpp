@@ -25,4 +25,12 @@ auto lower_repeat_loop_statement(
     std::ostringstream& output
 ) -> bool;
 
+auto lower_unsafe_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool;
+
 }  // namespace orison::lowering
