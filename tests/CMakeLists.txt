@@ -472,6 +472,7 @@ add_test(
     COMMAND
         orison_driver_concurrency_lowering_smoke
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_for_body_thread_run.or
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_defer_body_thread_run.or
 )
 
 add_executable(orison_driver_concurrency_diagnostics_smoke

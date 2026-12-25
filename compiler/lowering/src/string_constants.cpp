@@ -68,7 +68,7 @@ void collect_expression_strings(
     }
     for (auto const& statement : expression.nested_statements) {
         if (statement) {
-            collect_expression_strings(statement->expression, table);
+            collect_statement_strings(*statement, table);
         }
     }
 }

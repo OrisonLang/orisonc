@@ -471,6 +471,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits `for` prefixes through the shared value-block lowerer. Checked-in thread
   coverage iterates a fixed array, mutates a worker-local accumulator, publishes the final scalar result, and verifies
   parent-side join, result load, and handle destruction through linked execution.
+- Thread and task body lowering admits `defer` prefixes through the same value-block lowerer. String-constant
+  collection traverses complete statements inside expression-owned blocks, and checked-in thread coverage pins
+  deferred cleanup before result publication and linked execution.
 
 ## Follow-up work
 

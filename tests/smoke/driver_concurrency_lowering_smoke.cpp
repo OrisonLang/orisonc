@@ -61,8 +61,9 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 2);
+    assert(argc == 3);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
+    auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -94,6 +95,38 @@ auto main(int argc, char** argv) -> int {
     assert(for_body_thread_run.exit_code == 0);
     assert(for_body_thread_run.stdout_text.empty());
     assert(for_body_thread_run.stderr_text.empty());
+
+    auto defer_body_thread_ir = run_emit_llvm(app, defer_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        defer_body_thread_ir,
+        {
+            "@.str.0 = private unnamed_addr constant [14 x i8] c\"thread defer\\0A\\00\"",
+            "define private void @__orison_thread_thunk.deferred_result.7.0(ptr %environment, ptr %result_storage)",
+            "call i32 (ptr, ...) @printf(ptr @.str.0)",
+            "store i32 7, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto defer_thunk = defer_body_thread_ir.stdout_text.find(
+        "define private void @__orison_thread_thunk.deferred_result"
+    );
+    auto deferred_call = defer_body_thread_ir.stdout_text.find(
+        "call i32 (ptr, ...) @printf(ptr @.str.0)",
+        defer_thunk
+    );
+    auto result_store = defer_body_thread_ir.stdout_text.find(
+        "store i32 7, ptr %result_storage",
+        deferred_call
+    );
+    assert(defer_thunk != std::string::npos);
+    assert(deferred_call != std::string::npos);
+    assert(result_store != std::string::npos);
+    assert(deferred_call < result_store);
+    auto defer_body_thread_run = run_program(app, defer_body_thread_fixture);
+    assert(defer_body_thread_run.exit_code == 0);
+    assert(defer_body_thread_run.stdout_text.empty());
+    assert(defer_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

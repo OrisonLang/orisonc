@@ -52,6 +52,9 @@ auto is_supported_concurrency_body_prefix(
     if (statement.kind == syntax::StatementKind::for_statement) {
         return true;
     }
+    if (statement.kind == syntax::StatementKind::defer_statement) {
+        return true;
+    }
     return statement.kind == syntax::StatementKind::expression_statement &&
            statement.expression.kind == syntax::ExpressionKind::call;
 }
