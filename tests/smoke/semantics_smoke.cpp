@@ -15145,6 +15145,71 @@ void test_thread_expression_value_return_success() {
     assert_thread_value_return_success(path);
 }
 
+void test_thread_body_return_uses_result_type_success() {
+    auto path = std::filesystem::temp_directory_path() /
+        "orison_semantics_thread_body_return_result_type_success.or";
+    write_concurrency_fixture(
+        path,
+        "demo.thread",
+        {
+            "function selected(valid: Bool) -> Bool",
+            "    let worker = thread",
+            "        guard valid else",
+            "            return 7 as UInt32",
+            "        9 as UInt32",
+            "    worker.join() == 9 as UInt32",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
+void test_task_body_return_result_type_mismatch_failure() {
+    auto path = std::filesystem::temp_directory_path() /
+        "orison_semantics_task_body_return_result_type_mismatch.or";
+    write_concurrency_fixture(
+        path,
+        "demo.task",
+        {
+            "async function selected(valid: Bool) -> Bool",
+            "    let pending = task",
+            "        guard valid else",
+            "            return false",
+            "        9 as UInt32",
+            "    await pending == 9 as UInt32",
+        }
+    );
+
+    assert_fixture_single_diagnostic(
+        path,
+        5,
+        "task return expression type 'Bool' does not match task result type 'UInt32'"
+    );
+}
+
+void test_nested_concurrency_body_returns_use_nearest_result_type_success() {
+    auto path = std::filesystem::temp_directory_path() /
+        "orison_semantics_nested_body_return_result_types_success.or";
+    write_concurrency_fixture(
+        path,
+        "demo.task",
+        {
+            "async function selected(outer_valid: Bool, inner_valid: Bool) -> Bool",
+            "    let pending = task",
+            "        guard outer_valid else",
+            "            return false",
+            "        let worker = thread",
+            "            guard inner_valid else",
+            "                return 7 as UInt32",
+            "            9 as UInt32",
+            "        worker.join() == 9 as UInt32",
+            "    await pending",
+        }
+    );
+
+    assert_fixture_success(path);
+}
+
 void test_task_capture_mutable_outer_local_failure() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_task_capture_mutable_failure.or";
     write_concurrency_fixture(
@@ -17041,6 +17106,9 @@ int main() {
     test_task_expression_value_return_success();
     test_thread_expression_value_boundary_failure();
     test_thread_expression_value_return_success();
+    test_thread_body_return_uses_result_type_success();
+    test_task_body_return_result_type_mismatch_failure();
+    test_nested_concurrency_body_returns_use_nearest_result_type_success();
     test_task_capture_mutable_outer_local_failure();
     test_thread_capture_mutable_outer_local_failure();
     test_thread_capture_receiver_this_failure();

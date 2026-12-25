@@ -265,7 +265,7 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         guard_body_thread_ir,
         {
-            "define i32 @selected(i1 %valid)",
+            "define i1 @selected(i1 %valid)",
             "define private void @__orison_thread_thunk.selected",
             "br i1 %tmp1, label %guard.merge.0, label %guard.failure.0",
             "guard.failure.0:\n  store i32 7, ptr %result_storage\n  ret void",

@@ -486,6 +486,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits non-final `guard` prefixes through the existing nonvalue guard emitter. A
   guard failure return stores through the thunk result pointer, performs ordinary automatic cleanup, and terminates
   the thunk; the success edge continues to the body final expression. Checked-in thread coverage executes both edges.
+- Semantic analysis binds returns inside thread and task bodies to the nearest concurrency body result type rather
+  than the enclosing function return type. Nested concurrency expressions retain independent return contexts, and
+  result mismatches use task- or thread-specific diagnostics.
 
 ## Follow-up work
 

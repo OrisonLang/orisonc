@@ -183,6 +183,10 @@ private:
         std::size_t expression_line = 0;
     };
 
+    struct ConcurrencyReturnContext {
+        std::vector<syntax::StatementSyntax const*> statements;
+    };
+
     struct FixedArraySourceType {
         std::string element_type_name;
         std::size_t length = 0;
@@ -2510,7 +2514,8 @@ private:
         syntax::ExpressionSyntax const& expression,
         std::string const& expected_type_name,
         std::size_t line,
-        std::string_view context_description
+        std::string_view context_description,
+        std::string_view expected_type_description = "declared type"
     ) -> bool {
         if (expected_type_name.empty() || is_pointer_type_name(expected_type_name) ||
             is_address_type_name(expected_type_name)) {
@@ -2519,7 +2524,13 @@ private:
 
         if (expression.kind == syntax::ExpressionKind::ternary) {
             if (expression.right &&
-                validate_typed_expression_compatibility(*expression.right, expected_type_name, line, context_description)) {
+                validate_typed_expression_compatibility(
+                    *expression.right,
+                    expected_type_name,
+                    line,
+                    context_description,
+                    expected_type_description
+                )) {
                 return true;
             }
             if (expression.alternate &&
@@ -2527,7 +2538,8 @@ private:
                     *expression.alternate,
                     expected_type_name,
                     line,
-                    context_description
+                    context_description,
+                    expected_type_description
                 )) {
                 return true;
             }
@@ -2598,7 +2610,8 @@ private:
         diagnostics_.error(
             line,
             std::string(context_description) + " type '" + inferred_type_name +
-                "' does not match declared type '" + expected_type_name + "'"
+                "' does not match " + std::string(expected_type_description) + " '" +
+                expected_type_name + "'"
         );
         return true;
     }
@@ -7227,6 +7240,56 @@ private:
         }
     }
 
+    void validate_concurrency_return_expression(
+        syntax::StatementSyntax const& statement,
+        std::string const& result_type_name,
+        std::string_view expression_name
+    ) {
+        auto const& expression = statement.expression;
+        if (is_empty_expression(expression)) {
+            if (result_type_name != "Unit") {
+                diagnostics_.error(
+                    statement.line,
+                    std::string(expression_name) +
+                        " return statement must return a value for result type '" + result_type_name + "'"
+                );
+            }
+            return;
+        }
+
+        validate_return_expression(expression, statement.line);
+        auto result_description = std::string(expression_name) + " result";
+        auto read_result_type_mismatch = validate_read_result_type(
+            expression,
+            result_type_name,
+            statement.line,
+            result_description
+        );
+        if (is_pointer_type_name(result_type_name) && !read_result_type_mismatch) {
+            validate_pointer_typed_expression(
+                expression,
+                statement.line,
+                std::string(expression_name) + " pointer result"
+            );
+        }
+        if (is_address_type_name(result_type_name) && !read_result_type_mismatch) {
+            validate_address_typed_expression(
+                expression,
+                statement.line,
+                std::string(expression_name) + " address result"
+            );
+        }
+        if (!read_result_type_mismatch) {
+            validate_typed_expression_compatibility(
+                expression,
+                result_type_name,
+                statement.line,
+                std::string(expression_name) + " return expression",
+                std::string(expression_name) + " result type"
+            );
+        }
+    }
+
     void validate_boolean_condition(
         syntax::StatementSyntax const& statement,
         std::string_view statement_name
@@ -7517,11 +7580,15 @@ private:
 
         if (statement.kind == syntax::StatementKind::return_statement) {
             auto saved_expected_pointer_type_name = expected_pointer_type_name_;
-            if (current_function_returns_pointer_) {
+            if (concurrency_return_contexts_.empty() && current_function_returns_pointer_) {
                 expected_pointer_type_name_ = current_function_return_type_name_;
             }
             analyze_expression(statement.expression, in_async_function, true);
-            validate_return_position_expression(statement.expression, statement.line, "return expression");
+            if (concurrency_return_contexts_.empty()) {
+                validate_return_position_expression(statement.expression, statement.line, "return expression");
+            } else {
+                concurrency_return_contexts_.back().statements.push_back(&statement);
+            }
             expected_pointer_type_name_ = saved_expected_pointer_type_name;
         }
 
@@ -7780,11 +7847,14 @@ private:
                 .expression_kind = expression_kind,
                 .expression_line = expression.line,
             });
+            concurrency_return_contexts_.push_back(ConcurrencyReturnContext {});
 
             push_scope();
             for (auto const& nested_statement : expression.nested_statements) {
                 analyze_statement(*nested_statement, in_async_function);
             }
+            auto return_statements = std::move(concurrency_return_contexts_.back().statements);
+            concurrency_return_contexts_.pop_back();
 
             auto result_type_name = std::string {};
             if (final_statement != nullptr &&
@@ -7797,6 +7867,13 @@ private:
                     expression_kind,
                     "result"
                 );
+                for (auto const* return_statement : return_statements) {
+                    validate_concurrency_return_expression(
+                        *return_statement,
+                        result_type_name,
+                        expression.text
+                    );
+                }
             }
             pop_scope();
 
@@ -8450,6 +8527,7 @@ private:
     std::unordered_set<std::string> current_generic_scope_;
     std::string expected_pointer_type_name_;
     std::vector<ConcurrencyCaptureContext> capture_contexts_;
+    std::vector<ConcurrencyReturnContext> concurrency_return_contexts_;
 };
 
 }  // namespace
