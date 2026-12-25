@@ -497,6 +497,9 @@ drop/cleanup decisions.
 - A task may return a direct `DynamicArray<T>` when the concrete type has an explicit concurrency marker
   implementation. The thunk transfers the descriptor through typed result storage without cleanup; `await` loads the
   descriptor and destroys the handle, and the receiving local performs the sole descriptor deallocation at scope exit.
+- Early task returns apply the same direct DynamicArray transfer. Return cleanup excludes the transferred descriptor,
+  finalizes other task-local owners before result publication, and leaves the awaiting scope responsible for the
+  transferred descriptor's sole deallocation.
 
 ## Follow-up work
 

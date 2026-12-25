@@ -417,6 +417,82 @@ auto main(int argc, char** argv) -> int {
     assert(dynamic_array_task_result.stdout_text.empty());
     assert(dynamic_array_task_result.stderr_text.empty());
 
+    auto dynamic_array_task_early_return_path = std::filesystem::path(ORISON_SOURCE_DIR) / "examples" /
+        "concurrency_dynamic_array_task_early_return_main.or";
+    auto dynamic_array_task_early_return_ir = run_emit_llvm(app, dynamic_array_task_early_return_path);
+    assert_success_with_stdout_contains(
+        dynamic_array_task_early_return_ir,
+        {
+            "%pending.task.result = alloca { ptr, i64, i64 }",
+            "br i1 0, label %guard.merge.2, label %guard.failure.2",
+            "guard.failure.2:\n"
+            "  %tmp2 = load { ptr, i64, i64 }, ptr %returned.addr\n"
+            "  br label %scratch.dynamic_array_cleanup3.cleanup.entry",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%scratch.dynamic_array_cleanup3.cleanup.data, i64 4, "
+            "i64 %scratch.dynamic_array_cleanup3.cleanup.capacity)\n"
+            "  store { ptr, i64, i64 } zeroinitializer, ptr %scratch.addr\n"
+            "  store { ptr, i64, i64 } %tmp2, ptr %result_storage",
+            "guard.merge.2:\n"
+            "  %tmp4 = load { ptr, i64, i64 }, ptr %returned.addr\n"
+            "  br label %scratch.dynamic_array_cleanup5.cleanup.entry",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%scratch.dynamic_array_cleanup5.cleanup.data, i64 4, "
+            "i64 %scratch.dynamic_array_cleanup5.cleanup.capacity)\n"
+            "  store { ptr, i64, i64 } zeroinitializer, ptr %scratch.addr\n"
+            "  store { ptr, i64, i64 } %tmp4, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%values.dynamic_array_cleanup4.cleanup.data, i64 4, "
+            "i64 %values.dynamic_array_cleanup4.cleanup.capacity)",
+        }
+    );
+    assert(
+        dynamic_array_task_early_return_ir.stdout_text.find("%returned.dynamic_array_cleanup") ==
+        std::string::npos
+    );
+    auto dynamic_array_task_guard_failure = dynamic_array_task_early_return_ir.stdout_text.find(
+        "guard.failure.2:"
+    );
+    auto dynamic_array_task_failure_scratch_cleanup =
+        dynamic_array_task_early_return_ir.stdout_text.find(
+            "call void @__orison_dynamic_array_deallocate(",
+            dynamic_array_task_guard_failure
+        );
+    auto dynamic_array_task_failure_result_store = dynamic_array_task_early_return_ir.stdout_text.find(
+        "store { ptr, i64, i64 } %tmp2, ptr %result_storage",
+        dynamic_array_task_failure_scratch_cleanup
+    );
+    auto dynamic_array_task_guard_merge = dynamic_array_task_early_return_ir.stdout_text.find(
+        "guard.merge.2:",
+        dynamic_array_task_failure_result_store
+    );
+    auto dynamic_array_task_merge_scratch_cleanup = dynamic_array_task_early_return_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_task_guard_merge
+    );
+    auto dynamic_array_task_merge_result_store = dynamic_array_task_early_return_ir.stdout_text.find(
+        "store { ptr, i64, i64 } %tmp4, ptr %result_storage",
+        dynamic_array_task_merge_scratch_cleanup
+    );
+    assert(dynamic_array_task_guard_failure != std::string::npos);
+    assert(dynamic_array_task_failure_scratch_cleanup != std::string::npos);
+    assert(dynamic_array_task_failure_result_store != std::string::npos);
+    assert(dynamic_array_task_guard_merge != std::string::npos);
+    assert(dynamic_array_task_merge_scratch_cleanup != std::string::npos);
+    assert(dynamic_array_task_merge_result_store != std::string::npos);
+    assert(dynamic_array_task_guard_failure < dynamic_array_task_failure_scratch_cleanup);
+    assert(dynamic_array_task_failure_scratch_cleanup < dynamic_array_task_failure_result_store);
+    assert(dynamic_array_task_failure_result_store < dynamic_array_task_guard_merge);
+    assert(dynamic_array_task_guard_merge < dynamic_array_task_merge_scratch_cleanup);
+    assert(dynamic_array_task_merge_scratch_cleanup < dynamic_array_task_merge_result_store);
+    auto dynamic_array_task_early_return = run_program(app, dynamic_array_task_early_return_path);
+    assert(dynamic_array_task_early_return.exit_code == 0);
+    assert(dynamic_array_task_early_return.stdout_text.empty());
+    assert(dynamic_array_task_early_return.stderr_text.empty());
+
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(
         emit_thread_spawn_path,
