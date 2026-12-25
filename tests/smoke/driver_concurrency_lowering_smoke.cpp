@@ -342,6 +342,81 @@ auto main(int argc, char** argv) -> int {
     assert(guard_body_task_cleanup_run.stdout_text.empty());
     assert(guard_body_task_cleanup_run.stderr_text.empty());
 
+    auto dynamic_array_task_result_path = std::filesystem::path(ORISON_SOURCE_DIR) / "examples" /
+        "concurrency_dynamic_array_task_result_main.or";
+    auto dynamic_array_task_result_ir = run_emit_llvm(app, dynamic_array_task_result_path);
+    assert_success_with_stdout_contains(
+        dynamic_array_task_result_ir,
+        {
+            "%pending.task.result = alloca { ptr, i64, i64 }",
+            "define private void @__orison_task_thunk.main",
+            "store { ptr, i64, i64 } %tmp1, ptr %result_storage",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "store { ptr, i64, i64 } %tmp1, ptr %values.addr",
+            "%values.dynamic_array_index2.in_bounds = icmp ult i64 0, "
+            "%values.dynamic_array_index2.length",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%values.dynamic_array_cleanup4.cleanup.data, i64 4, "
+            "i64 %values.dynamic_array_cleanup4.cleanup.capacity)",
+        }
+    );
+    auto dynamic_array_task_thunk = dynamic_array_task_result_ir.stdout_text.find(
+        "define private void @__orison_task_thunk.main"
+    );
+    auto dynamic_array_task_store = dynamic_array_task_result_ir.stdout_text.find(
+        "store { ptr, i64, i64 } %tmp1, ptr %result_storage",
+        dynamic_array_task_thunk
+    );
+    auto dynamic_array_task_thunk_end = dynamic_array_task_result_ir.stdout_text.find(
+        "\n}\n",
+        dynamic_array_task_store
+    );
+    auto dynamic_array_task_await = dynamic_array_task_result_ir.stdout_text.find(
+        "call void @__orison_task_await(ptr %pending)"
+    );
+    auto dynamic_array_task_load = dynamic_array_task_result_ir.stdout_text.find(
+        "%tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result",
+        dynamic_array_task_await
+    );
+    auto dynamic_array_task_handle_destroy = dynamic_array_task_result_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        dynamic_array_task_load
+    );
+    auto dynamic_array_task_cleanup = dynamic_array_task_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_task_handle_destroy
+    );
+    auto dynamic_array_task_thunk_cleanup = dynamic_array_task_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_task_thunk
+    );
+    auto duplicate_dynamic_array_task_cleanup = dynamic_array_task_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_task_cleanup == std::string::npos ? 0 : dynamic_array_task_cleanup + 1
+    );
+    assert(dynamic_array_task_thunk != std::string::npos);
+    assert(dynamic_array_task_store != std::string::npos);
+    assert(dynamic_array_task_thunk_end != std::string::npos);
+    assert(dynamic_array_task_await != std::string::npos);
+    assert(dynamic_array_task_load != std::string::npos);
+    assert(dynamic_array_task_handle_destroy != std::string::npos);
+    assert(dynamic_array_task_cleanup != std::string::npos);
+    assert(dynamic_array_task_store < dynamic_array_task_thunk_end);
+    assert(
+        dynamic_array_task_thunk_cleanup == std::string::npos ||
+        dynamic_array_task_thunk_end < dynamic_array_task_thunk_cleanup
+    );
+    assert(dynamic_array_task_await < dynamic_array_task_load);
+    assert(dynamic_array_task_load < dynamic_array_task_handle_destroy);
+    assert(dynamic_array_task_handle_destroy < dynamic_array_task_cleanup);
+    assert(duplicate_dynamic_array_task_cleanup == std::string::npos);
+    auto dynamic_array_task_result = run_program(app, dynamic_array_task_result_path);
+    assert(dynamic_array_task_result.exit_code == 0);
+    assert(dynamic_array_task_result.stdout_text.empty());
+    assert(dynamic_array_task_result.stderr_text.empty());
+
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(
         emit_thread_spawn_path,

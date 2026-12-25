@@ -494,6 +494,9 @@ drop/cleanup decisions.
 - Runtime-prelude discovery includes declarations and operations found only inside task or thread body expressions.
   Task-local DynamicArray construction and append no longer require an unrelated outer operation to request runtime
   allocation, growth, and deallocation declarations.
+- A task may return a direct `DynamicArray<T>` when the concrete type has an explicit concurrency marker
+  implementation. The thunk transfers the descriptor through typed result storage without cleanup; `await` loads the
+  descriptor and destroys the handle, and the receiving local performs the sole descriptor deallocation at scope exit.
 
 ## Follow-up work
 
