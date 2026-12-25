@@ -1,0 +1,22 @@
+package tests.concurrency_abandoned_dynamic_array_results
+
+implements Shareable for DynamicArray<UInt32>
+    function placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for DynamicArray<UInt32>
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(41 as UInt32)
+        values
+
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(43 as UInt32)
+        values
+
+    0 as UInt32

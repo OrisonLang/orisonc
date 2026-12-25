@@ -3,6 +3,7 @@
 #include "orison/lowering/concurrency_plan.hpp"
 #include "orison/lowering/concurrency_runtime.hpp"
 #include "orison/lowering/control_flow_emitter.hpp"
+#include "orison/lowering/dynamic_array_runtime.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/function_signature.hpp"
 #include "orison/lowering/function_return_lowering.hpp"
@@ -218,6 +219,7 @@ auto register_concurrency_binding(
     std::string result_storage,
     LoweredType result_type,
     std::string result_source_type_name,
+    std::size_t source_line,
     FunctionLoweringState& state
 ) -> void {
     state.immutable_bindings[binding_name] = LoweredExpression {
@@ -230,6 +232,7 @@ auto register_concurrency_binding(
         .result_storage = std::move(result_storage),
         .result_type = std::move(result_type),
         .result_source_type_name = std::move(result_source_type_name),
+        .source_line = source_line,
     };
     if (kind == ConcurrencyPlanKind::thread) {
         state.thread_bindings[binding_name] = std::move(binding);
@@ -416,9 +419,58 @@ auto emit_concurrency_cleanup_thunk(
 }
 
 auto emit_abandoned_concurrency_handle_cleanup(
+    LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
-) -> void {
+) -> bool {
+    auto emit_binding_cleanup = [&context, &session, &diagnostics, &output](
+        std::string const& binding_name,
+        ConcurrencyBinding& binding,
+        ConcurrencyRuntimeOperation synchronize_operation
+    ) -> bool {
+        auto sequence = dynamic_sequence_source_type(binding.result_source_type_name);
+        if (!sequence.has_value() || sequence->kind != DynamicSequenceKind::dynamic_array) {
+            emit_concurrency_handle_destroy(binding, output);
+            return true;
+        }
+        if (!is_scalar_or_nonowning_source_type(sequence->element_source_type_name)) {
+            diagnostics.error(
+                binding.source_line,
+                "lowering does not yet support abandoning a concurrency result of type " +
+                    binding.result_source_type_name + " with owned elements"
+            );
+            return false;
+        }
+
+        auto cleanup_plan = plan_dynamic_array_descriptor_cleanup(
+            binding_name,
+            binding.result_source_type_name,
+            context.lowering
+        );
+        if (!cleanup_plan.has_value()) {
+            diagnostics.error(
+                binding.source_line,
+                "lowering could not plan cleanup for abandoned concurrency result of type " +
+                    binding.result_source_type_name
+            );
+            return false;
+        }
+        cleanup_plan->descriptor_storage_name = binding.result_storage;
+
+        auto synchronize_call = concurrency_runtime_call(synchronize_operation);
+        output << "  call " << synchronize_call.return_type << " @"
+               << synchronize_call.symbol_name << "(ptr " << binding.handle << ")\n";
+        auto cleanup_prefix = next_llvm_temporary_name(session.state.next_temporary_index);
+        output << emit_dynamic_array_descriptor_load_cleanup_sequence(
+            *cleanup_plan,
+            cleanup_prefix + ".descriptor",
+            cleanup_prefix
+        );
+        emit_concurrency_handle_destroy(binding, output);
+        return true;
+    };
+
     for (auto const& binding_name : session.state.thread_binding_order) {
         auto binding = session.state.thread_bindings.find(binding_name);
         if (binding == session.state.thread_bindings.end() ||
@@ -426,7 +478,13 @@ auto emit_abandoned_concurrency_handle_cleanup(
             continue;
         }
 
-        emit_concurrency_handle_destroy(binding->second, output);
+        if (!emit_binding_cleanup(
+                binding_name,
+                binding->second,
+                ConcurrencyRuntimeOperation::join_thread
+            )) {
+            return false;
+        }
     }
     for (auto const& binding_name : session.state.task_binding_order) {
         auto binding = session.state.task_bindings.find(binding_name);
@@ -435,8 +493,15 @@ auto emit_abandoned_concurrency_handle_cleanup(
             continue;
         }
 
-        emit_concurrency_handle_destroy(binding->second, output);
+        if (!emit_binding_cleanup(
+                binding_name,
+                binding->second,
+                ConcurrencyRuntimeOperation::await_task
+            )) {
+            return false;
+        }
     }
+    return true;
 }
 
 }  // namespace orison::lowering

@@ -1015,6 +1015,7 @@ auto lower_thread_let_statement(
         std::move(result_storage),
         plan->result_type,
         plan->result_source_type_name,
+        statement.line,
         session.state
     );
     queue_concurrency_function_definitions(

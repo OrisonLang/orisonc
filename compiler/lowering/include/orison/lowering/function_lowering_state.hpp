@@ -38,6 +38,7 @@ struct ConcurrencyBinding {
     std::string result_storage;
     LoweredType result_type;
     std::string result_source_type_name;
+    std::size_t source_line = 0;
     bool handle_destroyed = false;
 };
 

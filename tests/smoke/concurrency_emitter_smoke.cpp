@@ -118,6 +118,7 @@ auto test_register_concurrency_binding() -> void {
             .signedness = orison::lowering::IntegerSignedness::signed_integer,
         },
         "Int64",
+        12,
         state
     );
     assert(state.immutable_bindings.at("worker").type == "ptr");
@@ -129,6 +130,7 @@ auto test_register_concurrency_binding() -> void {
     assert(state.thread_bindings.at("worker").result_type.type == "i64");
     assert(state.thread_bindings.at("worker").result_type.signedness == orison::lowering::IntegerSignedness::signed_integer);
     assert(state.thread_bindings.at("worker").result_source_type_name == "Int64");
+    assert(state.thread_bindings.at("worker").source_line == 12);
     assert(state.task_bindings.empty());
     assert(state.task_binding_order.empty());
 
@@ -142,6 +144,7 @@ auto test_register_concurrency_binding() -> void {
             .signedness = orison::lowering::IntegerSignedness::not_integer,
         },
         "Bool",
+        14,
         state
     );
     assert(state.immutable_bindings.at("pending").type == "ptr");
@@ -298,6 +301,13 @@ auto test_result_completion_emitters() -> void {
 }
 
 auto test_abandoned_handle_cleanup() -> void {
+    auto lowering = orison::lowering::LoweringContext {};
+    auto string_constants = orison::lowering::StringConstantTable {};
+    auto context = orison::lowering::LoweringEmissionContext {
+        .lowering = lowering,
+        .string_constants = string_constants,
+        .options = {},
+    };
     auto state = orison::lowering::FunctionLoweringState {};
     state.thread_bindings.emplace("joined", orison::lowering::ConcurrencyBinding {
         .handle = "%joined",
@@ -324,27 +334,85 @@ auto test_abandoned_handle_cleanup() -> void {
             .signedness = orison::lowering::IntegerSignedness::not_integer,
         },
     });
+    state.task_bindings.emplace("abandoned_values", orison::lowering::ConcurrencyBinding {
+        .handle = "%abandoned_values",
+        .result_storage = "%abandoned_values.task.result",
+        .result_type = orison::lowering::LoweredType {
+            .type = "{ ptr, i64, i64 }",
+            .signedness = orison::lowering::IntegerSignedness::not_integer,
+        },
+        .result_source_type_name = "DynamicArray<UInt32>",
+        .source_line = 18,
+    });
     state.thread_binding_order = {"joined", "worker"};
-    state.task_binding_order = {"missing", "pending"};
+    state.task_binding_order = {"missing", "pending", "abandoned_values"};
 
     auto failures = orison::lowering::LoweringFailures {};
     auto session = orison::lowering::FunctionLoweringSession {
         .state = state,
         .failures = failures,
     };
+    auto diagnostics = orison::diagnostics::DiagnosticBag {};
     auto output = std::ostringstream {};
-    orison::lowering::emit_abandoned_concurrency_handle_cleanup(session, output);
+    assert(orison::lowering::emit_abandoned_concurrency_handle_cleanup(
+        context,
+        session,
+        diagnostics,
+        output
+    ));
+    assert(!diagnostics.has_errors());
 
     assert(
         output.str() ==
         "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
         "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+        "  call void @__orison_task_await(ptr %abandoned_values)\n"
+        "  %tmp0.descriptor = load { ptr, i64, i64 }, ptr %abandoned_values.task.result\n"
+        "  %tmp0.cleanup.data = extractvalue { ptr, i64, i64 } %tmp0.descriptor, 0\n"
+        "  %tmp0.cleanup.length = extractvalue { ptr, i64, i64 } %tmp0.descriptor, 1\n"
+        "  %tmp0.cleanup.capacity = extractvalue { ptr, i64, i64 } %tmp0.descriptor, 2\n"
+        "  call void @__orison_dynamic_array_deallocate(ptr %tmp0.cleanup.data, i64 4, i64 %tmp0.cleanup.capacity)\n"
+        "  call void @__orison_concurrency_handle_destroy(ptr %abandoned_values)\n"
     );
     assert(state.thread_bindings.at("joined").handle_destroyed);
     assert(state.thread_bindings.at("worker").handle_destroyed);
     assert(state.task_bindings.at("pending").handle_destroyed);
+    assert(state.task_bindings.at("abandoned_values").handle_destroyed);
     assert(state.thread_bindings.at("worker").handle == "null");
     assert(state.task_bindings.at("pending").handle == "null");
+    assert(state.task_bindings.at("abandoned_values").handle == "null");
+
+    auto unsupported_state = orison::lowering::FunctionLoweringState {};
+    unsupported_state.task_bindings.emplace("nested", orison::lowering::ConcurrencyBinding {
+        .handle = "%nested",
+        .result_storage = "%nested.task.result",
+        .result_type = orison::lowering::LoweredType {
+            .type = "{ ptr, i64, i64 }",
+            .signedness = orison::lowering::IntegerSignedness::not_integer,
+        },
+        .result_source_type_name = "DynamicArray<DynamicArray<UInt32>>",
+        .source_line = 24,
+    });
+    unsupported_state.task_binding_order = {"nested"};
+    auto unsupported_failures = orison::lowering::LoweringFailures {};
+    auto unsupported_session = orison::lowering::FunctionLoweringSession {
+        .state = unsupported_state,
+        .failures = unsupported_failures,
+    };
+    auto unsupported_diagnostics = orison::diagnostics::DiagnosticBag {};
+    auto unsupported_output = std::ostringstream {};
+    assert(!orison::lowering::emit_abandoned_concurrency_handle_cleanup(
+        context,
+        unsupported_session,
+        unsupported_diagnostics,
+        unsupported_output
+    ));
+    assert(unsupported_diagnostics.has_errors());
+    assert(unsupported_diagnostics.entries().size() == 1);
+    assert(unsupported_diagnostics.entries()[0].line == 24);
+    assert(unsupported_diagnostics.entries()[0].message.find("with owned elements") != std::string::npos);
+    assert(unsupported_output.str().empty());
+    assert(!unsupported_state.task_bindings.at("nested").handle_destroyed);
 }
 
 }  // namespace

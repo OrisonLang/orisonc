@@ -2800,16 +2800,39 @@ auto has_dynamic_array_parameter_descriptor_origin(
 
 void collect_concurrency_runtime_operations(
     syntax::ExpressionSyntax const& expression,
+    semantics::SemanticAnalysisResult const& semantic_result,
     std::vector<ConcurrencyRuntimeOperation>& operations
 ) {
+    auto has_direct_dynamic_array_result = [&expression, &semantic_result]() {
+        auto expected_kind = expression.kind == syntax::ExpressionKind::thread
+            ? semantics::ConcurrencyExpressionKind::thread
+            : semantics::ConcurrencyExpressionKind::task;
+        return std::ranges::any_of(
+            semantic_result.concurrency_expressions,
+            [&expression, expected_kind](semantics::ConcurrencyExpressionSummary const& summary) {
+                if (summary.line != expression.line || summary.expression_kind != expected_kind) {
+                    return false;
+                }
+                auto sequence = dynamic_sequence_source_type(summary.result_type_name);
+                return sequence.has_value() &&
+                    sequence->kind == DynamicSequenceKind::dynamic_array;
+            }
+        );
+    };
     if (expression.kind == syntax::ExpressionKind::thread) {
         operations.push_back(ConcurrencyRuntimeOperation::spawn_thread);
         operations.push_back(ConcurrencyRuntimeOperation::spawn_failed);
+        if (has_direct_dynamic_array_result()) {
+            operations.push_back(ConcurrencyRuntimeOperation::join_thread);
+        }
         operations.push_back(ConcurrencyRuntimeOperation::destroy_handle);
     }
     if (expression.kind == syntax::ExpressionKind::task) {
         operations.push_back(ConcurrencyRuntimeOperation::spawn_task);
         operations.push_back(ConcurrencyRuntimeOperation::spawn_failed);
+        if (has_direct_dynamic_array_result()) {
+            operations.push_back(ConcurrencyRuntimeOperation::await_task);
+        }
         operations.push_back(ConcurrencyRuntimeOperation::destroy_handle);
     }
     if (expression.kind == syntax::ExpressionKind::unary && expression.text == "await") {
@@ -2825,11 +2848,14 @@ void collect_concurrency_runtime_operations(
     }
 }
 
-auto collect_concurrency_runtime_operations(syntax::ModuleSyntax const& module)
+auto collect_concurrency_runtime_operations(
+    syntax::ModuleSyntax const& module,
+    semantics::SemanticAnalysisResult const& semantic_result
+)
     -> std::vector<ConcurrencyRuntimeOperation> {
     auto operations = std::vector<ConcurrencyRuntimeOperation> {};
-    walk_module_expressions(module, [&operations](syntax::ExpressionSyntax const& expression) {
-        collect_concurrency_runtime_operations(expression, operations);
+    walk_module_expressions(module, [&operations, &semantic_result](syntax::ExpressionSyntax const& expression) {
+        collect_concurrency_runtime_operations(expression, semantic_result, operations);
     });
     return operations;
 }
@@ -6191,7 +6217,7 @@ auto emit_module(
             result.runtime_indexed_member_cleanup_helper_owned_cleanup_bindings
         );
     };
-    auto concurrency_runtime_operations = collect_concurrency_runtime_operations(module);
+    auto concurrency_runtime_operations = collect_concurrency_runtime_operations(module, semantic_result);
     if (!validate_prelude_module_symbols(
             module,
             context,

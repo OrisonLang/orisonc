@@ -1371,7 +1371,9 @@ auto emit_function_return_cleanup(
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> bool {
-    emit_abandoned_concurrency_handle_cleanup(session, output);
+    if (!emit_abandoned_concurrency_handle_cleanup(context, session, diagnostics, output)) {
+        return false;
+    }
     if (!emit_deferred_cleanup_to_depth(
         0,
         context,

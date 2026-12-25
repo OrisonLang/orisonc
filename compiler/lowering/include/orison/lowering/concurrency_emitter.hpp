@@ -82,6 +82,7 @@ auto register_concurrency_binding(
     std::string result_storage,
     LoweredType result_type,
     std::string result_source_type_name,
+    std::size_t source_line,
     FunctionLoweringState& state
 ) -> void;
 
@@ -106,8 +107,10 @@ auto emit_concurrency_cleanup_thunk(
 ) -> std::string;
 
 auto emit_abandoned_concurrency_handle_cleanup(
+    LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
-) -> void;
+) -> bool;
 
 }  // namespace orison::lowering

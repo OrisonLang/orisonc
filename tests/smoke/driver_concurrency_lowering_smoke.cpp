@@ -5123,6 +5123,32 @@ auto main(int argc, char** argv) -> int {
 
     auto tail_call_abandoned_cleanup_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "tail_call_abandoned_concurrency_cleanup_run.or";
+
+    auto abandoned_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_abandoned_dynamic_array_results_run.or";
+    auto abandoned_dynamic_array_results_ir = run_emit_llvm(app, abandoned_dynamic_array_results_path);
+    assert_success_with_stdout_contains(
+        abandoned_dynamic_array_results_ir,
+        {
+            "declare void @__orison_task_await(ptr)",
+            "declare void @__orison_thread_join(ptr)",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp2.descriptor = load { ptr, i64, i64 }, ptr %worker.thread.result",
+            "call void @__orison_dynamic_array_deallocate(ptr %tmp2.cleanup.data, "
+            "i64 4, i64 %tmp2.cleanup.capacity)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp3.descriptor = load { ptr, i64, i64 }, ptr %pending.task.result",
+            "call void @__orison_dynamic_array_deallocate(ptr %tmp3.cleanup.data, "
+            "i64 4, i64 %tmp3.cleanup.capacity)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto abandoned_dynamic_array_results_run = run_program(app, abandoned_dynamic_array_results_path);
+    assert(abandoned_dynamic_array_results_run.exit_code == 0);
+    assert(abandoned_dynamic_array_results_run.stdout_text.empty());
+    assert(abandoned_dynamic_array_results_run.stderr_text.empty());
+
     auto tail_call_abandoned_cleanup_ir = run_emit_llvm(app, tail_call_abandoned_cleanup_path);
     assert_success_with_stdout_contains(
         tail_call_abandoned_cleanup_ir,
