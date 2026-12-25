@@ -61,9 +61,10 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 3);
+    assert(argc == 4);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
+    auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -127,6 +128,50 @@ auto main(int argc, char** argv) -> int {
     assert(defer_body_thread_run.exit_code == 0);
     assert(defer_body_thread_run.stdout_text.empty());
     assert(defer_body_thread_run.stderr_text.empty());
+
+    auto while_repeat_body_thread_ir = run_emit_llvm(app, while_repeat_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        while_repeat_body_thread_ir,
+        {
+            "define i32 @loop_result()",
+            "define private void @__orison_thread_thunk.loop_result",
+            "while.condition.",
+            "while.body.",
+            "while.exit.",
+            "repeat.body.",
+            "repeat.condition.",
+            "repeat.exit.",
+            "store i32 %tmp",
+            "ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto loop_thunk = while_repeat_body_thread_ir.stdout_text.find(
+        "define private void @__orison_thread_thunk.loop_result"
+    );
+    auto while_condition = while_repeat_body_thread_ir.stdout_text.find(
+        "while.condition.0:",
+        loop_thunk
+    );
+    auto repeat_body = while_repeat_body_thread_ir.stdout_text.find(
+        "repeat.body.1:",
+        while_condition
+    );
+    auto loop_result_store = while_repeat_body_thread_ir.stdout_text.find(
+        "store i32 %tmp10, ptr %result_storage",
+        repeat_body
+    );
+    assert(loop_thunk != std::string::npos);
+    assert(while_condition != std::string::npos);
+    assert(repeat_body != std::string::npos);
+    assert(loop_result_store != std::string::npos);
+    assert(while_condition < repeat_body);
+    assert(repeat_body < loop_result_store);
+    auto while_repeat_body_thread_run = run_program(app, while_repeat_body_thread_fixture);
+    assert(while_repeat_body_thread_run.exit_code == 0);
+    assert(while_repeat_body_thread_run.stdout_text.empty());
+    assert(while_repeat_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

@@ -474,6 +474,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits `defer` prefixes through the same value-block lowerer. String-constant
   collection traverses complete statements inside expression-owned blocks, and checked-in thread coverage pins
   deferred cleanup before result publication and linked execution.
+- Thread and task body lowering admits `while` and `repeat` prefixes through the existing loop emitters. Checked-in
+  thread coverage executes both CFG forms, mutates worker-local scalars, publishes their combined result, and verifies
+  parent-side synchronization and handle cleanup through linked execution.
 
 ## Follow-up work
 

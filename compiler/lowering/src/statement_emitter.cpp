@@ -27,6 +27,7 @@
 #include "orison/lowering/statement_body_lowering.hpp"
 #include "orison/lowering/statement_pointer_adapter.hpp"
 #include "orison/lowering/type_lowering.hpp"
+#include "orison/lowering/while_emitter.hpp"
 
 #include "orison/semantics/drop_model.hpp"
 
@@ -2080,6 +2081,12 @@ auto lower_prefix_statement(
     }
     if (statement.kind == syntax::StatementKind::defer_statement) {
         return record_deferred_cleanup(statement, session, diagnostics);
+    }
+    if (statement.kind == syntax::StatementKind::while_statement) {
+        return lower_while_statement(statement, context, session, diagnostics, output);
+    }
+    if (statement.kind == syntax::StatementKind::repeat_statement) {
+        return lower_repeat_loop_statement(statement, context, session, diagnostics, output);
     }
     if (statement.kind == syntax::StatementKind::for_statement) {
         if (auto detail = generic_specialization_source_ambiguity_detail(

@@ -49,7 +49,9 @@ auto is_supported_concurrency_body_prefix(
     if (statement.kind == syntax::StatementKind::assignment_statement) {
         return true;
     }
-    if (statement.kind == syntax::StatementKind::for_statement) {
+    if (statement.kind == syntax::StatementKind::for_statement ||
+        statement.kind == syntax::StatementKind::while_statement ||
+        statement.kind == syntax::StatementKind::repeat_statement) {
         return true;
     }
     if (statement.kind == syntax::StatementKind::defer_statement) {

@@ -426,4 +426,15 @@ auto lower_while_statement(
     ) != StatementFlow::failed;
 }
 
+auto lower_repeat_loop_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    return lower_while_body_repeat(statement, context, session, diagnostics, output) !=
+        StatementFlow::failed;
+}
+
 }  // namespace orison::lowering

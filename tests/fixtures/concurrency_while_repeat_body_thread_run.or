@@ -1,0 +1,22 @@
+package tests.concurrency_while_repeat_body_thread_run
+
+function loop_result() -> UInt32
+    let worker = thread
+        var first = 0 as UInt32
+        while first < 3 as UInt32
+            first = first + 1 as UInt32
+
+        var second = 0 as UInt32
+        repeat
+            second = second + 1 as UInt32
+        while second < 2 as UInt32
+
+        first + second
+
+    worker.join()
+
+function main() -> Int32
+    if loop_result() == 5 as UInt32
+        return 0
+
+    1
