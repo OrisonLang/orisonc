@@ -1,0 +1,28 @@
+package tests.concurrency_if_switch_body_thread_run
+
+function selected(first: Bool) -> UInt32
+    let worker = thread
+        var result = 0 as UInt32
+        if first
+            result = 3 as UInt32
+        else
+            result = 4 as UInt32
+
+        switch result
+            3 =>
+                result = result + 6 as UInt32
+            default =>
+                result = result + 7 as UInt32
+
+        result
+
+    worker.join()
+
+function main() -> Int32
+    if selected(true) != 9 as UInt32
+        return 1
+
+    if selected(false) != 11 as UInt32
+        return 2
+
+    0

@@ -448,4 +448,26 @@ auto lower_unsafe_statement(
         StatementFlow::failed;
 }
 
+auto lower_if_prefix_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    return lower_while_body_if(statement, context, session, diagnostics, output) !=
+        StatementFlow::failed;
+}
+
+auto lower_switch_prefix_statement(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    return lower_while_body_switch(statement, context, session, diagnostics, output) !=
+        StatementFlow::failed;
+}
+
 }  // namespace orison::lowering

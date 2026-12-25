@@ -61,11 +61,12 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 5);
+    assert(argc == 6);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
     auto unsafe_body_thread_fixture = std::filesystem::path(argv[4]);
+    auto if_switch_body_thread_fixture = std::filesystem::path(argv[5]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -210,6 +211,54 @@ auto main(int argc, char** argv) -> int {
     assert(unsafe_body_thread_run.exit_code == 0);
     assert(unsafe_body_thread_run.stdout_text.empty());
     assert(unsafe_body_thread_run.stderr_text.empty());
+
+    auto if_switch_body_thread_ir = run_emit_llvm(app, if_switch_body_thread_fixture);
+    assert_success_with_stdout_contains(
+        if_switch_body_thread_ir,
+        {
+            "define i32 @selected(i1 %first)",
+            "define private void @__orison_thread_thunk.selected",
+            "br i1 %tmp1, label %if.then.",
+            "if.then.",
+            "if.else.",
+            "if.merge.",
+            "switch i32 %tmp",
+            "switch.case.",
+            "switch.default.",
+            "switch.merge.",
+            "store i32 %tmp7, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        }
+    );
+    auto if_switch_thunk = if_switch_body_thread_ir.stdout_text.find(
+        "define private void @__orison_thread_thunk.selected"
+    );
+    auto if_merge = if_switch_body_thread_ir.stdout_text.find("if.merge.0:", if_switch_thunk);
+    auto switch_dispatch = if_switch_body_thread_ir.stdout_text.find(
+        "switch i32 %tmp2",
+        if_merge
+    );
+    auto switch_merge = if_switch_body_thread_ir.stdout_text.find(
+        "switch.merge.1:",
+        switch_dispatch
+    );
+    auto if_switch_result_store = if_switch_body_thread_ir.stdout_text.find(
+        "store i32 %tmp7, ptr %result_storage",
+        switch_merge
+    );
+    assert(if_switch_thunk != std::string::npos);
+    assert(if_merge != std::string::npos);
+    assert(switch_dispatch != std::string::npos);
+    assert(switch_merge != std::string::npos);
+    assert(if_switch_result_store != std::string::npos);
+    assert(if_merge < switch_dispatch);
+    assert(switch_dispatch < switch_merge);
+    assert(switch_merge < if_switch_result_store);
+    auto if_switch_body_thread_run = run_program(app, if_switch_body_thread_fixture);
+    assert(if_switch_body_thread_run.exit_code == 0);
+    assert(if_switch_body_thread_run.stdout_text.empty());
+    assert(if_switch_body_thread_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

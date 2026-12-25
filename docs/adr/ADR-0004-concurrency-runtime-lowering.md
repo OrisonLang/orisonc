@@ -480,6 +480,9 @@ drop/cleanup decisions.
 - Thread and task body lowering admits `unsafe` prefixes through the existing scoped nonvalue-block emitter. Checked-in
   thread coverage takes a worker-local address, performs a raw write, publishes the updated scalar, and verifies
   parent-side synchronization and handle cleanup through linked execution.
+- Thread and task body lowering admits non-final `if` and `switch` prefixes through the existing scoped nonvalue
+  control-flow emitters. Checked-in thread coverage executes both Boolean branches plus matched and default switch arms
+  before result publication, then verifies parent-side synchronization and handle cleanup through linked execution.
 
 ## Follow-up work
 
