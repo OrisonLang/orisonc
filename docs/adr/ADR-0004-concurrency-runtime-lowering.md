@@ -503,6 +503,9 @@ drop/cleanup decisions.
 - An OS thread may return a direct `DynamicArray<T>` when the concrete type has an explicit `Transferable` marker
   implementation. The thread thunk transfers the descriptor through typed result storage without cleanup; `.join()`
   loads the descriptor before handle destruction, and the receiving local performs the sole deallocation.
+- Early thread returns retain the same transfer rule. Return cleanup excludes the transferred descriptor, finalizes
+  other thread-local owners before result publication, and leaves the joined receiving scope responsible for the
+  transferred descriptor's sole deallocation.
 
 ## Follow-up work
 
