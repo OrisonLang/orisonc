@@ -61,13 +61,14 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 7);
+    assert(argc == 8);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
     auto unsafe_body_thread_fixture = std::filesystem::path(argv[4]);
     auto if_switch_body_thread_fixture = std::filesystem::path(argv[5]);
     auto guard_body_thread_fixture = std::filesystem::path(argv[6]);
+    auto guard_body_task_cleanup_fixture = std::filesystem::path(argv[7]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -278,6 +279,68 @@ auto main(int argc, char** argv) -> int {
     assert(guard_body_thread_run.exit_code == 0);
     assert(guard_body_thread_run.stdout_text.empty());
     assert(guard_body_thread_run.stderr_text.empty());
+
+    auto guard_body_task_cleanup_ir = run_emit_llvm(app, guard_body_task_cleanup_fixture);
+    assert_success_with_stdout_contains(
+        guard_body_task_cleanup_ir,
+        {
+            "declare void @__orison_dynamic_array_grow(",
+            "define i32 @main()",
+            "define private void @__orison_task_thunk.main",
+            "guard.failure.1:",
+            "guard.merge.1:",
+            "call void @__orison_dynamic_array_deallocate(",
+            "store i32 7, ptr %result_storage",
+            "store i32 9, ptr %result_storage",
+            "call void @__orison_task_await(ptr %failure_pending)",
+            "call void @__orison_concurrency_handle_destroy(ptr %failure_pending)",
+            "call void @__orison_task_await(ptr %success_pending)",
+            "call void @__orison_concurrency_handle_destroy(ptr %success_pending)",
+        }
+    );
+    auto task_cleanup_thunk = guard_body_task_cleanup_ir.stdout_text.find(
+        "define private void @__orison_task_thunk.main"
+    );
+    auto task_guard_failure = guard_body_task_cleanup_ir.stdout_text.find(
+        "guard.failure.1:",
+        task_cleanup_thunk
+    );
+    auto task_failure_cleanup = guard_body_task_cleanup_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        task_guard_failure
+    );
+    auto task_failure_result_store = guard_body_task_cleanup_ir.stdout_text.find(
+        "store i32 7, ptr %result_storage",
+        task_failure_cleanup
+    );
+    auto task_guard_merge = guard_body_task_cleanup_ir.stdout_text.find(
+        "guard.merge.1:",
+        task_failure_result_store
+    );
+    auto task_success_cleanup = guard_body_task_cleanup_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        task_guard_merge
+    );
+    auto task_success_result_store = guard_body_task_cleanup_ir.stdout_text.find(
+        "store i32 9, ptr %result_storage",
+        task_success_cleanup
+    );
+    assert(task_cleanup_thunk != std::string::npos);
+    assert(task_guard_failure != std::string::npos);
+    assert(task_failure_cleanup != std::string::npos);
+    assert(task_failure_result_store != std::string::npos);
+    assert(task_guard_merge != std::string::npos);
+    assert(task_success_cleanup != std::string::npos);
+    assert(task_success_result_store != std::string::npos);
+    assert(task_guard_failure < task_failure_cleanup);
+    assert(task_failure_cleanup < task_failure_result_store);
+    assert(task_failure_result_store < task_guard_merge);
+    assert(task_guard_merge < task_success_cleanup);
+    assert(task_success_cleanup < task_success_result_store);
+    auto guard_body_task_cleanup_run = run_program(app, guard_body_task_cleanup_fixture);
+    assert(guard_body_task_cleanup_run.exit_code == 0);
+    assert(guard_body_task_cleanup_run.stdout_text.empty());
+    assert(guard_body_task_cleanup_run.stderr_text.empty());
 
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(

@@ -489,6 +489,11 @@ drop/cleanup decisions.
 - Semantic analysis binds returns inside thread and task bodies to the nearest concurrency body result type rather
   than the enclosing function return type. Nested concurrency expressions retain independent return contexts, and
   result mismatches use task- or thread-specific diagnostics.
+- Normal task and thread completion applies return-expression ownership transfer, then finalizes remaining local
+  owners and abandoned nested handles before publishing the result. This matches early-return cleanup behavior.
+- Runtime-prelude discovery includes declarations and operations found only inside task or thread body expressions.
+  Task-local DynamicArray construction and append no longer require an unrelated outer operation to request runtime
+  allocation, growth, and deallocation declarations.
 
 ## Follow-up work
 

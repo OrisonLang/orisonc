@@ -1,0 +1,30 @@
+package tests.concurrency_guard_body_task_cleanup_run
+
+async function main() -> Int32
+    let failure_pending = task
+        var scratch: DynamicArray<UInt32> = DynamicArray()
+        scratch.push(3 as UInt32)
+        guard false else
+            return 7 as UInt32
+
+        scratch.push(5 as UInt32)
+        9 as UInt32
+
+    let success_pending = task
+        var scratch: DynamicArray<UInt32> = DynamicArray()
+        scratch.push(3 as UInt32)
+        guard true else
+            return 7 as UInt32
+
+        scratch.push(5 as UInt32)
+        9 as UInt32
+
+    let failure_result = await failure_pending
+    let success_result = await success_pending
+    if failure_result != 7 as UInt32
+        return 1
+
+    if success_result != 9 as UInt32
+        return 2
+
+    0

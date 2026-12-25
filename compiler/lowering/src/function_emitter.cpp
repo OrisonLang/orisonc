@@ -4479,6 +4479,31 @@ auto emit_owned_local_cleanups_for_names(
     return true;
 }
 
+auto emit_function_return_cleanup_for_expression(
+    syntax::ExpressionSyntax const& expression,
+    std::optional<std::string_view> return_source_type_name,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool {
+    release_returned_dynamic_array_local_cleanup(
+        expression,
+        return_source_type_name,
+        session.semantics,
+        context.lowering,
+        context.options,
+        session.state
+    );
+    release_returned_choice_dynamic_array_payload_cleanup(
+        expression,
+        return_source_type_name,
+        context.lowering,
+        session.state
+    );
+    return emit_function_return_cleanup(context, session, diagnostics, output);
+}
+
 auto lower_enclosing_function_return_statement(
     syntax::StatementSyntax const& statement,
     LoweringEmissionContext const& context,

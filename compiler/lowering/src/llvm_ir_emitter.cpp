@@ -2965,6 +2965,13 @@ auto source_type_for_member_path(
 }
 
 void collect_source_type_names(
+    syntax::ExpressionSyntax const& expression,
+    std::vector<syntax::ChoiceSyntax> const& choices,
+    LoweringContext const& context,
+    std::unordered_map<std::string, std::string>& source_type_names
+);
+
+void collect_source_type_names(
     syntax::StatementSyntax const& statement,
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
@@ -2986,6 +2993,8 @@ void collect_source_type_names(
             source_type_names[statement.name] = std::move(*inferred_type);
         }
     }
+    collect_source_type_names(statement.expression, choices, context, source_type_names);
+    collect_source_type_names(statement.assignment_target, choices, context, source_type_names);
     for (auto const& nested_statement : statement.nested_statements) {
         collect_source_type_names(nested_statement, choices, context, source_type_names);
     }
@@ -3020,6 +3029,37 @@ void collect_source_type_names(
     }
 }
 
+void collect_source_type_names(
+    syntax::ExpressionSyntax const& expression,
+    std::vector<syntax::ChoiceSyntax> const& choices,
+    LoweringContext const& context,
+    std::unordered_map<std::string, std::string>& source_type_names
+) {
+    for (auto const& argument : expression.arguments) {
+        collect_source_type_names(argument, choices, context, source_type_names);
+    }
+    for (auto const& nested_statement : expression.nested_statements) {
+        if (nested_statement != nullptr) {
+            collect_source_type_names(*nested_statement, choices, context, source_type_names);
+        }
+    }
+    if (expression.left != nullptr) {
+        collect_source_type_names(*expression.left, choices, context, source_type_names);
+    }
+    if (expression.right != nullptr) {
+        collect_source_type_names(*expression.right, choices, context, source_type_names);
+    }
+    if (expression.alternate != nullptr) {
+        collect_source_type_names(*expression.alternate, choices, context, source_type_names);
+    }
+}
+
+void collect_dynamic_array_owner_names(
+    syntax::ExpressionSyntax const& expression,
+    std::vector<syntax::ChoiceSyntax> const& choices,
+    std::unordered_set<std::string>& owner_names
+);
+
 void collect_dynamic_array_owner_names(
     syntax::StatementSyntax const& statement,
     std::vector<syntax::ChoiceSyntax> const& choices,
@@ -3032,6 +3072,8 @@ void collect_dynamic_array_owner_names(
         is_dynamic_array_source_type(statement.annotated_type)) {
         owner_names.insert(statement.name);
     }
+    collect_dynamic_array_owner_names(statement.expression, choices, owner_names);
+    collect_dynamic_array_owner_names(statement.assignment_target, choices, owner_names);
     for (auto const& nested_statement : statement.nested_statements) {
         collect_dynamic_array_owner_names(nested_statement, choices, owner_names);
     }
@@ -3063,6 +3105,30 @@ void collect_dynamic_array_owner_names(
                 collect_dynamic_array_owner_names(*case_statement, choices, owner_names);
             }
         }
+    }
+}
+
+void collect_dynamic_array_owner_names(
+    syntax::ExpressionSyntax const& expression,
+    std::vector<syntax::ChoiceSyntax> const& choices,
+    std::unordered_set<std::string>& owner_names
+) {
+    for (auto const& argument : expression.arguments) {
+        collect_dynamic_array_owner_names(argument, choices, owner_names);
+    }
+    for (auto const& nested_statement : expression.nested_statements) {
+        if (nested_statement != nullptr) {
+            collect_dynamic_array_owner_names(*nested_statement, choices, owner_names);
+        }
+    }
+    if (expression.left != nullptr) {
+        collect_dynamic_array_owner_names(*expression.left, choices, owner_names);
+    }
+    if (expression.right != nullptr) {
+        collect_dynamic_array_owner_names(*expression.right, choices, owner_names);
+    }
+    if (expression.alternate != nullptr) {
+        collect_dynamic_array_owner_names(*expression.alternate, choices, owner_names);
     }
 }
 

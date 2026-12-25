@@ -5,6 +5,7 @@
 #include "orison/lowering/control_flow_emitter.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/function_signature.hpp"
+#include "orison/lowering/function_return_lowering.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/llvm_names.hpp"
 #include "orison/lowering/lowering_diagnostics.hpp"
@@ -356,6 +357,20 @@ auto emit_concurrency_entry_thunk(
                 thunk_failures.expression
             )
         );
+        return std::nullopt;
+    }
+
+    auto result_source_type_name = plan.result_source_type_name.empty()
+        ? std::optional<std::string_view> {}
+        : std::optional<std::string_view> {plan.result_source_type_name};
+    if (!emit_function_return_cleanup_for_expression(
+            *result_expression,
+            result_source_type_name,
+            context,
+            thunk_session,
+            diagnostics,
+            output
+        )) {
         return std::nullopt;
     }
 
