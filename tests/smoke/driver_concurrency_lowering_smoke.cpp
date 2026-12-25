@@ -493,6 +493,81 @@ auto main(int argc, char** argv) -> int {
     assert(dynamic_array_task_early_return.stdout_text.empty());
     assert(dynamic_array_task_early_return.stderr_text.empty());
 
+    auto dynamic_array_thread_result_path = std::filesystem::path(ORISON_SOURCE_DIR) / "examples" /
+        "concurrency_dynamic_array_thread_result_main.or";
+    auto dynamic_array_thread_result_ir = run_emit_llvm(app, dynamic_array_thread_result_path);
+    assert_success_with_stdout_contains(
+        dynamic_array_thread_result_ir,
+        {
+            "%worker.thread.result = alloca { ptr, i64, i64 }",
+            "define private void @__orison_thread_thunk.main",
+            "store { ptr, i64, i64 } %tmp1, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "store { ptr, i64, i64 } %tmp1, ptr %values.addr",
+            "%values.dynamic_array_index2.in_bounds = icmp ult i64 0, "
+            "%values.dynamic_array_index2.length",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%values.dynamic_array_cleanup4.cleanup.data, i64 4, "
+            "i64 %values.dynamic_array_cleanup4.cleanup.capacity)",
+        }
+    );
+    auto dynamic_array_thread_thunk = dynamic_array_thread_result_ir.stdout_text.find(
+        "define private void @__orison_thread_thunk.main"
+    );
+    auto dynamic_array_thread_store = dynamic_array_thread_result_ir.stdout_text.find(
+        "store { ptr, i64, i64 } %tmp1, ptr %result_storage",
+        dynamic_array_thread_thunk
+    );
+    auto dynamic_array_thread_thunk_end = dynamic_array_thread_result_ir.stdout_text.find(
+        "\n}\n",
+        dynamic_array_thread_store
+    );
+    auto dynamic_array_thread_join = dynamic_array_thread_result_ir.stdout_text.find(
+        "call void @__orison_thread_join(ptr %worker)"
+    );
+    auto dynamic_array_thread_load = dynamic_array_thread_result_ir.stdout_text.find(
+        "%tmp1 = load { ptr, i64, i64 }, ptr %worker.thread.result",
+        dynamic_array_thread_join
+    );
+    auto dynamic_array_thread_handle_destroy = dynamic_array_thread_result_ir.stdout_text.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        dynamic_array_thread_load
+    );
+    auto dynamic_array_thread_cleanup = dynamic_array_thread_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_thread_handle_destroy
+    );
+    auto dynamic_array_thread_thunk_cleanup = dynamic_array_thread_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_thread_thunk
+    );
+    auto duplicate_dynamic_array_thread_cleanup = dynamic_array_thread_result_ir.stdout_text.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        dynamic_array_thread_cleanup == std::string::npos ? 0 : dynamic_array_thread_cleanup + 1
+    );
+    assert(dynamic_array_thread_thunk != std::string::npos);
+    assert(dynamic_array_thread_store != std::string::npos);
+    assert(dynamic_array_thread_thunk_end != std::string::npos);
+    assert(dynamic_array_thread_join != std::string::npos);
+    assert(dynamic_array_thread_load != std::string::npos);
+    assert(dynamic_array_thread_handle_destroy != std::string::npos);
+    assert(dynamic_array_thread_cleanup != std::string::npos);
+    assert(dynamic_array_thread_store < dynamic_array_thread_thunk_end);
+    assert(
+        dynamic_array_thread_thunk_cleanup == std::string::npos ||
+        dynamic_array_thread_thunk_end < dynamic_array_thread_thunk_cleanup
+    );
+    assert(dynamic_array_thread_join < dynamic_array_thread_load);
+    assert(dynamic_array_thread_load < dynamic_array_thread_handle_destroy);
+    assert(dynamic_array_thread_handle_destroy < dynamic_array_thread_cleanup);
+    assert(duplicate_dynamic_array_thread_cleanup == std::string::npos);
+    auto dynamic_array_thread_result = run_program(app, dynamic_array_thread_result_path);
+    assert(dynamic_array_thread_result.exit_code == 0);
+    assert(dynamic_array_thread_result.stdout_text.empty());
+    assert(dynamic_array_thread_result.stderr_text.empty());
+
     auto emit_thread_spawn_path = std::filesystem::temp_directory_path() / "emit_thread_spawn.or";
     write_fixture(
         emit_thread_spawn_path,

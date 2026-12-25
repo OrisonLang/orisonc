@@ -1,0 +1,14 @@
+package examples.concurrency_dynamic_array_thread_result
+
+implements Transferable for DynamicArray<UInt32>
+    function placeholder(this: shared This) -> Unit
+        return
+
+function main() -> UInt32
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(47 as UInt32)
+        values
+
+    let values: DynamicArray<UInt32> = worker.join()
+    values[0] - 47 as UInt32
