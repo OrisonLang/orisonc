@@ -1489,6 +1489,41 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_choice_results_run.stdout_text.empty());
     assert(abandoned_choice_results_run.stderr_text.empty());
 
+    auto abandoned_record_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_abandoned_owned_record_results_run.or";
+    auto abandoned_record_results_ir = run_emit_llvm(app, abandoned_record_results_path);
+    assert_success_with_stdout_contains(
+        abandoned_record_results_ir,
+        {
+            "%record.Buffer = type { { ptr, i64, i64 } }",
+            "define void @__orison_owned_cleanup.Buffer."
+            "tests.concurrency_abandoned_owned_record_results(ptr %value)",
+            "%Buffer.drop.values.addr = getelementptr %record.Buffer, ptr %value, i32 0, i32 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffer.drop.values.cleanup.data, i64 4, "
+            "i64 %Buffer.drop.values.cleanup.capacity)",
+            "%pending.task.result = alloca %record.Buffer",
+            "store i32 31, ptr %values.dynamic_array_append0.element.addr",
+            "store %record.Buffer %tmp2, ptr %result_storage",
+            "%worker.thread.result = alloca %record.Buffer",
+            "store i32 37, ptr %values.dynamic_array_append0.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  call void @__orison_owned_cleanup.Buffer."
+            "tests.concurrency_abandoned_owned_record_results"
+            "(ptr %worker.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  call void @__orison_owned_cleanup.Buffer."
+            "tests.concurrency_abandoned_owned_record_results"
+            "(ptr %pending.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto abandoned_record_results_run = run_program(app, abandoned_record_results_path);
+    assert(abandoned_record_results_run.exit_code == 0);
+    assert(abandoned_record_results_run.stdout_text.empty());
+    assert(abandoned_record_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

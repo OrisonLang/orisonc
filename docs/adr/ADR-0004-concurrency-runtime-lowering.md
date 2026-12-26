@@ -535,6 +535,9 @@ drop/cleanup decisions.
 - Abandoned choice results with owned payloads synchronize before the compiler-owned cleanup definition receives the
   typed result storage address. The cleanup definition inspects the runtime tag and finalizes only the active payload;
   handle destruction follows cleanup for both task and thread results.
+- Concrete record and choice types used as concurrency results are cleanup-definition roots when they transitively own
+  dynamic storage. This ensures abandoned aggregate results have a proven package-qualified cleanup definition even
+  when the result storage is their only ownership site.
 
 ## Follow-up work
 

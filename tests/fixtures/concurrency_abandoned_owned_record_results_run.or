@@ -1,0 +1,25 @@
+package tests.concurrency_abandoned_owned_record_results
+
+record Buffer
+    public values: DynamicArray<UInt32>
+
+implements Shareable for Buffer
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Buffer
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(31 as UInt32)
+        Buffer(values)
+
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(37 as UInt32)
+        Buffer(values)
+
+    0 as UInt32

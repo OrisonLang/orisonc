@@ -874,8 +874,29 @@ auto collect_owned_cleanup_definition_symbols(
     syntax::ModuleSyntax const& module,
     LoweringContext const& context,
     std::vector<semantics::OwnedCleanupLoweringAuthorization> const& authorizations,
+    std::vector<std::string> const& concurrency_result_cleanup_types,
     LlvmIrEmissionOptions const& options
 ) -> std::vector<std::string>;
+
+auto collect_concurrency_result_cleanup_types(
+    semantics::SemanticAnalysisResult const& semantic_result,
+    LoweringContext const& context
+) -> std::vector<std::string> {
+    auto source_types = std::vector<std::string> {};
+    for (auto const& summary : semantic_result.concurrency_expressions) {
+        if ((!context.records.contains(summary.result_type_name) &&
+             !context.choices.contains(summary.result_type_name)) ||
+            !owned_cleanup_type_requires_dynamic_array_deallocation(
+                summary.result_type_name,
+                context
+            ) ||
+            std::ranges::find(source_types, summary.result_type_name) != source_types.end()) {
+            continue;
+        }
+        source_types.push_back(summary.result_type_name);
+    }
+    return source_types;
+}
 
 auto recurrent_fixed_array_element_cleanup_types(
     syntax::ModuleSyntax const& module,
@@ -948,6 +969,7 @@ auto emit_owned_cleanup_definitions(
     LoweringContext const& context,
     std::vector<semantics::OwnedCleanupLoweringAuthorization> const& authorizations,
     std::vector<OwnedCleanupDeclaration> const& owned_cleanup_declarations,
+    std::vector<std::string> const& concurrency_result_cleanup_types,
     LlvmIrEmissionOptions const& options
 ) -> std::string {
     auto candidates = semantics::collect_semantic_owned_cleanup_implementation_candidates(module);
@@ -982,6 +1004,15 @@ auto emit_owned_cleanup_definitions(
             active_source_types
         );
     }
+    for (auto const& source_type : concurrency_result_cleanup_types) {
+        add_compiler_intrinsic_cleanup_dependency(
+            source_type,
+            module,
+            context,
+            implementations,
+            active_source_types
+        );
+    }
     for (auto const& source_type : recurrent_fixed_array_element_cleanup_types(module, context)) {
         add_compiler_intrinsic_cleanup_dependency(
             source_type,
@@ -1001,7 +1032,13 @@ auto emit_owned_cleanup_definitions(
                 );
         }
     );
-    auto emitted_symbols = collect_owned_cleanup_definition_symbols(module, context, authorizations, options);
+    auto emitted_symbols = collect_owned_cleanup_definition_symbols(
+        module,
+        context,
+        authorizations,
+        concurrency_result_cleanup_types,
+        options
+    );
     for (auto const& declaration : owned_cleanup_declarations) {
         if (!declaration.emit_declaration) {
             continue;
@@ -1372,6 +1409,7 @@ auto collect_owned_cleanup_definition_symbols(
     syntax::ModuleSyntax const& module,
     LoweringContext const& context,
     std::vector<semantics::OwnedCleanupLoweringAuthorization> const& authorizations,
+    std::vector<std::string> const& concurrency_result_cleanup_types,
     LlvmIrEmissionOptions const& options
 ) -> std::vector<std::string> {
     auto candidates = semantics::collect_semantic_owned_cleanup_implementation_candidates(module);
@@ -1392,6 +1430,15 @@ auto collect_owned_cleanup_definition_symbols(
     for (auto const& implementation : compiler_intrinsic_implementations) {
         add_compiler_intrinsic_cleanup_dependency(
             implementation.source_type_name,
+            module,
+            context,
+            implementations,
+            active_source_types
+        );
+    }
+    for (auto const& source_type : concurrency_result_cleanup_types) {
+        add_compiler_intrinsic_cleanup_dependency(
+            source_type,
             module,
             context,
             implementations,
@@ -1427,6 +1474,11 @@ auto collect_owned_cleanup_definition_symbols(
         options
     );
     for (auto const& source_type : recurrent_fixed_array_element_types) {
+        if (std::ranges::find(direct_source_types, source_type) == direct_source_types.end()) {
+            direct_source_types.push_back(source_type);
+        }
+    }
+    for (auto const& source_type : concurrency_result_cleanup_types) {
         if (std::ranges::find(direct_source_types, source_type) == direct_source_types.end()) {
             direct_source_types.push_back(source_type);
         }
@@ -6199,8 +6251,17 @@ auto emit_module(
                 );
         }
     );
-    auto owned_cleanup_symbols =
-        collect_owned_cleanup_definition_symbols(module, context, result.semantic_owned_cleanup_lowering_authorizations, options);
+    auto concurrency_result_cleanup_types = collect_concurrency_result_cleanup_types(
+        semantic_result,
+        context
+    );
+    auto owned_cleanup_symbols = collect_owned_cleanup_definition_symbols(
+        module,
+        context,
+        result.semantic_owned_cleanup_lowering_authorizations,
+        concurrency_result_cleanup_types,
+        options
+    );
     auto const owned_cleanup_requires_dynamic_array_deallocation = std::ranges::any_of(
         context.records,
         [&](auto const& record) {
@@ -6308,6 +6369,7 @@ auto emit_module(
         context,
         result.semantic_owned_cleanup_lowering_authorizations,
         result.owned_cleanup_declarations,
+        concurrency_result_cleanup_types,
         options
     );
     for (auto const& function : module.functions) {
