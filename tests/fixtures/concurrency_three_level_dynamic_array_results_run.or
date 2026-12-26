@@ -1,0 +1,54 @@
+package tests.concurrency_three_level_dynamic_array_results
+
+implements Shareable for DynamicArray<DynamicArray<DynamicArray<UInt32>>>
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for DynamicArray<DynamicArray<DynamicArray<UInt32>>>
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var leaf: DynamicArray<UInt32> = DynamicArray()
+        leaf.push(1 as UInt32)
+        var middle: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        middle.push(leaf)
+        var outer: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = DynamicArray()
+        outer.push(middle)
+        outer
+
+    var task_values: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = await pending
+    task_values[0][0][0] = 2 as UInt32
+
+    let worker = thread
+        var leaf: DynamicArray<UInt32> = DynamicArray()
+        leaf.push(3 as UInt32)
+        var middle: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        middle.push(leaf)
+        var outer: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = DynamicArray()
+        outer.push(middle)
+        outer
+
+    var thread_values: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = worker.join()
+    thread_values[0][0][0] = 4 as UInt32
+
+    let abandoned_task = task
+        var leaf: DynamicArray<UInt32> = DynamicArray()
+        leaf.push(5 as UInt32)
+        var middle: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        middle.push(leaf)
+        var outer: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = DynamicArray()
+        outer.push(middle)
+        outer
+
+    let abandoned_thread = thread
+        var leaf: DynamicArray<UInt32> = DynamicArray()
+        leaf.push(6 as UInt32)
+        var middle: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        middle.push(leaf)
+        var outer: DynamicArray<DynamicArray<DynamicArray<UInt32>>> = DynamicArray()
+        outer.push(middle)
+        outer
+
+    task_values[0][0][0] + thread_values[0][0][0] - 6 as UInt32

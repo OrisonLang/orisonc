@@ -523,6 +523,9 @@ drop/cleanup decisions.
 - Abandoned multi-element nested task and thread results use the same runtime-length walk after automatic
   synchronization. Each initialized inner descriptor is finalized before outer deallocation and handle destruction;
   compile-link-run coverage exercises both producer forms without explicit `await` or `.join()` in source.
+- Three-level nested DynamicArray results compose compiler-owned cleanup definitions recursively. Consumed task and
+  thread results transfer into parent-owned locals, while abandoned results synchronize automatically; every outer
+  cleanup invokes the middle descriptor cleanup, which invokes the leaf descriptor cleanup before deallocation.
 
 ## Follow-up work
 

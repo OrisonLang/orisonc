@@ -5408,6 +5408,76 @@ auto main(int argc, char** argv) -> int {
     assert(multi_element_nested_dynamic_array_results_run.stdout_text.empty());
     assert(multi_element_nested_dynamic_array_results_run.stderr_text.empty());
 
+    auto three_level_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_three_level_dynamic_array_results_run.or";
+    auto three_level_dynamic_array_results_ir = run_emit_llvm(
+        app,
+        three_level_dynamic_array_results_path
+    );
+    assert_success_with_stdout_contains(
+        three_level_dynamic_array_results_ir,
+        {
+            "define void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_three_level_dynamic_array_results(ptr %value)",
+            "define void @__orison_owned_cleanup.DynamicArray_DynamicArray_UInt32__."
+            "tests.concurrency_three_level_dynamic_array_results(ptr %value)",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_three_level_dynamic_array_results"
+            "(ptr %DynamicArray_DynamicArray_UInt32__.drop.drop.element.addr)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "store i32 2, ptr %task_values.element.element.dynamic_array_index4.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp6 = load { ptr, i64, i64 }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "store i32 4, ptr %thread_values.element.element.dynamic_array_index9.element.addr",
+            "call void @__orison_thread_join(ptr %abandoned_thread)\n"
+            "  br label %abandoned_thread.dynamic_array_cleanup22.cleanup.entry",
+            "call void @__orison_owned_cleanup.DynamicArray_DynamicArray_UInt32__."
+            "tests.concurrency_three_level_dynamic_array_results"
+            "(ptr %abandoned_thread.dynamic_array_cleanup22.drop.element.addr)",
+            "call void @__orison_task_await(ptr %abandoned_task)\n"
+            "  br label %abandoned_task.dynamic_array_cleanup23.cleanup.entry",
+            "call void @__orison_owned_cleanup.DynamicArray_DynamicArray_UInt32__."
+            "tests.concurrency_three_level_dynamic_array_results"
+            "(ptr %abandoned_task.dynamic_array_cleanup23.drop.element.addr)",
+            "call void @__orison_owned_cleanup.DynamicArray_DynamicArray_UInt32__."
+            "tests.concurrency_three_level_dynamic_array_results"
+            "(ptr %thread_values.dynamic_array_cleanup24.drop.element.addr)",
+            "call void @__orison_owned_cleanup.DynamicArray_DynamicArray_UInt32__."
+            "tests.concurrency_three_level_dynamic_array_results"
+            "(ptr %task_values.dynamic_array_cleanup25.drop.element.addr)",
+        }
+    );
+    auto const& three_level_ir = three_level_dynamic_array_results_ir.stdout_text;
+    auto three_level_abandoned_thread_cleanup = three_level_ir.find(
+        "abandoned_thread.dynamic_array_cleanup22.cleanup.entry:"
+    );
+    auto three_level_abandoned_task_cleanup = three_level_ir.find(
+        "abandoned_task.dynamic_array_cleanup23.cleanup.entry:"
+    );
+    auto three_level_thread_values_cleanup = three_level_ir.find(
+        "thread_values.dynamic_array_cleanup24.cleanup.entry:"
+    );
+    auto three_level_task_values_cleanup = three_level_ir.find(
+        "task_values.dynamic_array_cleanup25.cleanup.entry:"
+    );
+    assert(three_level_abandoned_thread_cleanup != std::string::npos);
+    assert(three_level_abandoned_task_cleanup != std::string::npos);
+    assert(three_level_thread_values_cleanup != std::string::npos);
+    assert(three_level_task_values_cleanup != std::string::npos);
+    assert(three_level_abandoned_thread_cleanup < three_level_abandoned_task_cleanup);
+    assert(three_level_abandoned_task_cleanup < three_level_thread_values_cleanup);
+    assert(three_level_thread_values_cleanup < three_level_task_values_cleanup);
+    auto three_level_dynamic_array_results_run = run_program(
+        app,
+        three_level_dynamic_array_results_path
+    );
+    assert(three_level_dynamic_array_results_run.exit_code == 0);
+    assert(three_level_dynamic_array_results_run.stdout_text.empty());
+    assert(three_level_dynamic_array_results_run.stderr_text.empty());
+
     auto early_return_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "concurrency_early_return_nested_dynamic_array_results_run.or";
     auto early_return_nested_dynamic_array_results_ir = run_emit_llvm(
