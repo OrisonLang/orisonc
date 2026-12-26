@@ -156,6 +156,15 @@ auto emit_local_dynamic_array_cleanups_for_names(
     std::vector<std::string> const& owner_names
 ) -> bool;
 
+auto emit_dynamic_array_descriptor_cleanup_at_storage(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::string_view owner_name,
+    std::string_view source_type_name,
+    std::string_view descriptor_storage_name
+) -> bool;
+
 auto emit_choice_dynamic_array_payload_cleanups(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,

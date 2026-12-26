@@ -508,7 +508,8 @@ drop/cleanup decisions.
   transferred descriptor's sole deallocation.
 - An abandoned task or thread whose direct result is `DynamicArray<T>` with scalar or non-owning `T` is synchronized
   automatically before generated code loads and deallocates its result descriptor, then destroys the handle.
-- Abandoning `DynamicArray<T>` with owned `T` fails lowering until recursive element cleanup is available on this path.
+- An abandoned `DynamicArray<T>` with owned `T` uses the proven cleanup definition for `T` on every initialized
+  element before descriptor deallocation. Lowering fails if that cleanup definition is unavailable.
 - Scalar abandoned results retain handle-only cleanup and do not add unused synchronization declarations.
 
 ## Follow-up work

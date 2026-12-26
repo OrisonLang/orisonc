@@ -3,6 +3,7 @@
 #include "orison/lowering/concurrency_plan.hpp"
 #include "orison/lowering/concurrency_runtime.hpp"
 #include "orison/lowering/control_flow_emitter.hpp"
+#include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/dynamic_array_runtime.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/function_signature.hpp"
@@ -434,39 +435,26 @@ auto emit_abandoned_concurrency_handle_cleanup(
             emit_concurrency_handle_destroy(binding, output);
             return true;
         }
-        if (!is_scalar_or_nonowning_source_type(sequence->element_source_type_name)) {
+        auto cleanup_output = std::ostringstream {};
+        if (!emit_dynamic_array_descriptor_cleanup_at_storage(
+                context,
+                session,
+                cleanup_output,
+                binding_name,
+                binding.result_source_type_name,
+                binding.result_storage
+            )) {
             diagnostics.error(
                 binding.source_line,
-                "lowering does not yet support abandoning a concurrency result of type " +
-                    binding.result_source_type_name + " with owned elements"
-            );
-            return false;
-        }
-
-        auto cleanup_plan = plan_dynamic_array_descriptor_cleanup(
-            binding_name,
-            binding.result_source_type_name,
-            context.lowering
-        );
-        if (!cleanup_plan.has_value()) {
-            diagnostics.error(
-                binding.source_line,
-                "lowering could not plan cleanup for abandoned concurrency result of type " +
+                "lowering could not prove cleanup for abandoned concurrency result of type " +
                     binding.result_source_type_name
             );
             return false;
         }
-        cleanup_plan->descriptor_storage_name = binding.result_storage;
-
         auto synchronize_call = concurrency_runtime_call(synchronize_operation);
         output << "  call " << synchronize_call.return_type << " @"
                << synchronize_call.symbol_name << "(ptr " << binding.handle << ")\n";
-        auto cleanup_prefix = next_llvm_temporary_name(session.state.next_temporary_index);
-        output << emit_dynamic_array_descriptor_load_cleanup_sequence(
-            *cleanup_plan,
-            cleanup_prefix + ".descriptor",
-            cleanup_prefix
-        );
+        output << cleanup_output.str();
         emit_concurrency_handle_destroy(binding, output);
         return true;
     };

@@ -1642,6 +1642,94 @@ auto emit_local_dynamic_array_cleanups_for_names(
     return true;
 }
 
+auto emit_dynamic_array_descriptor_cleanup_at_storage(
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    std::ostream& output,
+    std::string_view owner_name,
+    std::string_view source_type_name,
+    std::string_view descriptor_storage_name
+) -> bool {
+    auto descriptor_cleanup = plan_dynamic_array_descriptor_cleanup(
+        owner_name,
+        source_type_name,
+        context.lowering
+    );
+    if (!descriptor_cleanup.has_value()) {
+        return false;
+    }
+    descriptor_cleanup->descriptor_storage_name = std::string {descriptor_storage_name};
+
+    auto obligation = plan_dynamic_array_descriptor_cleanup_obligation(
+        *descriptor_cleanup,
+        session.state.emitted_dynamic_array_cleanup_obligations.size(),
+        context.lowering.package_name
+    );
+    auto element_owned_cleanup_symbol_name = std::optional<std::string> {};
+    if (!obligation.actions.empty()) {
+        element_owned_cleanup_symbol_name = authorized_descriptor_element_owned_cleanup_symbol_name(
+            obligation,
+            context.options
+        );
+        if (!element_owned_cleanup_symbol_name.has_value()) {
+            auto const package_symbol = semantics::owned_cleanup_abi_symbol_name(
+                context.lowering.package_name,
+                descriptor_cleanup->element_source_type_name
+            );
+            auto const unqualified_symbol = semantics::owned_cleanup_abi_symbol_name(
+                descriptor_cleanup->element_source_type_name
+            );
+            auto const available_symbol = std::ranges::find_if(
+                context.options.owned_cleanup_definition_symbols,
+                [&](std::string const& symbol) {
+                    return symbol == package_symbol || symbol == unqualified_symbol;
+                }
+            );
+            if (available_symbol == context.options.owned_cleanup_definition_symbols.end()) {
+                return false;
+            }
+            element_owned_cleanup_symbol_name = *available_symbol;
+        }
+        obligation.actions.front().symbol_name = *element_owned_cleanup_symbol_name;
+    }
+
+    auto sequence_plan = plan_dynamic_array_cleanup_sequence(obligation);
+    auto sequence_verification = verify_dynamic_array_cleanup_sequence_plan(sequence_plan);
+    if (!dynamic_array_cleanup_sequence_verification_passed(sequence_verification)) {
+        return false;
+    }
+    session.state.emitted_dynamic_array_cleanup_obligations.push_back(obligation);
+    session.state.emitted_dynamic_array_cleanup_sequence_plans.push_back(sequence_plan);
+    session.state.emitted_dynamic_array_cleanup_sequence_verifications.push_back(sequence_verification);
+
+    if (obligation.actions.empty()) {
+        auto prefix = next_llvm_temporary_name(session.state.next_temporary_index);
+        output << emit_dynamic_array_descriptor_load_cleanup_sequence(
+            *descriptor_cleanup,
+            prefix + ".descriptor",
+            prefix
+        );
+        return true;
+    }
+
+    auto prefix = "%" + std::string {owner_name} + ".dynamic_array_cleanup" +
+        std::to_string(session.state.next_temporary_index++);
+    auto label_prefix = prefix.substr(1);
+    output << "  br label %" << label_prefix << ".cleanup.entry\n";
+    output << label_prefix << ".cleanup.entry:\n";
+    output << emit_dynamic_array_descriptor_load(
+        prefix + ".descriptor",
+        descriptor_cleanup->descriptor_storage_name
+    );
+    output << emit_dynamic_array_descriptor_cleanup_sequence_with_optional_owned_cleanup_calls(
+        *descriptor_cleanup,
+        prefix + ".descriptor",
+        prefix,
+        element_owned_cleanup_symbol_name
+    );
+    return true;
+}
+
 auto emit_choice_dynamic_array_payload_cleanups(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,

@@ -5149,6 +5149,49 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_dynamic_array_results_run.stdout_text.empty());
     assert(abandoned_dynamic_array_results_run.stderr_text.empty());
 
+    auto abandoned_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_abandoned_nested_dynamic_array_results_run.or";
+    auto abandoned_nested_dynamic_array_results_ir = run_emit_llvm(
+        app,
+        abandoned_nested_dynamic_array_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_nested_dynamic_array_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Payload."
+            "tests.concurrency_abandoned_nested_dynamic_array_results(ptr %value)",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  br label %worker.dynamic_array_cleanup2.cleanup.entry",
+            "%worker.dynamic_array_cleanup2.drop.index = phi i64",
+            "call void @__orison_owned_cleanup.Payload."
+            "tests.concurrency_abandoned_nested_dynamic_array_results"
+            "(ptr %worker.dynamic_array_cleanup2.drop.element.addr)",
+            "worker.dynamic_array_cleanup2.drop.done:\n"
+            "  call void @__orison_dynamic_array_deallocate(ptr "
+            "%worker.dynamic_array_cleanup2.cleanup.data, i64 24, "
+            "i64 %worker.dynamic_array_cleanup2.cleanup.capacity)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  br label %pending.dynamic_array_cleanup3.cleanup.entry",
+            "%pending.dynamic_array_cleanup3.drop.index = phi i64",
+            "call void @__orison_owned_cleanup.Payload."
+            "tests.concurrency_abandoned_nested_dynamic_array_results"
+            "(ptr %pending.dynamic_array_cleanup3.drop.element.addr)",
+            "pending.dynamic_array_cleanup3.drop.done:\n"
+            "  call void @__orison_dynamic_array_deallocate(ptr "
+            "%pending.dynamic_array_cleanup3.cleanup.data, i64 24, "
+            "i64 %pending.dynamic_array_cleanup3.cleanup.capacity)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto abandoned_nested_dynamic_array_results_run = run_program(
+        app,
+        abandoned_nested_dynamic_array_results_path
+    );
+    assert(abandoned_nested_dynamic_array_results_run.exit_code == 0);
+    assert(abandoned_nested_dynamic_array_results_run.stdout_text.empty());
+    assert(abandoned_nested_dynamic_array_results_run.stderr_text.empty());
+
     auto tail_call_abandoned_cleanup_ir = run_emit_llvm(app, tail_call_abandoned_cleanup_path);
     assert_success_with_stdout_contains(
         tail_call_abandoned_cleanup_ir,

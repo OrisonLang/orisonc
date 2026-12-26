@@ -410,9 +410,63 @@ auto test_abandoned_handle_cleanup() -> void {
     assert(unsupported_diagnostics.has_errors());
     assert(unsupported_diagnostics.entries().size() == 1);
     assert(unsupported_diagnostics.entries()[0].line == 24);
-    assert(unsupported_diagnostics.entries()[0].message.find("with owned elements") != std::string::npos);
+    assert(unsupported_diagnostics.entries()[0].message.find("could not prove cleanup") != std::string::npos);
     assert(unsupported_output.str().empty());
     assert(!unsupported_state.task_bindings.at("nested").handle_destroyed);
+
+    auto proven_context = orison::lowering::LoweringEmissionContext {
+        .lowering = lowering,
+        .string_constants = string_constants,
+        .options = orison::lowering::LlvmIrEmissionOptions {
+            .owned_cleanup_definition_symbols = {
+                "__orison_owned_cleanup.DynamicArray_UInt32_",
+            },
+        },
+    };
+    auto proven_state = orison::lowering::FunctionLoweringState {};
+    proven_state.task_bindings.emplace("nested", orison::lowering::ConcurrencyBinding {
+        .handle = "%nested",
+        .result_storage = "%nested.task.result",
+        .result_type = orison::lowering::LoweredType {
+            .type = "{ ptr, i64, i64 }",
+            .signedness = orison::lowering::IntegerSignedness::not_integer,
+        },
+        .result_source_type_name = "DynamicArray<DynamicArray<UInt32>>",
+        .source_line = 24,
+    });
+    proven_state.task_binding_order = {"nested"};
+    auto proven_failures = orison::lowering::LoweringFailures {};
+    auto proven_session = orison::lowering::FunctionLoweringSession {
+        .state = proven_state,
+        .failures = proven_failures,
+    };
+    auto proven_diagnostics = orison::diagnostics::DiagnosticBag {};
+    auto proven_output = std::ostringstream {};
+    assert(orison::lowering::emit_abandoned_concurrency_handle_cleanup(
+        proven_context,
+        proven_session,
+        proven_diagnostics,
+        proven_output
+    ));
+    assert(!proven_diagnostics.has_errors());
+    assert(proven_output.str().find(
+        "call void @__orison_task_await(ptr %nested)"
+    ) != std::string::npos);
+    assert(proven_output.str().find(
+        "call void @__orison_owned_cleanup.DynamicArray_UInt32_(ptr "
+        "%nested.dynamic_array_cleanup0.drop.element.addr)"
+    ) != std::string::npos);
+    assert(proven_output.str().find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%nested.dynamic_array_cleanup0.cleanup.data, i64 24"
+    ) != std::string::npos);
+    assert(proven_output.str().find(
+        "call void @__orison_concurrency_handle_destroy(ptr %nested)"
+    ) != std::string::npos);
+    assert(proven_state.emitted_dynamic_array_cleanup_obligations.size() == 1);
+    assert(proven_state.emitted_dynamic_array_cleanup_sequence_plans.size() == 1);
+    assert(proven_state.emitted_dynamic_array_cleanup_sequence_verifications.size() == 1);
+    assert(proven_state.task_bindings.at("nested").handle_destroyed);
 }
 
 }  // namespace
