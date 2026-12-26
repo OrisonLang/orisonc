@@ -1375,6 +1375,76 @@ auto main(int argc, char** argv) -> int {
     assert(choice_thread.stdout_text.empty());
     assert(choice_thread.stderr_text.empty());
 
+    auto choice_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_choice_dynamic_array_payload_results_run.or";
+    auto choice_dynamic_array_results_ir = run_emit_llvm(app, choice_dynamic_array_results_path);
+    assert_success_with_stdout_contains(
+        choice_dynamic_array_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_choice_dynamic_array_payload_results(ptr %value)",
+            "%Buffered.drop.Ready.is_active = icmp eq i32 %Buffered.drop.tag, 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffered.drop.Ready.values.cleanup.data, i64 4, "
+            "i64 %Buffered.drop.Ready.values.cleanup.capacity)",
+            "define i32 @consume({ i32, { ptr, i64, i64 } } %buffer)",
+            "switch i32 %tmp0, label %switch.unreachable.0",
+            "%values.dynamic_array_index2.in_bounds = icmp ult i64 0, "
+            "%values.dynamic_array_index2.length",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%values.dynamic_array_cleanup3.cleanup.data, i64 4, "
+            "i64 %values.dynamic_array_cleanup3.cleanup.capacity)",
+            "%pending.task.result = alloca { i32, { ptr, i64, i64 } }",
+            "call ptr @__orison_task_spawn(ptr @__orison_task_thunk.main.21.0, "
+            "ptr %pending.task.env, ptr %pending.task.result, i64 32, ptr null)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { i32, { ptr, i64, i64 } }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "%tmp2 = call i32 @consume({ i32, { ptr, i64, i64 } } %tmp1)",
+            "%worker.thread.result = alloca { i32, { ptr, i64, i64 } }",
+            "call ptr @__orison_thread_spawn(ptr @__orison_thread_thunk.main.29.1, "
+            "ptr %worker.thread.env, ptr %worker.thread.result, i64 32, ptr null)",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp4 = load { i32, { ptr, i64, i64 } }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "%tmp5 = call i32 @consume({ i32, { ptr, i64, i64 } } %tmp4)",
+            "store i32 17, ptr %values.dynamic_array_append0.element.addr",
+            "store i32 19, ptr %values.dynamic_array_append0.element.addr",
+            "store { i32, { ptr, i64, i64 } } %tmp3, ptr %result_storage",
+        }
+    );
+    auto const& choice_dynamic_array_ir = choice_dynamic_array_results_ir.stdout_text;
+    auto choice_dynamic_array_task_thunk = choice_dynamic_array_ir.find(
+        "define private void @__orison_task_thunk.main.21.0"
+    );
+    auto choice_dynamic_array_thread_thunk = choice_dynamic_array_ir.find(
+        "define private void @__orison_thread_thunk.main.29.1"
+    );
+    auto choice_dynamic_array_task_store = choice_dynamic_array_ir.find(
+        "store { i32, { ptr, i64, i64 } } %tmp3, ptr %result_storage",
+        choice_dynamic_array_task_thunk
+    );
+    auto choice_dynamic_array_thread_store = choice_dynamic_array_ir.find(
+        "store { i32, { ptr, i64, i64 } } %tmp3, ptr %result_storage",
+        choice_dynamic_array_thread_thunk
+    );
+    auto choice_dynamic_array_task_cleanup = choice_dynamic_array_ir.find(
+        "%values.dynamic_array_cleanup",
+        choice_dynamic_array_task_thunk
+    );
+    assert(choice_dynamic_array_task_thunk != std::string::npos);
+    assert(choice_dynamic_array_thread_thunk != std::string::npos);
+    assert(choice_dynamic_array_task_store != std::string::npos);
+    assert(choice_dynamic_array_thread_store != std::string::npos);
+    assert(choice_dynamic_array_task_thunk < choice_dynamic_array_task_store);
+    assert(choice_dynamic_array_task_store < choice_dynamic_array_thread_thunk);
+    assert(choice_dynamic_array_thread_thunk < choice_dynamic_array_thread_store);
+    assert(choice_dynamic_array_task_cleanup == std::string::npos);
+    auto choice_dynamic_array_results_run = run_program(app, choice_dynamic_array_results_path);
+    assert(choice_dynamic_array_results_run.exit_code == 0);
+    assert(choice_dynamic_array_results_run.stdout_text.empty());
+    assert(choice_dynamic_array_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

@@ -1,0 +1,37 @@
+package tests.concurrency_choice_dynamic_array_payload_results
+
+choice Buffered
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+implements Shareable for Buffered
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Buffered
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+function consume(buffer: Buffered) -> UInt32
+    switch buffer
+        Ready(values) => values[0]
+        Empty => 100 as UInt32
+
+async function main() -> UInt32
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(17 as UInt32)
+        Ready(values)
+
+    let task_result: Buffered = await pending
+    let task_value: UInt32 = consume(task_result)
+
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(19 as UInt32)
+        Ready(values)
+
+    let thread_result: Buffered = worker.join()
+    let thread_value: UInt32 = consume(thread_result)
+
+    task_value + thread_value - 36 as UInt32

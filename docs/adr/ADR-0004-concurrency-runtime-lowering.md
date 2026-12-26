@@ -529,6 +529,9 @@ drop/cleanup decisions.
 - Early task and thread returns preserve the same three-level transfer rule. Each thunk recursively finalizes a
   separate three-level scratch owner before publishing the returned outer descriptor; the transferred descriptor is
   excluded from thunk cleanup and becomes the receiving scope's sole cleanup responsibility.
+- Choice results with an owned `DynamicArray<UInt32>` payload cross task and thread boundaries as a 32-byte tagged
+  descriptor value. Producer thunks transfer the payload without cleanup; a consuming switch moves the active payload
+  into its case binding and performs the sole bounds-checked use and descriptor deallocation.
 
 ## Follow-up work
 
