@@ -5158,12 +5158,12 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         abandoned_nested_dynamic_array_results_ir,
         {
-            "define void @__orison_owned_cleanup.Payload."
+            "define void @__orison_owned_cleanup.DynamicArray_UInt32_."
             "tests.concurrency_abandoned_nested_dynamic_array_results(ptr %value)",
             "call void @__orison_thread_join(ptr %worker)\n"
             "  br label %worker.dynamic_array_cleanup2.cleanup.entry",
             "%worker.dynamic_array_cleanup2.drop.index = phi i64",
-            "call void @__orison_owned_cleanup.Payload."
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
             "tests.concurrency_abandoned_nested_dynamic_array_results"
             "(ptr %worker.dynamic_array_cleanup2.drop.element.addr)",
             "worker.dynamic_array_cleanup2.drop.done:\n"
@@ -5174,7 +5174,7 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_task_await(ptr %pending)\n"
             "  br label %pending.dynamic_array_cleanup3.cleanup.entry",
             "%pending.dynamic_array_cleanup3.drop.index = phi i64",
-            "call void @__orison_owned_cleanup.Payload."
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
             "tests.concurrency_abandoned_nested_dynamic_array_results"
             "(ptr %pending.dynamic_array_cleanup3.drop.element.addr)",
             "pending.dynamic_array_cleanup3.drop.done:\n"

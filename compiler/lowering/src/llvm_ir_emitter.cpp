@@ -761,6 +761,27 @@ auto emit_record_owned_cleanup_body(
     return output.str();
 }
 
+auto emit_dynamic_array_owned_cleanup_body(
+    std::string_view source_type_name,
+    LoweringContext const& context,
+    std::vector<semantics::OwnedCleanupImplementation> const& implementations
+) -> std::optional<std::string> {
+    auto plan = plan_dynamic_array_descriptor_cleanup(source_type_name, source_type_name, context);
+    if (!plan.has_value()) {
+        return std::nullopt;
+    }
+
+    auto output = std::ostringstream {};
+    output << emit_dynamic_array_owned_cleanup_field_sequence(
+        *plan,
+        "%value",
+        "%" + cleanup_local_name_part(source_type_name) + ".drop",
+        owned_cleanup_element_symbol(plan->element_source_type_name, implementations)
+    );
+    output << "  ret void\n";
+    return output.str();
+}
+
 auto emit_choice_owned_cleanup_body(
     std::string_view source_type_name,
     LoweringContext const& context,
@@ -1015,7 +1036,13 @@ auto emit_owned_cleanup_definitions(
         }
         output << "define void @" << implementation->abi_symbol_name << "(ptr %value) {\n";
         output << "entry:\n";
-        if (context.choices.contains(implementation->source_type_name)) {
+        if (auto dynamic_array_body = emit_dynamic_array_owned_cleanup_body(
+                implementation->source_type_name,
+                context,
+                implementations
+            )) {
+            output << *dynamic_array_body;
+        } else if (context.choices.contains(implementation->source_type_name)) {
             output << emit_choice_owned_cleanup_body(
                 implementation->source_type_name,
                 context,

@@ -1,13 +1,10 @@
 package tests.concurrency_abandoned_nested_dynamic_array_results
 
-record Payload
-    public values: DynamicArray<UInt32>
-
-implements Shareable for DynamicArray<Payload>
+implements Shareable for DynamicArray<DynamicArray<UInt32>>
     function shareable_placeholder(this: shared This) -> Unit
         return
 
-implements Transferable for DynamicArray<Payload>
+implements Transferable for DynamicArray<DynamicArray<UInt32>>
     function transferable_placeholder(this: shared This) -> Unit
         return
 
@@ -15,15 +12,15 @@ async function main() -> UInt32
     let pending = task
         var inner: DynamicArray<UInt32> = DynamicArray()
         inner.push(41 as UInt32)
-        var outer: DynamicArray<Payload> = DynamicArray()
-        outer.push(Payload(inner))
+        var outer: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        outer.push(inner)
         outer
 
     let worker = thread
         var inner: DynamicArray<UInt32> = DynamicArray()
         inner.push(43 as UInt32)
-        var outer: DynamicArray<Payload> = DynamicArray()
-        outer.push(Payload(inner))
+        var outer: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        outer.push(inner)
         outer
 
     0 as UInt32

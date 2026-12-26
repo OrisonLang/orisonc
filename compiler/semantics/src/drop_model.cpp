@@ -249,7 +249,11 @@ auto collect_compiler_intrinsic_owned_cleanup_implementations(
                 return candidate.name == base_name;
             }
         );
-        if (record == module.records.end() && choice == module.choices.end()) {
+        auto const concrete_dynamic_array =
+            base_name == "DynamicArray" && generic_start != std::string::npos &&
+            generic_start + 1 < site.source_type_name.size() && site.source_type_name.ends_with('>') &&
+            site.owner_name.ends_with(".element");
+        if (record == module.records.end() && choice == module.choices.end() && !concrete_dynamic_array) {
             continue;
         }
         auto const symbol_name = owned_cleanup_abi_symbol_name(module.package_name, site.source_type_name);
@@ -267,7 +271,9 @@ auto collect_compiler_intrinsic_owned_cleanup_implementations(
         implementations.push_back(compiler_intrinsic_owned_cleanup_implementation(
             module.package_name,
             site.source_type_name,
-            record != module.records.end() ? record->line : choice->line
+            record != module.records.end()
+                ? record->line
+                : choice != module.choices.end() ? choice->line : site.site_line
         ));
     }
     return implementations;

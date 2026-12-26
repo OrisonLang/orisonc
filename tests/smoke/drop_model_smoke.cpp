@@ -373,10 +373,16 @@ int main() {
                     .owner_name = "buffered",
                     .site_line = 16,
                 },
+                orison::semantics::OwnedCleanupSite {
+                    .source_type_name = "DynamicArray<UInt32>",
+                    .abi_symbol_name = orison::semantics::owned_cleanup_abi_symbol_name("DynamicArray<UInt32>"),
+                    .owner_name = "values.element",
+                    .site_line = 17,
+                },
             },
             module
         );
-    assert(compiler_owned_implementations.size() == 3);
+    assert(compiler_owned_implementations.size() == 4);
     assert(compiler_owned_implementations[0].source_type_name == "Payload");
     assert(compiler_owned_implementations[0].declaration_line == 4);
     assert(compiler_owned_implementations[0].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
@@ -386,6 +392,9 @@ int main() {
     assert(compiler_owned_implementations[2].source_type_name == "Buffered");
     assert(compiler_owned_implementations[2].declaration_line == 6);
     assert(compiler_owned_implementations[2].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
+    assert(compiler_owned_implementations[3].source_type_name == "DynamicArray<UInt32>");
+    assert(compiler_owned_implementations[3].declaration_line == 17);
+    assert(compiler_owned_implementations[3].origin == orison::semantics::OwnedCleanupImplementationOrigin::compiler_intrinsic);
 
     auto resource_site = orison::semantics::OwnedCleanupSite {
         .source_type_name = "Resource",

@@ -4417,3 +4417,7 @@ representation.
   Production rewrite failures discard mutated module IR, while object-emission failures may retain the previously
   verified module IR. Focused pipeline coverage pins lowering failure with audit collection enabled. No protected
   syntax, semantic rule, ABI, or artifact format changed.
+- 2026-12-25 A concrete `DynamicArray<T>` used as an owned element receives a compiler-owned cleanup implementation.
+  Lowering emits its descriptor cleanup definition from the existing element-walk, deallocation, and finalization
+  primitives; owned `T` still requires a proven cleanup definition. Ordinary descriptors retain inline cleanup. This
+  enables direct nested dynamic-array insertion and recursive cleanup without a source-level cleanup interface.
