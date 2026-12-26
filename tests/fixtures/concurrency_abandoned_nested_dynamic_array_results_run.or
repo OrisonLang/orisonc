@@ -10,17 +10,23 @@ implements Transferable for DynamicArray<DynamicArray<UInt32>>
 
 async function main() -> UInt32
     let pending = task
-        var inner: DynamicArray<UInt32> = DynamicArray()
-        inner.push(41 as UInt32)
+        var first: DynamicArray<UInt32> = DynamicArray()
+        first.push(41 as UInt32)
+        var second: DynamicArray<UInt32> = DynamicArray()
+        second.push(42 as UInt32)
         var outer: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
-        outer.push(inner)
+        outer.push(first)
+        outer.push(second)
         outer
 
     let worker = thread
-        var inner: DynamicArray<UInt32> = DynamicArray()
-        inner.push(43 as UInt32)
+        var first: DynamicArray<UInt32> = DynamicArray()
+        first.push(43 as UInt32)
+        var second: DynamicArray<UInt32> = DynamicArray()
+        second.push(44 as UInt32)
         var outer: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
-        outer.push(inner)
+        outer.push(first)
+        outer.push(second)
         outer
 
     0 as UInt32

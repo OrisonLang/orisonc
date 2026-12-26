@@ -5163,6 +5163,9 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_thread_join(ptr %worker)\n"
             "  br label %worker.dynamic_array_cleanup2.cleanup.entry",
             "%worker.dynamic_array_cleanup2.drop.index = phi i64",
+            "%worker.dynamic_array_cleanup2.drop.more = icmp ult i64 "
+            "%worker.dynamic_array_cleanup2.drop.index, "
+            "%worker.dynamic_array_cleanup2.cleanup.length",
             "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
             "tests.concurrency_abandoned_nested_dynamic_array_results"
             "(ptr %worker.dynamic_array_cleanup2.drop.element.addr)",
@@ -5174,6 +5177,9 @@ auto main(int argc, char** argv) -> int {
             "call void @__orison_task_await(ptr %pending)\n"
             "  br label %pending.dynamic_array_cleanup3.cleanup.entry",
             "%pending.dynamic_array_cleanup3.drop.index = phi i64",
+            "%pending.dynamic_array_cleanup3.drop.more = icmp ult i64 "
+            "%pending.dynamic_array_cleanup3.drop.index, "
+            "%pending.dynamic_array_cleanup3.cleanup.length",
             "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
             "tests.concurrency_abandoned_nested_dynamic_array_results"
             "(ptr %pending.dynamic_array_cleanup3.drop.element.addr)",
@@ -5184,6 +5190,54 @@ auto main(int argc, char** argv) -> int {
             "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
         }
     );
+    auto const& abandoned_nested_ir = abandoned_nested_dynamic_array_results_ir.stdout_text;
+    auto abandoned_nested_task_thunk = abandoned_nested_ir.find(
+        "define private void @__orison_task_thunk.main.12.0"
+    );
+    auto abandoned_nested_thread_thunk = abandoned_nested_ir.find(
+        "define private void @__orison_thread_thunk.main.22.1"
+    );
+    auto abandoned_nested_task_second_element = abandoned_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp4, ptr %outer.dynamic_array_append5.element.addr",
+        abandoned_nested_task_thunk
+    );
+    auto abandoned_nested_task_second_length = abandoned_nested_ir.find(
+        "%outer.dynamic_array_append5.next.length = add i64 "
+        "%outer.dynamic_array_append5.active.length, 1",
+        abandoned_nested_task_second_element
+    );
+    auto abandoned_nested_task_result_store = abandoned_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp6, ptr %result_storage",
+        abandoned_nested_task_second_length
+    );
+    auto abandoned_nested_thread_second_element = abandoned_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp4, ptr %outer.dynamic_array_append5.element.addr",
+        abandoned_nested_thread_thunk
+    );
+    auto abandoned_nested_thread_second_length = abandoned_nested_ir.find(
+        "%outer.dynamic_array_append5.next.length = add i64 "
+        "%outer.dynamic_array_append5.active.length, 1",
+        abandoned_nested_thread_second_element
+    );
+    auto abandoned_nested_thread_result_store = abandoned_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp6, ptr %result_storage",
+        abandoned_nested_thread_second_length
+    );
+    assert(abandoned_nested_task_thunk != std::string::npos);
+    assert(abandoned_nested_thread_thunk != std::string::npos);
+    assert(abandoned_nested_task_second_element != std::string::npos);
+    assert(abandoned_nested_task_second_length != std::string::npos);
+    assert(abandoned_nested_task_result_store != std::string::npos);
+    assert(abandoned_nested_thread_second_element != std::string::npos);
+    assert(abandoned_nested_thread_second_length != std::string::npos);
+    assert(abandoned_nested_thread_result_store != std::string::npos);
+    assert(abandoned_nested_task_thunk < abandoned_nested_task_second_element);
+    assert(abandoned_nested_task_second_element < abandoned_nested_task_second_length);
+    assert(abandoned_nested_task_second_length < abandoned_nested_task_result_store);
+    assert(abandoned_nested_task_result_store < abandoned_nested_thread_thunk);
+    assert(abandoned_nested_thread_thunk < abandoned_nested_thread_second_element);
+    assert(abandoned_nested_thread_second_element < abandoned_nested_thread_second_length);
+    assert(abandoned_nested_thread_second_length < abandoned_nested_thread_result_store);
     auto abandoned_nested_dynamic_array_results_run = run_program(
         app,
         abandoned_nested_dynamic_array_results_path

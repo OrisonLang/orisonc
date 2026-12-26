@@ -520,6 +520,9 @@ drop/cleanup decisions.
 - Multi-element nested task and thread results exercise growth at both descriptor levels. Parent cleanup walks the
   runtime outer length and invokes the compiler-owned inner descriptor cleanup for every initialized element before
   outer deallocation; compile-link-run coverage verifies both transfer paths and reverse lexical cleanup order.
+- Abandoned multi-element nested task and thread results use the same runtime-length walk after automatic
+  synchronization. Each initialized inner descriptor is finalized before outer deallocation and handle destruction;
+  compile-link-run coverage exercises both producer forms without explicit `await` or `.join()` in source.
 
 ## Follow-up work
 
