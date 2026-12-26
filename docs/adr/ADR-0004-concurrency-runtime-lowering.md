@@ -526,6 +526,9 @@ drop/cleanup decisions.
 - Three-level nested DynamicArray results compose compiler-owned cleanup definitions recursively. Consumed task and
   thread results transfer into parent-owned locals, while abandoned results synchronize automatically; every outer
   cleanup invokes the middle descriptor cleanup, which invokes the leaf descriptor cleanup before deallocation.
+- Early task and thread returns preserve the same three-level transfer rule. Each thunk recursively finalizes a
+  separate three-level scratch owner before publishing the returned outer descriptor; the transferred descriptor is
+  excluded from thunk cleanup and becomes the receiving scope's sole cleanup responsibility.
 
 ## Follow-up work
 
