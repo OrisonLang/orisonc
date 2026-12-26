@@ -467,6 +467,51 @@ auto test_abandoned_handle_cleanup() -> void {
     assert(proven_state.emitted_dynamic_array_cleanup_sequence_plans.size() == 1);
     assert(proven_state.emitted_dynamic_array_cleanup_sequence_verifications.size() == 1);
     assert(proven_state.task_bindings.at("nested").handle_destroyed);
+
+    auto owned_choice_lowering = orison::lowering::LoweringContext {};
+    owned_choice_lowering.package_name = "tests.abandoned_choice";
+    auto owned_choice_context = orison::lowering::LoweringEmissionContext {
+        .lowering = owned_choice_lowering,
+        .string_constants = string_constants,
+        .options = orison::lowering::LlvmIrEmissionOptions {
+            .owned_cleanup_definition_symbols = {
+                "__orison_owned_cleanup.Buffered.tests.abandoned_choice",
+            },
+        },
+    };
+    auto owned_choice_state = orison::lowering::FunctionLoweringState {};
+    owned_choice_state.thread_bindings.emplace("worker", orison::lowering::ConcurrencyBinding {
+        .handle = "%worker",
+        .result_storage = "%worker.thread.result",
+        .result_type = orison::lowering::LoweredType {
+            .type = "{ i32, { ptr, i64, i64 } }",
+            .signedness = orison::lowering::IntegerSignedness::not_integer,
+        },
+        .result_source_type_name = "Buffered",
+        .source_line = 30,
+    });
+    owned_choice_state.thread_binding_order = {"worker"};
+    auto owned_choice_failures = orison::lowering::LoweringFailures {};
+    auto owned_choice_session = orison::lowering::FunctionLoweringSession {
+        .state = owned_choice_state,
+        .failures = owned_choice_failures,
+    };
+    auto owned_choice_diagnostics = orison::diagnostics::DiagnosticBag {};
+    auto owned_choice_output = std::ostringstream {};
+    assert(orison::lowering::emit_abandoned_concurrency_handle_cleanup(
+        owned_choice_context,
+        owned_choice_session,
+        owned_choice_diagnostics,
+        owned_choice_output
+    ));
+    assert(!owned_choice_diagnostics.has_errors());
+    assert(
+        owned_choice_output.str() ==
+        "  call void @__orison_thread_join(ptr %worker)\n"
+        "  call void @__orison_owned_cleanup.Buffered.tests.abandoned_choice(ptr %worker.thread.result)\n"
+        "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+    );
+    assert(owned_choice_state.thread_bindings.at("worker").handle_destroyed);
 }
 
 }  // namespace

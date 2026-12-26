@@ -532,6 +532,9 @@ drop/cleanup decisions.
 - Choice results with an owned `DynamicArray<UInt32>` payload cross task and thread boundaries as a 32-byte tagged
   descriptor value. Producer thunks transfer the payload without cleanup; a consuming switch moves the active payload
   into its case binding and performs the sole bounds-checked use and descriptor deallocation.
+- Abandoned choice results with owned payloads synchronize before the compiler-owned cleanup definition receives the
+  typed result storage address. The cleanup definition inspects the runtime tag and finalizes only the active payload;
+  handle destruction follows cleanup for both task and thread results.
 
 ## Follow-up work
 

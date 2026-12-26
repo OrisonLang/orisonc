@@ -16,6 +16,9 @@
 #include "orison/lowering/statement_emitter.hpp"
 #include "orison/lowering/unit_deferred_cleanup.hpp"
 
+#include "orison/semantics/drop_model.hpp"
+
+#include <algorithm>
 #include <iterator>
 #include <utility>
 
@@ -432,6 +435,22 @@ auto emit_abandoned_concurrency_handle_cleanup(
     ) -> bool {
         auto sequence = dynamic_sequence_source_type(binding.result_source_type_name);
         if (!sequence.has_value() || sequence->kind != DynamicSequenceKind::dynamic_array) {
+            auto const cleanup_symbol = semantics::owned_cleanup_abi_symbol_name(
+                context.lowering.package_name,
+                binding.result_source_type_name
+            );
+            if (std::ranges::find(
+                    context.options.owned_cleanup_definition_symbols,
+                    cleanup_symbol
+                ) == context.options.owned_cleanup_definition_symbols.end()) {
+                emit_concurrency_handle_destroy(binding, output);
+                return true;
+            }
+            auto synchronize_call = concurrency_runtime_call(synchronize_operation);
+            output << "  call " << synchronize_call.return_type << " @"
+                   << synchronize_call.symbol_name << "(ptr " << binding.handle << ")\n";
+            output << "  call void @" << cleanup_symbol << "(ptr "
+                   << binding.result_storage << ")\n";
             emit_concurrency_handle_destroy(binding, output);
             return true;
         }

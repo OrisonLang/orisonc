@@ -1445,6 +1445,50 @@ auto main(int argc, char** argv) -> int {
     assert(choice_dynamic_array_results_run.stdout_text.empty());
     assert(choice_dynamic_array_results_run.stderr_text.empty());
 
+    auto abandoned_choice_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" /
+        "concurrency_abandoned_choice_dynamic_array_payload_results_run.or";
+    auto abandoned_choice_results_ir = run_emit_llvm(app, abandoned_choice_results_path);
+    assert_success_with_stdout_contains(
+        abandoned_choice_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_choice_dynamic_array_payload_results(ptr %value)",
+            "%Buffered.drop.Ready.is_active = icmp eq i32 %Buffered.drop.tag, 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffered.drop.Ready.values.cleanup.data, i64 4, "
+            "i64 %Buffered.drop.Ready.values.cleanup.capacity)",
+            "%ready_task.task.result = alloca { i32, { ptr, i64, i64 } }",
+            "%empty_task.task.result = alloca { i32, { ptr, i64, i64 } }",
+            "%ready_thread.thread.result = alloca { i32, { ptr, i64, i64 } }",
+            "%empty_thread.thread.result = alloca { i32, { ptr, i64, i64 } }",
+            "call void @__orison_thread_join(ptr %ready_thread)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_choice_dynamic_array_payload_results"
+            "(ptr %ready_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_thread)",
+            "call void @__orison_thread_join(ptr %empty_thread)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_choice_dynamic_array_payload_results"
+            "(ptr %empty_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_thread)",
+            "call void @__orison_task_await(ptr %ready_task)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_choice_dynamic_array_payload_results"
+            "(ptr %ready_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_task)",
+            "call void @__orison_task_await(ptr %empty_task)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_choice_dynamic_array_payload_results"
+            "(ptr %empty_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_task)",
+        }
+    );
+    auto abandoned_choice_results_run = run_program(app, abandoned_choice_results_path);
+    assert(abandoned_choice_results_run.exit_code == 0);
+    assert(abandoned_choice_results_run.stdout_text.empty());
+    assert(abandoned_choice_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);
