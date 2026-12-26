@@ -5250,6 +5250,110 @@ auto main(int argc, char** argv) -> int {
     assert(consumed_nested_dynamic_array_results_run.stdout_text.empty());
     assert(consumed_nested_dynamic_array_results_run.stderr_text.empty());
 
+    auto multi_element_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_multi_element_nested_dynamic_array_results_run.or";
+    auto multi_element_nested_dynamic_array_results_ir = run_emit_llvm(
+        app,
+        multi_element_nested_dynamic_array_results_path
+    );
+    assert_success_with_stdout_contains(
+        multi_element_nested_dynamic_array_results_ir,
+        {
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "%task_values.element.dynamic_array_index3.in_bounds = icmp ult i64 1, "
+            "%task_values.element.dynamic_array_index3.length",
+            "store i32 5, ptr %task_values.element.dynamic_array_index3.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp5 = load { ptr, i64, i64 }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "%thread_values.element.dynamic_array_index7.in_bounds = icmp ult i64 0, "
+            "%thread_values.element.dynamic_array_index7.length",
+            "store i32 10, ptr %thread_values.element.dynamic_array_index7.element.addr",
+            "%thread_values.dynamic_array_cleanup40.drop.more = icmp ult i64 "
+            "%thread_values.dynamic_array_cleanup40.drop.index, "
+            "%thread_values.dynamic_array_cleanup40.cleanup.length",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_multi_element_nested_dynamic_array_results"
+            "(ptr %thread_values.dynamic_array_cleanup40.drop.element.addr)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%thread_values.dynamic_array_cleanup40.cleanup.data, i64 24, "
+            "i64 %thread_values.dynamic_array_cleanup40.cleanup.capacity)",
+            "%task_values.dynamic_array_cleanup41.drop.more = icmp ult i64 "
+            "%task_values.dynamic_array_cleanup41.drop.index, "
+            "%task_values.dynamic_array_cleanup41.cleanup.length",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_multi_element_nested_dynamic_array_results"
+            "(ptr %task_values.dynamic_array_cleanup41.drop.element.addr)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%task_values.dynamic_array_cleanup41.cleanup.data, i64 24, "
+            "i64 %task_values.dynamic_array_cleanup41.cleanup.capacity)",
+        }
+    );
+    auto const& multi_element_nested_ir = multi_element_nested_dynamic_array_results_ir.stdout_text;
+    auto multi_element_task_thunk = multi_element_nested_ir.find(
+        "define private void @__orison_task_thunk.main.12.0"
+    );
+    auto multi_element_thread_thunk = multi_element_nested_ir.find(
+        "define private void @__orison_thread_thunk.main.27.1"
+    );
+    auto multi_element_task_inner_growth = multi_element_nested_ir.find(
+        "i64 4, i64 %first.dynamic_array_append0.next.capacity)",
+        multi_element_task_thunk
+    );
+    auto multi_element_task_outer_growth = multi_element_nested_ir.find(
+        "i64 24, i64 %outer.dynamic_array_append7.next.capacity)",
+        multi_element_task_inner_growth
+    );
+    auto multi_element_task_result_store = multi_element_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp8, ptr %result_storage",
+        multi_element_task_outer_growth
+    );
+    auto multi_element_thread_inner_growth = multi_element_nested_ir.find(
+        "i64 4, i64 %first.dynamic_array_append0.next.capacity)",
+        multi_element_thread_thunk
+    );
+    auto multi_element_thread_outer_growth = multi_element_nested_ir.find(
+        "i64 24, i64 %outer.dynamic_array_append7.next.capacity)",
+        multi_element_thread_inner_growth
+    );
+    auto multi_element_thread_result_store = multi_element_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp8, ptr %result_storage",
+        multi_element_thread_outer_growth
+    );
+    assert(multi_element_task_thunk != std::string::npos);
+    assert(multi_element_thread_thunk != std::string::npos);
+    assert(multi_element_task_inner_growth != std::string::npos);
+    assert(multi_element_task_outer_growth != std::string::npos);
+    assert(multi_element_task_result_store != std::string::npos);
+    assert(multi_element_thread_inner_growth != std::string::npos);
+    assert(multi_element_thread_outer_growth != std::string::npos);
+    assert(multi_element_thread_result_store != std::string::npos);
+    assert(multi_element_task_thunk < multi_element_task_inner_growth);
+    assert(multi_element_task_inner_growth < multi_element_task_outer_growth);
+    assert(multi_element_task_outer_growth < multi_element_task_result_store);
+    assert(multi_element_task_result_store < multi_element_thread_thunk);
+    assert(multi_element_thread_thunk < multi_element_thread_inner_growth);
+    assert(multi_element_thread_inner_growth < multi_element_thread_outer_growth);
+    assert(multi_element_thread_outer_growth < multi_element_thread_result_store);
+    auto multi_element_thread_cleanup = multi_element_nested_ir.find(
+        "thread_values.dynamic_array_cleanup40.cleanup.entry:"
+    );
+    auto multi_element_task_cleanup = multi_element_nested_ir.find(
+        "task_values.dynamic_array_cleanup41.cleanup.entry:"
+    );
+    assert(multi_element_thread_cleanup != std::string::npos);
+    assert(multi_element_task_cleanup != std::string::npos);
+    assert(multi_element_thread_cleanup < multi_element_task_cleanup);
+    auto multi_element_nested_dynamic_array_results_run = run_program(
+        app,
+        multi_element_nested_dynamic_array_results_path
+    );
+    assert(multi_element_nested_dynamic_array_results_run.exit_code == 0);
+    assert(multi_element_nested_dynamic_array_results_run.stdout_text.empty());
+    assert(multi_element_nested_dynamic_array_results_run.stderr_text.empty());
+
     auto early_return_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "tests" / "fixtures" / "concurrency_early_return_nested_dynamic_array_results_run.or";
     auto early_return_nested_dynamic_array_results_ir = run_emit_llvm(

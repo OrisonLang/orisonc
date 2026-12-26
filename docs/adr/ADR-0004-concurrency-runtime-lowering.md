@@ -517,6 +517,9 @@ drop/cleanup decisions.
 - Early task and thread returns apply the same nested transfer rule. Each thunk recursively finalizes a separate nested
   scratch owner before publishing the returned outer descriptor, while the parent retains sole cleanup responsibility
   for the transferred inner and outer storage.
+- Multi-element nested task and thread results exercise growth at both descriptor levels. Parent cleanup walks the
+  runtime outer length and invokes the compiler-owned inner descriptor cleanup for every initialized element before
+  outer deallocation; compile-link-run coverage verifies both transfer paths and reverse lexical cleanup order.
 
 ## Follow-up work
 
