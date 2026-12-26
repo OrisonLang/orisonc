@@ -511,6 +511,9 @@ drop/cleanup decisions.
 - An abandoned `DynamicArray<T>` with owned `T` uses the proven cleanup definition for `T` on every initialized
   element before descriptor deallocation. Lowering fails if that cleanup definition is unavailable.
 - Scalar abandoned results retain handle-only cleanup and do not add unused synchronization declarations.
+- Awaited and joined `DynamicArray<DynamicArray<UInt32>>` results transfer both descriptor levels into parent-owned
+  locals. Parent-side checked nested mutation and readback compose with reverse lexical cleanup: each outer cleanup
+  invokes the compiler-owned inner descriptor cleanup before deallocating its own storage.
 
 ## Follow-up work
 

@@ -5192,6 +5192,64 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_nested_dynamic_array_results_run.stdout_text.empty());
     assert(abandoned_nested_dynamic_array_results_run.stderr_text.empty());
 
+    auto consumed_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_consumed_nested_dynamic_array_results_run.or";
+    auto consumed_nested_dynamic_array_results_ir = run_emit_llvm(
+        app,
+        consumed_nested_dynamic_array_results_path
+    );
+    assert_success_with_stdout_contains(
+        consumed_nested_dynamic_array_results_ir,
+        {
+            "define void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_consumed_nested_dynamic_array_results(ptr %value)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  %task_values.addr = alloca { ptr, i64, i64 }\n"
+            "  store { ptr, i64, i64 } %tmp1, ptr %task_values.addr",
+            "%task_values.element.dynamic_array_index3.in_bounds = icmp ult i64 0, "
+            "%task_values.element.dynamic_array_index3.length",
+            "store i32 19, ptr %task_values.element.dynamic_array_index3.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp5 = load { ptr, i64, i64 }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  %thread_values.addr = alloca { ptr, i64, i64 }\n"
+            "  store { ptr, i64, i64 } %tmp5, ptr %thread_values.addr",
+            "%thread_values.element.dynamic_array_index7.in_bounds = icmp ult i64 0, "
+            "%thread_values.element.dynamic_array_index7.length",
+            "store i32 23, ptr %thread_values.element.dynamic_array_index7.element.addr",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_consumed_nested_dynamic_array_results"
+            "(ptr %thread_values.dynamic_array_cleanup16.drop.element.addr)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%thread_values.dynamic_array_cleanup16.cleanup.data, i64 24, "
+            "i64 %thread_values.dynamic_array_cleanup16.cleanup.capacity)",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_consumed_nested_dynamic_array_results"
+            "(ptr %task_values.dynamic_array_cleanup17.drop.element.addr)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%task_values.dynamic_array_cleanup17.cleanup.data, i64 24, "
+            "i64 %task_values.dynamic_array_cleanup17.cleanup.capacity)",
+        }
+    );
+    auto consumed_thread_cleanup = consumed_nested_dynamic_array_results_ir.stdout_text.find(
+        "thread_values.dynamic_array_cleanup16.cleanup.entry:"
+    );
+    auto consumed_task_cleanup = consumed_nested_dynamic_array_results_ir.stdout_text.find(
+        "task_values.dynamic_array_cleanup17.cleanup.entry:"
+    );
+    assert(consumed_thread_cleanup != std::string::npos);
+    assert(consumed_task_cleanup != std::string::npos);
+    assert(consumed_thread_cleanup < consumed_task_cleanup);
+    auto consumed_nested_dynamic_array_results_run = run_program(
+        app,
+        consumed_nested_dynamic_array_results_path
+    );
+    assert(consumed_nested_dynamic_array_results_run.exit_code == 0);
+    assert(consumed_nested_dynamic_array_results_run.stdout_text.empty());
+    assert(consumed_nested_dynamic_array_results_run.stderr_text.empty());
+
     auto tail_call_abandoned_cleanup_ir = run_emit_llvm(app, tail_call_abandoned_cleanup_path);
     assert_success_with_stdout_contains(
         tail_call_abandoned_cleanup_ir,
