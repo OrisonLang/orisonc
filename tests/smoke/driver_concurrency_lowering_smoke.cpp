@@ -1573,6 +1573,62 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_nested_record_results_run.stdout_text.empty());
     assert(abandoned_nested_record_results_run.stderr_text.empty());
 
+    auto abandoned_record_choice_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" /
+        "concurrency_abandoned_record_owned_choice_results_run.or";
+    auto abandoned_record_choice_results_ir = run_emit_llvm(
+        app,
+        abandoned_record_choice_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_record_choice_results_ir,
+        {
+            "%record.Envelope = type { { i32, { ptr, i64, i64 } } }",
+            "define void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_record_owned_choice_results(ptr %value)",
+            "%Envelope.drop.buffer.addr = getelementptr %record.Envelope, "
+            "ptr %value, i32 0, i32 0",
+            "%Envelope.drop.buffer.Ready.is_active = icmp eq i32 "
+            "%Envelope.drop.buffer.tag, 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Envelope.drop.buffer.Ready.values.cleanup.data, i64 4, "
+            "i64 %Envelope.drop.buffer.Ready.values.cleanup.capacity)",
+            "%ready_task.task.result = alloca %record.Envelope",
+            "%empty_task.task.result = alloca %record.Envelope",
+            "%ready_thread.thread.result = alloca %record.Envelope",
+            "%empty_thread.thread.result = alloca %record.Envelope",
+            "store i32 47, ptr %values.dynamic_array_append0.element.addr",
+            "store i32 53, ptr %values.dynamic_array_append0.element.addr",
+            "call void @__orison_thread_join(ptr %ready_thread)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_record_owned_choice_results"
+            "(ptr %ready_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_thread)",
+            "call void @__orison_thread_join(ptr %empty_thread)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_record_owned_choice_results"
+            "(ptr %empty_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_thread)",
+            "call void @__orison_task_await(ptr %ready_task)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_record_owned_choice_results"
+            "(ptr %ready_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_task)",
+            "call void @__orison_task_await(ptr %empty_task)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_record_owned_choice_results"
+            "(ptr %empty_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_task)",
+        }
+    );
+    auto abandoned_record_choice_results_run = run_program(
+        app,
+        abandoned_record_choice_results_path
+    );
+    assert(abandoned_record_choice_results_run.exit_code == 0);
+    assert(abandoned_record_choice_results_run.stdout_text.empty());
+    assert(abandoned_record_choice_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

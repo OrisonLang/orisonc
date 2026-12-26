@@ -541,6 +541,9 @@ drop/cleanup decisions.
 - Nested owned-record results recursively generate cleanup definitions for each owning record dependency. Abandonment
   synchronizes the producer, invokes the outer cleanup on result storage, and reaches inner descriptor deallocation
   through package-qualified cleanup calls before handle destruction.
+- Records containing owned choices compose the same abandonment path with inline tag-sensitive field cleanup. Active
+  variants finalize their dynamic payload; inactive variants bypass payload cleanup, and both paths clear the field
+  before handle destruction.
 
 ## Follow-up work
 

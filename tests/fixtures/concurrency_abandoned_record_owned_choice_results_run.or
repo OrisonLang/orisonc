@@ -1,0 +1,37 @@
+package tests.concurrency_abandoned_record_owned_choice_results
+
+choice Buffered
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+record Envelope
+    public buffer: Buffered
+
+implements Shareable for Envelope
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Envelope
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let ready_task = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(47 as UInt32)
+        Envelope(Ready(values))
+
+    let empty_task = task
+        let buffer: Buffered = Empty
+        Envelope(buffer)
+
+    let ready_thread = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(53 as UInt32)
+        Envelope(Ready(values))
+
+    let empty_thread = thread
+        let buffer: Buffered = Empty
+        Envelope(buffer)
+
+    0 as UInt32
