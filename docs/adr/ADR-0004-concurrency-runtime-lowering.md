@@ -544,6 +544,9 @@ drop/cleanup decisions.
 - Records containing owned choices compose the same abandonment path with inline tag-sensitive field cleanup. Active
   variants finalize their dynamic payload; inactive variants bypass payload cleanup, and both paths clear the field
   before handle destruction.
+- Choices containing owned records generate cleanup definitions for both aggregate layers. Active variants invoke the
+  record cleanup, which finalizes its dynamic fields; inactive variants bypass the record call, and both paths clear
+  the choice before handle destruction.
 
 ## Follow-up work
 
