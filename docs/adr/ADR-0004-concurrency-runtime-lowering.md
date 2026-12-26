@@ -550,6 +550,9 @@ drop/cleanup decisions.
 - Records with multiple owned fields finalize every field in declaration order through one generated aggregate cleanup
   definition. Abandoned task and thread results synchronize first, finalize all sibling descriptors, and destroy the
   handle only after aggregate cleanup returns.
+- Multi-payload choice variants apply one active-tag guard around declaration-order cleanup for every owned payload
+  field. Payload-free variants bypass the cleanup block, while abandoned task and thread handles still synchronize and
+  invoke the same complete-choice cleanup definition before destruction.
 
 ## Follow-up work
 

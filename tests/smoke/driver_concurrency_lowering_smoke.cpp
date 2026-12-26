@@ -1738,6 +1738,77 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_multi_field_record_results_run.stdout_text.empty());
     assert(abandoned_multi_field_record_results_run.stderr_text.empty());
 
+    auto abandoned_multi_payload_choice_results_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "concurrency_abandoned_multi_owned_payload_choice_results_run.or";
+    auto abandoned_multi_payload_choice_results_ir = run_emit_llvm(
+        app,
+        abandoned_multi_payload_choice_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_multi_payload_choice_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_multi_owned_payload_choice_results(ptr %value)",
+            "%Buffered.drop.Ready.is_active = icmp eq i32 %Buffered.drop.tag, 0\n"
+            "  br i1 %Buffered.drop.Ready.is_active, "
+            "label %Buffered.drop.Ready.cleanup, label %Buffered.drop.Ready.after",
+            "%Buffered.drop.Ready.words.addr = getelementptr "
+            "{ { ptr, i64, i64 }, { ptr, i64, i64 } }, "
+            "ptr %Buffered.drop.Ready.payload.addr, i32 0, i32 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffered.drop.Ready.words.cleanup.data, i64 4, "
+            "i64 %Buffered.drop.Ready.words.cleanup.capacity)\n"
+            "  store { ptr, i64, i64 } zeroinitializer, "
+            "ptr %Buffered.drop.Ready.words.addr\n"
+            "  %Buffered.drop.Ready.counts.addr = getelementptr "
+            "{ { ptr, i64, i64 }, { ptr, i64, i64 } }, "
+            "ptr %Buffered.drop.Ready.payload.addr, i32 0, i32 1",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffered.drop.Ready.counts.cleanup.data, i64 8, "
+            "i64 %Buffered.drop.Ready.counts.cleanup.capacity)",
+            "%ready_task.task.result = alloca "
+            "{ i32, { { ptr, i64, i64 }, { ptr, i64, i64 } } }",
+            "%empty_task.task.result = alloca "
+            "{ i32, { { ptr, i64, i64 }, { ptr, i64, i64 } } }",
+            "%ready_thread.thread.result = alloca "
+            "{ i32, { { ptr, i64, i64 }, { ptr, i64, i64 } } }",
+            "%empty_thread.thread.result = alloca "
+            "{ i32, { { ptr, i64, i64 }, { ptr, i64, i64 } } }",
+            "store i32 83, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 89, ptr %counts.dynamic_array_append1.element.addr",
+            "store i32 97, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 101, ptr %counts.dynamic_array_append1.element.addr",
+            "call void @__orison_thread_join(ptr %ready_thread)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_multi_owned_payload_choice_results"
+            "(ptr %ready_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_thread)",
+            "call void @__orison_thread_join(ptr %empty_thread)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_multi_owned_payload_choice_results"
+            "(ptr %empty_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_thread)",
+            "call void @__orison_task_await(ptr %ready_task)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_multi_owned_payload_choice_results"
+            "(ptr %ready_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %ready_task)",
+            "call void @__orison_task_await(ptr %empty_task)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_multi_owned_payload_choice_results"
+            "(ptr %empty_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_task)",
+        }
+    );
+    auto abandoned_multi_payload_choice_results_run = run_program(
+        app,
+        abandoned_multi_payload_choice_results_path
+    );
+    assert(abandoned_multi_payload_choice_results_run.exit_code == 0);
+    assert(abandoned_multi_payload_choice_results_run.stdout_text.empty());
+    assert(abandoned_multi_payload_choice_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

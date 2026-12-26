@@ -1,0 +1,38 @@
+package tests.concurrency_abandoned_multi_owned_payload_choice_results
+
+choice Buffered
+    Ready(words: DynamicArray<UInt32>, counts: DynamicArray<UInt64>)
+    Empty
+
+implements Shareable for Buffered
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Buffered
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let ready_task = task
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(83 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(89 as UInt64)
+        Ready(words, counts)
+
+    let empty_task = task
+        let result: Buffered = Empty
+        result
+
+    let ready_thread = thread
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(97 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(101 as UInt64)
+        Ready(words, counts)
+
+    let empty_thread = thread
+        let result: Buffered = Empty
+        result
+
+    0 as UInt32
