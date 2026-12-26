@@ -514,6 +514,9 @@ drop/cleanup decisions.
 - Awaited and joined `DynamicArray<DynamicArray<UInt32>>` results transfer both descriptor levels into parent-owned
   locals. Parent-side checked nested mutation and readback compose with reverse lexical cleanup: each outer cleanup
   invokes the compiler-owned inner descriptor cleanup before deallocating its own storage.
+- Early task and thread returns apply the same nested transfer rule. Each thunk recursively finalizes a separate nested
+  scratch owner before publishing the returned outer descriptor, while the parent retains sole cleanup responsibility
+  for the transferred inner and outer storage.
 
 ## Follow-up work
 

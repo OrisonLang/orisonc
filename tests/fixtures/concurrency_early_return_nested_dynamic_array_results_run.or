@@ -1,0 +1,50 @@
+package tests.concurrency_early_return_nested_dynamic_array_results
+
+implements Shareable for DynamicArray<DynamicArray<UInt32>>
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for DynamicArray<DynamicArray<UInt32>>
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var returned_inner: DynamicArray<UInt32> = DynamicArray()
+        returned_inner.push(17 as UInt32)
+        var returned: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        returned.push(returned_inner)
+
+        var scratch_inner: DynamicArray<UInt32> = DynamicArray()
+        scratch_inner.push(5 as UInt32)
+        var scratch: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        scratch.push(scratch_inner)
+
+        guard false else
+            return returned
+
+        returned
+
+    var task_values: DynamicArray<DynamicArray<UInt32>> = await pending
+    task_values[0][0] = 19 as UInt32
+
+    let worker = thread
+        var returned_inner: DynamicArray<UInt32> = DynamicArray()
+        returned_inner.push(21 as UInt32)
+        var returned: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        returned.push(returned_inner)
+
+        var scratch_inner: DynamicArray<UInt32> = DynamicArray()
+        scratch_inner.push(7 as UInt32)
+        var scratch: DynamicArray<DynamicArray<UInt32>> = DynamicArray()
+        scratch.push(scratch_inner)
+
+        guard false else
+            return returned
+
+        returned
+
+    var thread_values: DynamicArray<DynamicArray<UInt32>> = worker.join()
+    thread_values[0][0] = 23 as UInt32
+
+    task_values[0][0] + thread_values[0][0] - 42 as UInt32

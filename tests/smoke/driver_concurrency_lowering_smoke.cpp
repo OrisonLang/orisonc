@@ -5250,6 +5250,110 @@ auto main(int argc, char** argv) -> int {
     assert(consumed_nested_dynamic_array_results_run.stdout_text.empty());
     assert(consumed_nested_dynamic_array_results_run.stderr_text.empty());
 
+    auto early_return_nested_dynamic_array_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" / "concurrency_early_return_nested_dynamic_array_results_run.or";
+    auto early_return_nested_dynamic_array_results_ir = run_emit_llvm(
+        app,
+        early_return_nested_dynamic_array_results_path
+    );
+    assert_success_with_stdout_contains(
+        early_return_nested_dynamic_array_results_ir,
+        {
+            "define void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_early_return_nested_dynamic_array_results(ptr %value)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  %tmp1 = load { ptr, i64, i64 }, ptr %pending.task.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  %tmp5 = load { ptr, i64, i64 }, ptr %worker.thread.result\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_early_return_nested_dynamic_array_results"
+            "(ptr %thread_values.dynamic_array_cleanup16.drop.element.addr)",
+            "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+            "tests.concurrency_early_return_nested_dynamic_array_results"
+            "(ptr %task_values.dynamic_array_cleanup17.drop.element.addr)",
+        }
+    );
+    auto const& early_return_nested_ir = early_return_nested_dynamic_array_results_ir.stdout_text;
+    auto early_return_task_thunk = early_return_nested_ir.find(
+        "define private void @__orison_task_thunk.main.12.0"
+    );
+    auto early_return_task_thunk_end = early_return_nested_ir.find("\n}\n", early_return_task_thunk);
+    auto early_return_task_guard_failure = early_return_nested_ir.find(
+        "guard.failure.4:",
+        early_return_task_thunk
+    );
+    auto early_return_task_scratch_element_cleanup = early_return_nested_ir.find(
+        "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+        "tests.concurrency_early_return_nested_dynamic_array_results"
+        "(ptr %scratch.dynamic_array_cleanup7.drop.element.addr)",
+        early_return_task_guard_failure
+    );
+    auto early_return_task_scratch_outer_cleanup = early_return_nested_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup7.cleanup.data, i64 24, "
+        "i64 %scratch.dynamic_array_cleanup7.cleanup.capacity)",
+        early_return_task_scratch_element_cleanup
+    );
+    auto early_return_task_result_store = early_return_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp6, ptr %result_storage",
+        early_return_task_scratch_outer_cleanup
+    );
+    assert(early_return_task_thunk != std::string::npos);
+    assert(early_return_task_thunk_end != std::string::npos);
+    assert(early_return_task_guard_failure != std::string::npos);
+    assert(early_return_task_scratch_element_cleanup != std::string::npos);
+    assert(early_return_task_scratch_outer_cleanup != std::string::npos);
+    assert(early_return_task_result_store != std::string::npos);
+    assert(early_return_task_guard_failure < early_return_task_scratch_element_cleanup);
+    assert(early_return_task_scratch_element_cleanup < early_return_task_scratch_outer_cleanup);
+    assert(early_return_task_scratch_outer_cleanup < early_return_task_result_store);
+    assert(early_return_task_result_store < early_return_task_thunk_end);
+
+    auto early_return_thread_thunk = early_return_nested_ir.find(
+        "define private void @__orison_thread_thunk.main.31.1"
+    );
+    auto early_return_thread_thunk_end = early_return_nested_ir.find("\n}\n", early_return_thread_thunk);
+    auto early_return_thread_guard_failure = early_return_nested_ir.find(
+        "guard.failure.4:",
+        early_return_thread_thunk
+    );
+    auto early_return_thread_scratch_element_cleanup = early_return_nested_ir.find(
+        "call void @__orison_owned_cleanup.DynamicArray_UInt32_."
+        "tests.concurrency_early_return_nested_dynamic_array_results"
+        "(ptr %scratch.dynamic_array_cleanup7.drop.element.addr)",
+        early_return_thread_guard_failure
+    );
+    auto early_return_thread_scratch_outer_cleanup = early_return_nested_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup7.cleanup.data, i64 24, "
+        "i64 %scratch.dynamic_array_cleanup7.cleanup.capacity)",
+        early_return_thread_scratch_element_cleanup
+    );
+    auto early_return_thread_result_store = early_return_nested_ir.find(
+        "store { ptr, i64, i64 } %tmp6, ptr %result_storage",
+        early_return_thread_scratch_outer_cleanup
+    );
+    assert(early_return_thread_thunk != std::string::npos);
+    assert(early_return_thread_thunk_end != std::string::npos);
+    assert(early_return_thread_guard_failure != std::string::npos);
+    assert(early_return_thread_scratch_element_cleanup != std::string::npos);
+    assert(early_return_thread_scratch_outer_cleanup != std::string::npos);
+    assert(early_return_thread_result_store != std::string::npos);
+    assert(early_return_thread_guard_failure < early_return_thread_scratch_element_cleanup);
+    assert(early_return_thread_scratch_element_cleanup < early_return_thread_scratch_outer_cleanup);
+    assert(early_return_thread_scratch_outer_cleanup < early_return_thread_result_store);
+    assert(early_return_thread_result_store < early_return_thread_thunk_end);
+    assert(early_return_nested_ir.find("%returned.dynamic_array_cleanup") == std::string::npos);
+    auto early_return_nested_dynamic_array_results_run = run_program(
+        app,
+        early_return_nested_dynamic_array_results_path
+    );
+    assert(early_return_nested_dynamic_array_results_run.exit_code == 0);
+    assert(early_return_nested_dynamic_array_results_run.stdout_text.empty());
+    assert(early_return_nested_dynamic_array_results_run.stderr_text.empty());
+
     auto tail_call_abandoned_cleanup_ir = run_emit_llvm(app, tail_call_abandoned_cleanup_path);
     assert_success_with_stdout_contains(
         tail_call_abandoned_cleanup_ir,
