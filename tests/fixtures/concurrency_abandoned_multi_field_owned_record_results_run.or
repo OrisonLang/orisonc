@@ -1,0 +1,30 @@
+package tests.concurrency_abandoned_multi_field_owned_record_results
+
+record Bundle
+    public words: DynamicArray<UInt32>
+    public counts: DynamicArray<UInt64>
+
+implements Shareable for Bundle
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Bundle
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(67 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(71 as UInt64)
+        Bundle(words, counts)
+
+    let worker = thread
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(73 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(79 as UInt64)
+        Bundle(words, counts)
+
+    0 as UInt32

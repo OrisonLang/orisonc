@@ -1687,6 +1687,57 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_choice_record_results_run.stdout_text.empty());
     assert(abandoned_choice_record_results_run.stderr_text.empty());
 
+    auto abandoned_multi_field_record_results_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "concurrency_abandoned_multi_field_owned_record_results_run.or";
+    auto abandoned_multi_field_record_results_ir = run_emit_llvm(
+        app,
+        abandoned_multi_field_record_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_multi_field_record_results_ir,
+        {
+            "%record.Bundle = type { { ptr, i64, i64 }, { ptr, i64, i64 } }",
+            "define void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_multi_field_owned_record_results(ptr %value)",
+            "%Bundle.drop.words.addr = getelementptr %record.Bundle, "
+            "ptr %value, i32 0, i32 0",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Bundle.drop.words.cleanup.data, i64 4, "
+            "i64 %Bundle.drop.words.cleanup.capacity)\n"
+            "  store { ptr, i64, i64 } zeroinitializer, ptr %Bundle.drop.words.addr\n"
+            "  %Bundle.drop.counts.addr = getelementptr %record.Bundle, "
+            "ptr %value, i32 0, i32 1",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Bundle.drop.counts.cleanup.data, i64 8, "
+            "i64 %Bundle.drop.counts.cleanup.capacity)",
+            "%pending.task.result = alloca %record.Bundle",
+            "%worker.thread.result = alloca %record.Bundle",
+            "store i32 67, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 71, ptr %counts.dynamic_array_append1.element.addr",
+            "store i32 73, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 79, ptr %counts.dynamic_array_append1.element.addr",
+            "store %record.Bundle %tmp5, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  call void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_multi_field_owned_record_results"
+            "(ptr %worker.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  call void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_multi_field_owned_record_results"
+            "(ptr %pending.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto abandoned_multi_field_record_results_run = run_program(
+        app,
+        abandoned_multi_field_record_results_path
+    );
+    assert(abandoned_multi_field_record_results_run.exit_code == 0);
+    assert(abandoned_multi_field_record_results_run.stdout_text.empty());
+    assert(abandoned_multi_field_record_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

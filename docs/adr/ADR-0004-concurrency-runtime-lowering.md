@@ -547,6 +547,9 @@ drop/cleanup decisions.
 - Choices containing owned records generate cleanup definitions for both aggregate layers. Active variants invoke the
   record cleanup, which finalizes its dynamic fields; inactive variants bypass the record call, and both paths clear
   the choice before handle destruction.
+- Records with multiple owned fields finalize every field in declaration order through one generated aggregate cleanup
+  definition. Abandoned task and thread results synchronize first, finalize all sibling descriptors, and destroy the
+  handle only after aggregate cleanup returns.
 
 ## Follow-up work
 
