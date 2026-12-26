@@ -1809,6 +1809,89 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_multi_payload_choice_results_run.stdout_text.empty());
     assert(abandoned_multi_payload_choice_results_run.stderr_text.empty());
 
+    auto abandoned_distinct_variant_choice_results_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "concurrency_abandoned_distinct_owned_variant_choice_results_run.or";
+    auto abandoned_distinct_variant_choice_results_ir = run_emit_llvm(
+        app,
+        abandoned_distinct_variant_choice_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_distinct_variant_choice_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results(ptr %value)",
+            "%Stored.drop.value = load { i32, [48 x i8] }, ptr %value",
+            "%Stored.drop.Words.is_active = icmp eq i32 %Stored.drop.tag, 0\n"
+            "  br i1 %Stored.drop.Words.is_active, "
+            "label %Stored.drop.Words.cleanup, label %Stored.drop.Words.after",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Stored.drop.Words.values.cleanup.data, i64 4, "
+            "i64 %Stored.drop.Words.values.cleanup.capacity)",
+            "Stored.drop.Words.after:\n"
+            "  %Stored.drop.Counts.is_active = icmp eq i32 %Stored.drop.tag, 1\n"
+            "  br i1 %Stored.drop.Counts.is_active, "
+            "label %Stored.drop.Counts.cleanup, label %Stored.drop.Counts.after",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Stored.drop.Counts.values.cleanup.data, i64 8, "
+            "i64 %Stored.drop.Counts.values.cleanup.capacity)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Stored.drop.Counts.flags.cleanup.data, i64 1, "
+            "i64 %Stored.drop.Counts.flags.cleanup.capacity)",
+            "Stored.drop.Counts.after:\n"
+            "  store { i32, [48 x i8] } zeroinitializer, ptr %value",
+            "%words_task.task.result = alloca { i32, [48 x i8] }",
+            "%counts_task.task.result = alloca { i32, [48 x i8] }",
+            "%empty_task.task.result = alloca { i32, [48 x i8] }",
+            "%words_thread.thread.result = alloca { i32, [48 x i8] }",
+            "%counts_thread.thread.result = alloca { i32, [48 x i8] }",
+            "%empty_thread.thread.result = alloca { i32, [48 x i8] }",
+            "store i32 103, ptr %values.dynamic_array_append0.element.addr",
+            "store i64 107, ptr %values.dynamic_array_append0.element.addr",
+            "store i8 109, ptr %flags.dynamic_array_append1.element.addr",
+            "store i32 113, ptr %values.dynamic_array_append0.element.addr",
+            "store i64 127, ptr %values.dynamic_array_append0.element.addr",
+            "store i8 131, ptr %flags.dynamic_array_append1.element.addr",
+            "call void @__orison_thread_join(ptr %words_thread)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %words_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %words_thread)",
+            "call void @__orison_thread_join(ptr %counts_thread)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %counts_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %counts_thread)",
+            "call void @__orison_thread_join(ptr %empty_thread)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %empty_thread.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_thread)",
+            "call void @__orison_task_await(ptr %words_task)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %words_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %words_task)",
+            "call void @__orison_task_await(ptr %counts_task)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %counts_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %counts_task)",
+            "call void @__orison_task_await(ptr %empty_task)\n"
+            "  call void @__orison_owned_cleanup.Stored."
+            "tests.concurrency_abandoned_distinct_owned_variant_choice_results"
+            "(ptr %empty_task.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %empty_task)",
+        }
+    );
+    auto abandoned_distinct_variant_choice_results_run = run_program(
+        app,
+        abandoned_distinct_variant_choice_results_path
+    );
+    assert(abandoned_distinct_variant_choice_results_run.exit_code == 0);
+    assert(abandoned_distinct_variant_choice_results_run.stdout_text.empty());
+    assert(abandoned_distinct_variant_choice_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

@@ -1,0 +1,49 @@
+package tests.concurrency_abandoned_distinct_owned_variant_choice_results
+
+choice Stored
+    Words(values: DynamicArray<UInt32>)
+    Counts(values: DynamicArray<UInt64>, flags: DynamicArray<UInt8>)
+    Empty
+
+implements Shareable for Stored
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Stored
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let words_task = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(103 as UInt32)
+        Words(values)
+
+    let counts_task = task
+        var values: DynamicArray<UInt64> = DynamicArray()
+        values.push(107 as UInt64)
+        var flags: DynamicArray<UInt8> = DynamicArray()
+        flags.push(109 as UInt8)
+        Counts(values, flags)
+
+    let empty_task = task
+        let result: Stored = Empty
+        result
+
+    let words_thread = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(113 as UInt32)
+        Words(values)
+
+    let counts_thread = thread
+        var values: DynamicArray<UInt64> = DynamicArray()
+        values.push(127 as UInt64)
+        var flags: DynamicArray<UInt8> = DynamicArray()
+        flags.push(131 as UInt8)
+        Counts(values, flags)
+
+    let empty_thread = thread
+        let result: Stored = Empty
+        result
+
+    0 as UInt32

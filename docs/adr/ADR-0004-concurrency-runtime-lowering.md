@@ -553,6 +553,9 @@ drop/cleanup decisions.
 - Multi-payload choice variants apply one active-tag guard around declaration-order cleanup for every owned payload
   field. Payload-free variants bypass the cleanup block, while abandoned task and thread handles still synchronize and
   invoke the same complete-choice cleanup definition before destruction.
+- Choices with distinct owned variant layouts retain one erased payload buffer and independent tag-gated cleanup
+  blocks. Each owned tag finalizes only its declared payload fields, payload-free tags bypass every variant block, and
+  the complete choice is cleared before the synchronized handle is destroyed.
 
 ## Follow-up work
 
