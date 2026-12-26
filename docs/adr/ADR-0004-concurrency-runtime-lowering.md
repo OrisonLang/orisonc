@@ -538,6 +538,9 @@ drop/cleanup decisions.
 - Concrete record and choice types used as concurrency results are cleanup-definition roots when they transitively own
   dynamic storage. This ensures abandoned aggregate results have a proven package-qualified cleanup definition even
   when the result storage is their only ownership site.
+- Nested owned-record results recursively generate cleanup definitions for each owning record dependency. Abandonment
+  synchronizes the producer, invokes the outer cleanup on result storage, and reaches inner descriptor deallocation
+  through package-qualified cleanup calls before handle destruction.
 
 ## Follow-up work
 

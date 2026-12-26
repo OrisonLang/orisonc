@@ -1,0 +1,28 @@
+package tests.concurrency_abandoned_nested_owned_record_results
+
+record Buffer
+    public values: DynamicArray<UInt32>
+
+record Envelope
+    public buffer: Buffer
+
+implements Shareable for Envelope
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Envelope
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(41 as UInt32)
+        Envelope(Buffer(values))
+
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(43 as UInt32)
+        Envelope(Buffer(values))
+
+    0 as UInt32

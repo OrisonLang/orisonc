@@ -1524,6 +1524,55 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_record_results_run.stdout_text.empty());
     assert(abandoned_record_results_run.stderr_text.empty());
 
+    auto abandoned_nested_record_results_path = std::filesystem::path(ORISON_SOURCE_DIR) /
+        "tests" / "fixtures" /
+        "concurrency_abandoned_nested_owned_record_results_run.or";
+    auto abandoned_nested_record_results_ir = run_emit_llvm(
+        app,
+        abandoned_nested_record_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_nested_record_results_ir,
+        {
+            "%record.Buffer = type { { ptr, i64, i64 } }",
+            "%record.Envelope = type { %record.Buffer }",
+            "define void @__orison_owned_cleanup.Buffer."
+            "tests.concurrency_abandoned_nested_owned_record_results(ptr %value)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffer.drop.values.cleanup.data, i64 4, "
+            "i64 %Buffer.drop.values.cleanup.capacity)",
+            "define void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_nested_owned_record_results(ptr %value)",
+            "%Envelope.drop.buffer.addr = getelementptr %record.Envelope, "
+            "ptr %value, i32 0, i32 0",
+            "call void @__orison_owned_cleanup.Buffer."
+            "tests.concurrency_abandoned_nested_owned_record_results"
+            "(ptr %Envelope.drop.buffer.addr)",
+            "%pending.task.result = alloca %record.Envelope",
+            "store i32 41, ptr %values.dynamic_array_append0.element.addr",
+            "%worker.thread.result = alloca %record.Envelope",
+            "store i32 43, ptr %values.dynamic_array_append0.element.addr",
+            "store %record.Envelope %tmp3, ptr %result_storage",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_nested_owned_record_results"
+            "(ptr %worker.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  call void @__orison_owned_cleanup.Envelope."
+            "tests.concurrency_abandoned_nested_owned_record_results"
+            "(ptr %pending.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto abandoned_nested_record_results_run = run_program(
+        app,
+        abandoned_nested_record_results_path
+    );
+    assert(abandoned_nested_record_results_run.exit_code == 0);
+    assert(abandoned_nested_record_results_run.stdout_text.empty());
+    assert(abandoned_nested_record_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);
