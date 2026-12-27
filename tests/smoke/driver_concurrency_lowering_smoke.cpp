@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 11);
+    assert(argc == 12);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -72,6 +72,7 @@ auto main(int argc, char** argv) -> int {
     auto unit_results_fixture = std::filesystem::path(argv[8]);
     auto abandoned_unit_results_fixture = std::filesystem::path(argv[9]);
     auto unit_capture_local_cleanup_fixture = std::filesystem::path(argv[10]);
+    auto unit_guard_cleanup_fixture = std::filesystem::path(argv[11]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -180,6 +181,111 @@ auto main(int argc, char** argv) -> int {
     assert(unit_capture_local_cleanup_run.exit_code == 0);
     assert(unit_capture_local_cleanup_run.stdout_text.empty());
     assert(unit_capture_local_cleanup_run.stderr_text.empty());
+
+    auto unit_guard_cleanup_ir = run_emit_llvm(app, unit_guard_cleanup_fixture);
+    assert_success_with_stdout_contains(
+        unit_guard_cleanup_ir,
+        {
+            "ptr null, i64 0, ptr @__orison_thread_cleanup.join_guard_unit.4.0)",
+            "ptr null, i64 0, ptr @__orison_task_cleanup.await_guard_unit.16.0)",
+            "call void @join_guard_unit(i1 0, i32 11)",
+            "call void @join_guard_unit(i1 1, i32 13)",
+            "call void @await_guard_unit(i1 0, i32 17)",
+            "call void @await_guard_unit(i1 1, i32 19)",
+        }
+    );
+    auto const& unit_guard_ir = unit_guard_cleanup_ir.stdout_text;
+    auto unit_guard_thread_thunk = unit_guard_ir.find(
+        "define private void @__orison_thread_thunk.join_guard_unit.4.0"
+    );
+    auto unit_guard_thread_end = unit_guard_ir.find("\n}\n", unit_guard_thread_thunk);
+    auto unit_guard_thread_failure = unit_guard_ir.find("guard.failure.1:", unit_guard_thread_thunk);
+    auto unit_guard_thread_failure_cleanup = unit_guard_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup5.cleanup.data",
+        unit_guard_thread_failure
+    );
+    auto unit_guard_thread_failure_return = unit_guard_ir.find(
+        "  ret void",
+        unit_guard_thread_failure_cleanup
+    );
+    auto unit_guard_thread_merge = unit_guard_ir.find(
+        "guard.merge.1:",
+        unit_guard_thread_failure_return
+    );
+    auto unit_guard_thread_merge_cleanup = unit_guard_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup8.cleanup.data",
+        unit_guard_thread_merge
+    );
+    auto unit_guard_thread_merge_return = unit_guard_ir.find(
+        "  ret void",
+        unit_guard_thread_merge_cleanup
+    );
+    assert(unit_guard_thread_thunk != std::string::npos);
+    assert(unit_guard_thread_end != std::string::npos);
+    assert(unit_guard_thread_failure != std::string::npos);
+    assert(unit_guard_thread_failure_cleanup != std::string::npos);
+    assert(unit_guard_thread_failure_return != std::string::npos);
+    assert(unit_guard_thread_merge != std::string::npos);
+    assert(unit_guard_thread_merge_cleanup != std::string::npos);
+    assert(unit_guard_thread_merge_return != std::string::npos);
+    assert(unit_guard_thread_failure < unit_guard_thread_failure_cleanup);
+    assert(unit_guard_thread_failure_cleanup < unit_guard_thread_failure_return);
+    assert(unit_guard_thread_failure_return < unit_guard_thread_merge);
+    assert(unit_guard_thread_merge < unit_guard_thread_merge_cleanup);
+    assert(unit_guard_thread_merge_cleanup < unit_guard_thread_merge_return);
+    assert(unit_guard_thread_merge_return < unit_guard_thread_end);
+
+    auto unit_guard_task_thunk = unit_guard_ir.find(
+        "define private void @__orison_task_thunk.await_guard_unit.16.0"
+    );
+    auto unit_guard_task_end = unit_guard_ir.find("\n}\n", unit_guard_task_thunk);
+    auto unit_guard_task_failure = unit_guard_ir.find("guard.failure.1:", unit_guard_task_thunk);
+    auto unit_guard_task_failure_cleanup = unit_guard_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup5.cleanup.data",
+        unit_guard_task_failure
+    );
+    auto unit_guard_task_failure_return = unit_guard_ir.find(
+        "  ret void",
+        unit_guard_task_failure_cleanup
+    );
+    auto unit_guard_task_merge = unit_guard_ir.find(
+        "guard.merge.1:",
+        unit_guard_task_failure_return
+    );
+    auto unit_guard_task_merge_cleanup = unit_guard_ir.find(
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup8.cleanup.data",
+        unit_guard_task_merge
+    );
+    auto unit_guard_task_merge_return = unit_guard_ir.find(
+        "  ret void",
+        unit_guard_task_merge_cleanup
+    );
+    assert(unit_guard_task_thunk != std::string::npos);
+    assert(unit_guard_task_end != std::string::npos);
+    assert(unit_guard_task_failure != std::string::npos);
+    assert(unit_guard_task_failure_cleanup != std::string::npos);
+    assert(unit_guard_task_failure_return != std::string::npos);
+    assert(unit_guard_task_merge != std::string::npos);
+    assert(unit_guard_task_merge_cleanup != std::string::npos);
+    assert(unit_guard_task_merge_return != std::string::npos);
+    assert(unit_guard_task_failure < unit_guard_task_failure_cleanup);
+    assert(unit_guard_task_failure_cleanup < unit_guard_task_failure_return);
+    assert(unit_guard_task_failure_return < unit_guard_task_merge);
+    assert(unit_guard_task_merge < unit_guard_task_merge_cleanup);
+    assert(unit_guard_task_merge_cleanup < unit_guard_task_merge_return);
+    assert(unit_guard_task_merge_return < unit_guard_task_end);
+    assert(unit_guard_ir.find(", ptr %result_storage\n") == std::string::npos);
+    assert(unit_guard_ir.find("alloca void") == std::string::npos);
+    assert(unit_guard_ir.find("load void") == std::string::npos);
+    assert(unit_guard_ir.find("store void") == std::string::npos);
+    auto unit_guard_cleanup_run = run_program(app, unit_guard_cleanup_fixture);
+    assert(unit_guard_cleanup_run.exit_code == 0);
+    assert(unit_guard_cleanup_run.stdout_text.empty());
+    assert(unit_guard_cleanup_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

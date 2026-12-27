@@ -572,6 +572,8 @@ drop/cleanup decisions.
 - Unit-valued producers compose zero-byte result storage with captured scalar environments and producer-owned local
   cleanup. Runtime environment cleanup callbacks remain present, while each entry thunk finalizes its local dynamic
   storage before returning without a result store.
+- Unit-valued guard returns apply the same producer cleanup on failure and normal completion. Both paths finalize local
+  dynamic storage before `ret void`, and neither path writes to result storage.
 
 ## Follow-up work
 

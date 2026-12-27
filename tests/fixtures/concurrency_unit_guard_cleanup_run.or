@@ -1,0 +1,32 @@
+package tests.concurrency_unit_guard_cleanup_run
+
+function join_guard_unit(valid: Bool, seed: UInt32) -> Unit
+    let worker = thread
+        var scratch: DynamicArray<UInt32> = DynamicArray()
+        scratch.push(seed)
+        guard valid else
+            return unit
+
+        scratch.push(seed + 1 as UInt32)
+        unit
+
+    worker.join()
+
+async function await_guard_unit(valid: Bool, seed: UInt32) -> Unit
+    let pending = task
+        var scratch: DynamicArray<UInt32> = DynamicArray()
+        scratch.push(seed)
+        guard valid else
+            return unit
+
+        scratch.push(seed + 1 as UInt32)
+        unit
+
+    await pending
+
+async function main() -> Int32
+    join_guard_unit(false, 11 as UInt32)
+    join_guard_unit(true, 13 as UInt32)
+    await_guard_unit(false, 17 as UInt32)
+    await_guard_unit(true, 19 as UInt32)
+    0

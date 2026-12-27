@@ -481,6 +481,7 @@ add_test(
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_unit_results_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_abandoned_unit_results_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_unit_capture_local_cleanup_run.or
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_unit_guard_cleanup_run.or
 )
 
 add_executable(orison_driver_concurrency_diagnostics_smoke
