@@ -2696,7 +2696,10 @@ auto lower_unit_statement(
     if (statement.kind == syntax::StatementKind::if_statement) {
         return lower_unit_if_statement(statement, context, session, diagnostics, output);
     }
-    (void)is_last_statement;
+    if (is_last_statement && statement.kind == syntax::StatementKind::expression_statement &&
+        is_explicit_unit_expression(statement.expression)) {
+        return StatementFlow::falls_through;
+    }
 
     diagnostics.error(statement.line, "lowering does not yet support this statement");
     return StatementFlow::failed;

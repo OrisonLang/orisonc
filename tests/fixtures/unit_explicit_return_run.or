@@ -7,7 +7,7 @@ function direct(flag: Bool) -> Unit
         return unit
 
     values.push(5 as UInt32)
-    return
+    unit
 
 function guarded(flag: Bool) -> Unit
     var values: DynamicArray<UInt64> = DynamicArray()
@@ -16,7 +16,7 @@ function guarded(flag: Bool) -> Unit
         return unit
 
     values.push(11 as UInt64)
-    return
+    unit
 
 function main() -> UInt32
     direct(true)
