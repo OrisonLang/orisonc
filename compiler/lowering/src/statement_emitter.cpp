@@ -987,11 +987,14 @@ auto lower_thread_let_statement(
         return false;
     }
 
-    auto result_storage = next_llvm_local_value_name(
-        binding_prefix + ".result",
-        session.state.local_name_counts
-    );
-    output << "  " << result_storage << " = alloca " << plan->result_storage.llvm_type << "\n";
+    auto result_storage = std::string {"null"};
+    if (plan->result_type.type != "void") {
+        result_storage = next_llvm_local_value_name(
+            binding_prefix + ".result",
+            session.state.local_name_counts
+        );
+        output << "  " << result_storage << " = alloca " << plan->result_storage.llvm_type << "\n";
+    }
 
     auto handle_name = next_llvm_local_value_name(statement.name, session.state.local_name_counts);
     emit_concurrency_spawn(*plan, handle_name, environment_storage, result_storage, output);
@@ -3826,6 +3829,33 @@ auto lower_call_statement(
     }
     if (statement.expression.left != nullptr &&
         statement.expression.left->kind == syntax::ExpressionKind::member_access) {
+        if (statement.expression.left->text == "join" &&
+            statement.expression.left->left != nullptr &&
+            statement.expression.left->left->kind == syntax::ExpressionKind::name) {
+            auto binding = session.state.thread_bindings.find(statement.expression.left->left->text);
+            if (binding != session.state.thread_bindings.end() &&
+                binding->second.result_type.type == "void") {
+                auto lowered = lower_expression(
+                    statement.expression,
+                    "void",
+                    IntegerSignedness::not_integer,
+                    context,
+                    session,
+                    output
+                );
+                if (!lowered.has_value()) {
+                    diagnostics.error(
+                        statement.line,
+                        append_expression_lowering_failure(
+                            "lowering does not yet support this Unit thread join",
+                            session.failures.expression
+                        )
+                    );
+                    return false;
+                }
+                return true;
+            }
+        }
         if (lower_dynamic_array_push_statement(statement, context, session, diagnostics, output)) {
             return !diagnostics.has_errors();
         }

@@ -564,6 +564,9 @@ drop/cleanup decisions.
 - Early task and thread returns apply the same transfer rule to records with multiple owned fields. Producer cleanup
   excludes every transferred field, finalizes unrelated local owners before publication, and leaves the generated
   record cleanup to finalize all fields once after parent synchronization and before handle destruction.
+- Unit-valued task and thread bodies use the same opaque runtime ABI with a null result-storage pointer and zero result
+  size. Their entry thunks omit result stores; `await` and `.join()` still synchronize and destroy the handle without
+  attempting an LLVM `void` load. Concurrency safety validation treats `Unit` as intrinsically transferable.
 
 ## Follow-up work
 

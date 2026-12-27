@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 8);
+    assert(argc == 9);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -69,6 +69,7 @@ auto main(int argc, char** argv) -> int {
     auto if_switch_body_thread_fixture = std::filesystem::path(argv[5]);
     auto guard_body_thread_fixture = std::filesystem::path(argv[6]);
     auto guard_body_task_cleanup_fixture = std::filesystem::path(argv[7]);
+    auto unit_results_fixture = std::filesystem::path(argv[8]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -78,6 +79,30 @@ auto main(int argc, char** argv) -> int {
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
     auto app = orison::driver::CompilerApp {};
+
+    auto unit_results_ir = run_emit_llvm(app, unit_results_fixture);
+    assert_success_with_stdout_contains(
+        unit_results_ir,
+        {
+            "define void @join_unit()",
+            "define void @await_unit()",
+            "define private void @__orison_thread_thunk.join_unit.",
+            "define private void @__orison_task_thunk.await_unit.",
+            "call ptr @__orison_thread_spawn(ptr ",
+            "ptr null, i64 0, ptr null)",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    assert(unit_results_ir.stdout_text.find("alloca void") == std::string::npos);
+    assert(unit_results_ir.stdout_text.find("load void") == std::string::npos);
+    assert(unit_results_ir.stdout_text.find("store void") == std::string::npos);
+    auto unit_results_run = run_program(app, unit_results_fixture);
+    assert(unit_results_run.exit_code == 0);
+    assert(unit_results_run.stdout_text.empty());
+    assert(unit_results_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

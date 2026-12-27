@@ -1,0 +1,18 @@
+package tests.concurrency_unit_results_run
+
+function join_unit() -> Unit
+    let worker = thread
+        unit
+
+    worker.join()
+
+async function await_unit() -> Unit
+    let pending = task
+        unit
+
+    await pending
+
+async function main() -> Int32
+    join_unit()
+    await_unit()
+    0

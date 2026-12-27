@@ -172,5 +172,22 @@ auto main() -> int {
     );
     assert_parse_success(run_parse(app, task_result_success_path));
 
+    auto unit_results_path = std::filesystem::temp_directory_path() / "unit_results_success.or";
+    write_fixture(
+        unit_results_path,
+        "demo.unit_results",
+        {
+            "function launch_thread() -> Unit",
+            "    let worker = thread",
+            "        unit",
+            "    worker.join()",
+            "async function launch_task() -> Unit",
+            "    let pending = task",
+            "        unit",
+            "    await pending",
+        }
+    );
+    assert_parse_success(run_parse(app, unit_results_path));
+
     return 0;
 }

@@ -94,6 +94,15 @@ auto emit_concurrency_result_load_and_destroy(
     FunctionLoweringState& state,
     std::ostringstream& output
 ) -> LoweredExpression {
+    if (binding.result_type.type == "void") {
+        emit_concurrency_handle_destroy(binding, output);
+        return LoweredExpression {
+            .type = "void",
+            .value = {},
+            .signedness = IntegerSignedness::not_integer,
+        };
+    }
+
     auto result_name = next_llvm_temporary_name(state.next_temporary_index);
     output << "  " << result_name << " = load " << binding.result_type.type
            << ", ptr " << binding.result_storage << "\n";
@@ -381,8 +390,10 @@ auto emit_concurrency_entry_thunk(
         return std::nullopt;
     }
 
-    output << "  store " << plan.result_type.type << " " << lowered_result->value
-           << ", ptr %result_storage\n";
+    if (plan.result_type.type != "void") {
+        output << "  store " << plan.result_type.type << " " << lowered_result->value
+               << ", ptr %result_storage\n";
+    }
     output << "  ret void\n";
     output << "}\n";
 

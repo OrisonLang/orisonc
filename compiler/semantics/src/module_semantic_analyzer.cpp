@@ -591,7 +591,7 @@ private:
         static constexpr char const* safe_types[] = {
             "Int8",   "Int16",  "Int32",   "Int64",   "Int128", "IntSize", "UInt8",  "UInt16",
             "UInt32", "UInt64", "UInt128", "UIntSize", "Float32", "Float64", "Bool",   "Byte",
-            "Char",   "Text",   "Address",
+            "Char",   "Text",   "Address", "Unit",
         };
 
         for (auto const* safe_type : safe_types) {

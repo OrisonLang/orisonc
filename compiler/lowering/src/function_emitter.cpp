@@ -1984,7 +1984,8 @@ auto dynamic_array_owned_parameter_has_owned_cleanup_proof(
 auto infer_unit_binding_type(
     syntax::StatementSyntax const& statement,
     EmissionContext const& context,
-    FunctionLoweringState const& state
+    FunctionLoweringState const& state,
+    semantics::SemanticAnalysisResult const* semantics
 ) -> std::optional<LoweredType> {
     if (!statement.annotated_type.name.empty()) {
         return lowered_type_for_source_type_name(
@@ -1993,8 +1994,41 @@ auto infer_unit_binding_type(
         );
     }
 
-    auto inferred_type = infer_unit_expression_type(statement.expression, context, state);
-    if (!inferred_type.has_value() || inferred_type->type.empty() || inferred_type->type == "void") {
+    auto inferred_type = std::optional<LoweredType> {};
+    if (semantics != nullptr &&
+        (statement.expression.kind == syntax::ExpressionKind::task ||
+         statement.expression.kind == syntax::ExpressionKind::thread)) {
+        auto expected_kind = statement.expression.kind == syntax::ExpressionKind::task
+            ? semantics::ConcurrencyExpressionKind::task
+            : semantics::ConcurrencyExpressionKind::thread;
+        for (auto summary = semantics->concurrency_expressions.rbegin();
+             summary != semantics->concurrency_expressions.rend();
+             ++summary) {
+            if (summary->line == statement.expression.line &&
+                summary->expression_kind == expected_kind &&
+                !summary->result_type_name.empty()) {
+                inferred_type = summary->result_type_name == "Unit"
+                    ? std::optional<LoweredType> {LoweredType {
+                          .type = "void",
+                          .signedness = IntegerSignedness::not_integer,
+                      }}
+                    : lowered_type_for_source_type_name(
+                          summary->result_type_name,
+                          context.lowering
+                      );
+                break;
+            }
+        }
+    }
+    if (!inferred_type.has_value()) {
+        inferred_type = infer_unit_expression_type(statement.expression, context, state);
+    }
+    if (!inferred_type.has_value() || inferred_type->type.empty()) {
+        return std::nullopt;
+    }
+    if (inferred_type->type == "void" &&
+        statement.expression.kind != syntax::ExpressionKind::task &&
+        statement.expression.kind != syntax::ExpressionKind::thread) {
         return std::nullopt;
     }
     return inferred_type;
@@ -2651,7 +2685,16 @@ auto lower_unit_statement(
         diagnostics,
         output,
         lower_unit_deferred_cleanup_block,
-        infer_unit_binding_type,
+        [&](syntax::StatementSyntax const& binding_statement,
+            EmissionContext const& binding_context,
+            FunctionLoweringState const& binding_state) {
+            return infer_unit_binding_type(
+                binding_statement,
+                binding_context,
+                binding_state,
+                session.semantics
+            );
+        },
         "lowering does not yet support this Unit let binding",
         "lowering does not yet support this Unit var binding",
         [&](syntax::StatementSyntax const& nested_statement) {
@@ -2698,6 +2741,29 @@ auto lower_unit_statement(
     }
     if (is_last_statement && statement.kind == syntax::StatementKind::expression_statement &&
         is_explicit_unit_expression(statement.expression)) {
+        return StatementFlow::falls_through;
+    }
+    if (is_last_statement && statement.kind == syntax::StatementKind::expression_statement &&
+        statement.expression.kind == syntax::ExpressionKind::unary &&
+        statement.expression.text == "await") {
+        auto lowered = lower_expression(
+            statement.expression,
+            "void",
+            IntegerSignedness::not_integer,
+            context,
+            session,
+            output
+        );
+        if (!lowered.has_value()) {
+            diagnostics.error(
+                statement.line,
+                append_expression_lowering_failure(
+                    "lowering does not yet support this Unit task await",
+                    session.failures.expression
+                )
+            );
+            return StatementFlow::failed;
+        }
         return StatementFlow::falls_through;
     }
 
@@ -3888,7 +3954,7 @@ void emit_function_body(
                 }
                 continue;
             }
-            auto type = infer_unit_binding_type(statement, context, session.state);
+            auto type = infer_unit_binding_type(statement, context, session.state, session.semantics);
             if (!type.has_value()) {
                 if (!statement.annotated_type.name.empty()) {
                     if (!lower_let_statement(

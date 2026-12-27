@@ -1049,13 +1049,18 @@ auto plan_concurrency_expression(
     }
 
     auto result_source_type_name = semantic_concurrency_result_source_type_name(expression, semantics);
-    auto result_type = result_source_type_name.has_value()
-        ? lowered_type_for_source_type_name(*result_source_type_name, context.lowering)
-        : std::optional<LoweredType> {};
+    auto result_type = result_source_type_name == "Unit"
+        ? std::optional<LoweredType> {LoweredType {
+              .type = "void",
+              .signedness = IntegerSignedness::not_integer,
+          }}
+        : result_source_type_name.has_value()
+            ? lowered_type_for_source_type_name(*result_source_type_name, context.lowering)
+            : std::optional<LoweredType> {};
     if (!result_type.has_value()) {
         result_type = infer_concurrency_result_type(*result_expression, context, state);
     }
-    if (!result_type.has_value() || result_type->type.empty() || result_type->type == "void") {
+    if (!result_type.has_value() || result_type->type.empty()) {
         return std::nullopt;
     }
 
