@@ -454,6 +454,8 @@ analysis, and lowering components.
   rename both the imported register-block type and pointer constant; LLVM IR and object emission use the localized type.
   Source-type queries retain `address_of(value)` as `Pointer<ValueType>`. Raw and volatile writes therefore infer an
   unannotated value literal from the addressed destination type, including local and imported MMIO register fields.
+  Expression lowering emits the storage pointer directly when `address_of(value)` is expected as `Pointer<T>`.
+  Explicit `Address` contexts retain the existing `ptrtoint` conversion.
   Fixed-arity C imports derive their LLVM declarations and call operands from parsed return and parameter types. Local
   renaming through `as` changes only source lookup; the declared external symbol receives the same generated signature.
   End-to-end coverage includes renamed `strlen` and `memcmp` imports with pointer and `UIntSize` values. Fixed-to-C

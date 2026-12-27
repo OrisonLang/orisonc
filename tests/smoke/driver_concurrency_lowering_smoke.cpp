@@ -185,24 +185,27 @@ auto main(int argc, char** argv) -> int {
             "define private void @__orison_thread_thunk.unsafe_result",
             "%value.addr = alloca i32",
             "store i32 3, ptr %value.addr",
-            "ptrtoint ptr %value.addr to i64",
-            "inttoptr i64 %tmp0 to ptr",
-            "store i32 9, ptr %tmp1",
+            "%values.addr = alloca [2 x i32]",
+            "getelementptr [2 x i32]",
+            "store i32 9, ptr %value.addr",
+            "store i32 11, ptr %tmp",
             "load i32, ptr %value.addr",
-            "store i32 %tmp2, ptr %result_storage",
+            "ptr %result_storage",
             "call void @__orison_thread_join(ptr %worker)",
             "call void @__orison_concurrency_handle_destroy(ptr %worker)",
         }
     );
+    assert(unsafe_body_thread_ir.stdout_text.find("ptrtoint ptr %value.addr to i64") == std::string::npos);
+    assert(unsafe_body_thread_ir.stdout_text.find("inttoptr i64") == std::string::npos);
     auto unsafe_thunk = unsafe_body_thread_ir.stdout_text.find(
         "define private void @__orison_thread_thunk.unsafe_result"
     );
     auto unsafe_store = unsafe_body_thread_ir.stdout_text.find(
-        "store i32 9, ptr %tmp1",
+        "store i32 9, ptr %value.addr",
         unsafe_thunk
     );
     auto unsafe_result_store = unsafe_body_thread_ir.stdout_text.find(
-        "store i32 %tmp2, ptr %result_storage",
+        "ptr %result_storage",
         unsafe_store
     );
     assert(unsafe_thunk != std::string::npos);

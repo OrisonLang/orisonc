@@ -1524,6 +1524,22 @@ auto lower_pointer_to_address(
     };
 }
 
+auto lower_pointer_or_address(
+    std::string pointer_value,
+    std::string_view expected_llvm_type,
+    FunctionLoweringSession& session,
+    std::ostringstream& output
+) -> LoweredExpression {
+    if (expected_llvm_type == "ptr") {
+        return LoweredExpression {
+            .type = "ptr",
+            .value = std::move(pointer_value),
+            .signedness = IntegerSignedness::not_integer,
+        };
+    }
+    return lower_pointer_to_address(std::move(pointer_value), session, output);
+}
+
 auto emit_pointer_load(
     std::string_view result_type,
     IntegerSignedness result_signedness,
@@ -2460,6 +2476,7 @@ auto advance_address_of_aggregate_path_step(
 
 auto lower_pointer_record_field_address(
     syntax::ExpressionSyntax const& operand,
+    std::string_view expected_llvm_type,
     LoweringEmissionContext const& context,
     LoweringFailures& failures,
     FunctionLoweringSession& session,
@@ -2527,7 +2544,12 @@ auto lower_pointer_record_field_address(
         }
     }
 
-    return lower_pointer_to_address(cursor->pointer, session, output);
+    return lower_pointer_or_address(
+        std::move(cursor->pointer),
+        expected_llvm_type,
+        session,
+        output
+    );
 }
 
 auto lower_addressable_aggregate_receiver_pointer_impl(
@@ -2737,7 +2759,8 @@ auto lower_address_of_intrinsic(
     FunctionLoweringSession& session,
     std::ostringstream& output
 ) -> std::optional<LoweredExpression> {
-    if (expected_llvm_type != "i64" || expression.arguments.size() != 1) {
+    if ((expected_llvm_type != "i64" && expected_llvm_type != "ptr") ||
+        expression.arguments.size() != 1) {
         record_expression_lowering_failure(
             failures,
             ExpressionLoweringFailureReason::unsupported_expression,
@@ -2749,6 +2772,7 @@ auto lower_address_of_intrinsic(
     auto const& operand = expression.arguments.front();
     if (auto field_address = lower_pointer_record_field_address(
             operand,
+            expected_llvm_type,
             context,
             failures,
             session,
@@ -2776,7 +2800,12 @@ auto lower_address_of_intrinsic(
         return std::nullopt;
     }
 
-    return lower_pointer_to_address(binding->second.storage, session, output);
+    return lower_pointer_or_address(
+        binding->second.storage,
+        expected_llvm_type,
+        session,
+        output
+    );
 }
 
 auto lower_pointer_constructor_expression(
