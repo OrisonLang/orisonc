@@ -2055,6 +2055,138 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_early_return_choice_results_run.stdout_text.empty());
     assert(abandoned_early_return_choice_results_run.stderr_text.empty());
 
+    auto abandoned_early_return_record_results_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "concurrency_abandoned_early_return_multi_field_record_results_run.or";
+    auto abandoned_early_return_record_results_ir = run_emit_llvm(
+        app,
+        abandoned_early_return_record_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_early_return_record_results_ir,
+        {
+            "%record.Bundle = type { { ptr, i64, i64 }, { ptr, i64, i64 } }",
+            "define void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_early_return_multi_field_record_results(ptr %value)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Bundle.drop.words.cleanup.data, i64 4, "
+            "i64 %Bundle.drop.words.cleanup.capacity)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Bundle.drop.counts.cleanup.data, i64 8, "
+            "i64 %Bundle.drop.counts.cleanup.capacity)",
+            "%pending.task.result = alloca %record.Bundle",
+            "%worker.thread.result = alloca %record.Bundle",
+            "store i32 157, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 163, ptr %counts.dynamic_array_append1.element.addr",
+            "store i8 167, ptr %scratch.dynamic_array_append8.element.addr",
+            "store i32 173, ptr %words.dynamic_array_append0.element.addr",
+            "store i64 179, ptr %counts.dynamic_array_append1.element.addr",
+            "store i8 181, ptr %scratch.dynamic_array_append8.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  call void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_early_return_multi_field_record_results"
+            "(ptr %worker.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  call void @__orison_owned_cleanup.Bundle."
+            "tests.concurrency_abandoned_early_return_multi_field_record_results"
+            "(ptr %pending.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto const& abandoned_early_return_record_ir =
+        abandoned_early_return_record_results_ir.stdout_text;
+    auto const scratch_cleanup_then_record_publish = std::string_view {
+        "call void @__orison_dynamic_array_deallocate(ptr "
+        "%scratch.dynamic_array_cleanup9.cleanup.data, i64 1, "
+        "i64 %scratch.dynamic_array_cleanup9.cleanup.capacity)\n"
+        "  store { ptr, i64, i64 } zeroinitializer, ptr %scratch.addr\n"
+        "  store %record.Bundle %tmp5, ptr %result_storage"
+    };
+    auto const record_cleanup_call = std::string_view {
+        "call void @__orison_owned_cleanup.Bundle."
+        "tests.concurrency_abandoned_early_return_multi_field_record_results"
+    };
+
+    auto abandoned_early_return_record_task_thunk = abandoned_early_return_record_ir.find(
+        "define private void @__orison_task_thunk.main.16.0"
+    );
+    auto abandoned_early_return_record_task_end = abandoned_early_return_record_ir.find(
+        "\n}\n",
+        abandoned_early_return_record_task_thunk
+    );
+    auto abandoned_early_return_record_task_failure = abandoned_early_return_record_ir.find(
+        "guard.failure.3:",
+        abandoned_early_return_record_task_thunk
+    );
+    auto abandoned_early_return_record_task_publish = abandoned_early_return_record_ir.find(
+        scratch_cleanup_then_record_publish,
+        abandoned_early_return_record_task_failure
+    );
+    auto abandoned_early_return_record_task_cleanup = abandoned_early_return_record_ir.find(
+        record_cleanup_call,
+        abandoned_early_return_record_task_thunk
+    );
+    assert(abandoned_early_return_record_task_thunk != std::string::npos);
+    assert(abandoned_early_return_record_task_end != std::string::npos);
+    assert(abandoned_early_return_record_task_failure != std::string::npos);
+    assert(abandoned_early_return_record_task_publish != std::string::npos);
+    assert(
+        abandoned_early_return_record_task_failure <
+        abandoned_early_return_record_task_publish
+    );
+    assert(abandoned_early_return_record_task_publish < abandoned_early_return_record_task_end);
+    assert(
+        abandoned_early_return_record_task_cleanup == std::string::npos ||
+        abandoned_early_return_record_task_end < abandoned_early_return_record_task_cleanup
+    );
+
+    auto abandoned_early_return_record_thread_thunk = abandoned_early_return_record_ir.find(
+        "define private void @__orison_thread_thunk.main.31.1"
+    );
+    auto abandoned_early_return_record_thread_end = abandoned_early_return_record_ir.find(
+        "\n}\n",
+        abandoned_early_return_record_thread_thunk
+    );
+    auto abandoned_early_return_record_thread_failure = abandoned_early_return_record_ir.find(
+        "guard.failure.3:",
+        abandoned_early_return_record_thread_thunk
+    );
+    auto abandoned_early_return_record_thread_publish = abandoned_early_return_record_ir.find(
+        scratch_cleanup_then_record_publish,
+        abandoned_early_return_record_thread_failure
+    );
+    auto abandoned_early_return_record_thread_cleanup = abandoned_early_return_record_ir.find(
+        record_cleanup_call,
+        abandoned_early_return_record_thread_thunk
+    );
+    assert(abandoned_early_return_record_thread_thunk != std::string::npos);
+    assert(abandoned_early_return_record_thread_end != std::string::npos);
+    assert(abandoned_early_return_record_thread_failure != std::string::npos);
+    assert(abandoned_early_return_record_thread_publish != std::string::npos);
+    assert(
+        abandoned_early_return_record_thread_failure <
+        abandoned_early_return_record_thread_publish
+    );
+    assert(
+        abandoned_early_return_record_thread_publish <
+        abandoned_early_return_record_thread_end
+    );
+    assert(
+        abandoned_early_return_record_thread_cleanup == std::string::npos ||
+        abandoned_early_return_record_thread_end <
+            abandoned_early_return_record_thread_cleanup
+    );
+    assert(abandoned_early_return_record_ir.find("%words.dynamic_array_cleanup") == std::string::npos);
+    assert(abandoned_early_return_record_ir.find("%counts.dynamic_array_cleanup") == std::string::npos);
+    auto abandoned_early_return_record_results_run = run_program(
+        app,
+        abandoned_early_return_record_results_path
+    );
+    assert(abandoned_early_return_record_results_run.exit_code == 0);
+    assert(abandoned_early_return_record_results_run.stdout_text.empty());
+    assert(abandoned_early_return_record_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);

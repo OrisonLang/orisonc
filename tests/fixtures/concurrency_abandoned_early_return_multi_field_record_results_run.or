@@ -1,0 +1,46 @@
+package tests.concurrency_abandoned_early_return_multi_field_record_results
+
+record Bundle
+    public words: DynamicArray<UInt32>
+    public counts: DynamicArray<UInt64>
+
+implements Shareable for Bundle
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Bundle
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(157 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(163 as UInt64)
+        let returned = Bundle(words, counts)
+
+        var scratch: DynamicArray<UInt8> = DynamicArray()
+        scratch.push(167 as UInt8)
+
+        guard false else
+            return returned
+
+        returned
+
+    let worker = thread
+        var words: DynamicArray<UInt32> = DynamicArray()
+        words.push(173 as UInt32)
+        var counts: DynamicArray<UInt64> = DynamicArray()
+        counts.push(179 as UInt64)
+        let returned = Bundle(words, counts)
+
+        var scratch: DynamicArray<UInt8> = DynamicArray()
+        scratch.push(181 as UInt8)
+
+        guard false else
+            return returned
+
+        returned
+
+    0 as UInt32

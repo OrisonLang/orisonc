@@ -559,6 +559,9 @@ drop/cleanup decisions.
 - Early task and thread returns transfer complete owned choice results into compiler-owned result storage. Producer
   cleanup excludes the returned choice and its moved payload, finalizes unrelated local owners before publication, and
   leaves abandoned-result cleanup as the sole payload finalizer before handle destruction.
+- Early task and thread returns apply the same transfer rule to records with multiple owned fields. Producer cleanup
+  excludes every transferred field, finalizes unrelated local owners before publication, and leaves the generated
+  record cleanup to finalize all fields once after parent synchronization and before handle destruction.
 
 ## Follow-up work
 
