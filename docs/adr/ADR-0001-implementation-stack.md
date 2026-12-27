@@ -23,6 +23,8 @@ analysis, and lowering components.
 
 ## Consequences
 
+- Explicit `return unit` in `Unit` functions lowers through the same cleanup and `ret void` path as a bare return.
+  Guard-failure blocks use the same rule. Other return expressions remain invalid for `Unit` functions.
 - Ordinary non-tail self-recursion lowers to ordinary LLVM calls and consumes native stack frames. Factorial IR and
   compile-link-run coverage pin the recursive call, base case, recursive case, and merged result. The explicit `recur`
   form remains the stack-safe self-tail path.

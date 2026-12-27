@@ -221,6 +221,24 @@ int main() {
         ) != std::string::npos
     );
 
+    auto explicit_unit_return_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" / "unit_explicit_return_run.or";
+    auto explicit_unit_return = run_emit_llvm(app, explicit_unit_return_path);
+    assert(explicit_unit_return.exit_code == 0);
+    assert(explicit_unit_return.stderr_text.empty());
+    assert(explicit_unit_return.stdout_text.find("define void @direct(i1 %flag)") != std::string::npos);
+    assert(explicit_unit_return.stdout_text.find("define void @guarded(i1 %flag)") != std::string::npos);
+    assert(
+        explicit_unit_return.stdout_text.find(
+            "call void @__orison_dynamic_array_deallocate(ptr %values.dynamic_array_cleanup"
+        ) != std::string::npos
+    );
+
+    auto explicit_unit_return_run = run_single_file_command(app, "run", explicit_unit_return_path);
+    assert(explicit_unit_return_run.exit_code == 0);
+    assert(explicit_unit_return_run.stdout_text.empty());
+    assert(explicit_unit_return_run.stderr_text.empty());
+
     std::array<char const*, 2> unknown_flag_argv {
         "orisonc",
         "--unknown-option"

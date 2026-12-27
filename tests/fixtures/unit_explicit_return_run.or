@@ -1,0 +1,26 @@
+package fixtures.unitexplicitreturnrun
+
+function direct(flag: Bool) -> Unit
+    var values: DynamicArray<UInt32> = DynamicArray()
+    values.push(3 as UInt32)
+    if flag
+        return unit
+
+    values.push(5 as UInt32)
+    return
+
+function guarded(flag: Bool) -> Unit
+    var values: DynamicArray<UInt64> = DynamicArray()
+    values.push(7 as UInt64)
+    guard flag else
+        return unit
+
+    values.push(11 as UInt64)
+    return
+
+function main() -> UInt32
+    direct(true)
+    direct(false)
+    guarded(false)
+    guarded(true)
+    0 as UInt32

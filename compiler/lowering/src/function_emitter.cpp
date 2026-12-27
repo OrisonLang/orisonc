@@ -291,6 +291,10 @@ auto is_empty_expression(syntax::ExpressionSyntax const& expression) -> bool {
            expression.left == nullptr && expression.right == nullptr && expression.alternate == nullptr;
 }
 
+auto is_explicit_unit_expression(syntax::ExpressionSyntax const& expression) -> bool {
+    return expression.kind == syntax::ExpressionKind::name && expression.text == "unit";
+}
+
 auto is_concurrency_expression(syntax::ExpressionSyntax const& expression) -> bool {
     return expression.kind == syntax::ExpressionKind::task ||
            expression.kind == syntax::ExpressionKind::thread ||
@@ -2309,8 +2313,8 @@ auto lower_guard_return_statement(
     std::ostringstream& output
 ) -> StatementFlow {
     if (return_llvm_type == "void") {
-        if (!is_empty_expression(statement.expression)) {
-            diagnostics.error(statement.line, "lowering does not yet support return expressions in Unit guard failure blocks");
+        if (!is_empty_expression(statement.expression) && !is_explicit_unit_expression(statement.expression)) {
+            diagnostics.error(statement.line, "Unit guard failure return expression must be unit");
             return StatementFlow::failed;
         }
         if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
@@ -2664,8 +2668,8 @@ auto lower_unit_statement(
         return *common_flow;
     }
     if (statement.kind == syntax::StatementKind::return_statement) {
-        if (!is_empty_expression(statement.expression)) {
-            diagnostics.error(statement.line, "lowering does not yet support return expressions in Unit functions");
+        if (!is_empty_expression(statement.expression) && !is_explicit_unit_expression(statement.expression)) {
+            diagnostics.error(statement.line, "Unit return expression must be unit");
             return StatementFlow::failed;
         }
         if (!emit_function_return_cleanup(context, session, diagnostics, output)) {
