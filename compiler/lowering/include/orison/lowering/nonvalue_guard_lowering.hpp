@@ -51,6 +51,10 @@ auto lower_nonvalue_guard_statement(
 
     emit_llvm_block_label(output, failure_block);
     session.state.current_block = failure_block;
+    auto saved_thread_bindings = session.state.thread_bindings;
+    auto saved_task_bindings = session.state.task_bindings;
+    auto saved_thread_binding_order = session.state.thread_binding_order;
+    auto saved_task_binding_order = session.state.task_binding_order;
     auto failure_scope = BranchBindingScope(session.state);
     auto failure_flow = lower_failure();
     if (failure_flow == StatementFlow::failed) {
@@ -61,6 +65,12 @@ auto lower_nonvalue_guard_statement(
     }
 
     failure_scope.reset();
+    if (terminates_current_block(failure_flow)) {
+        session.state.thread_bindings = saved_thread_bindings;
+        session.state.task_bindings = saved_task_bindings;
+        session.state.thread_binding_order = saved_thread_binding_order;
+        session.state.task_binding_order = saved_task_binding_order;
+    }
     emit_llvm_block_label(output, merge_block);
     session.state.current_block = merge_block;
     return StatementFlow::falls_through;

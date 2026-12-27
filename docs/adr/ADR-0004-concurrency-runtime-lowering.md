@@ -78,6 +78,8 @@ drop/cleanup decisions.
 - Unit-valued mixed nesting uses null result storage and zero result bytes at both producer boundaries. An outer task
   or thread thunk destroys each abandoned inner handle before its own `ret void`; runtime destruction synchronizes the
   inner producer without source-level `await` or `.join()`.
+- A terminating guard-failure branch cleans its concurrency bindings without consuming the success-path binding state.
+  Normal guard completion therefore retains abandoned inner handles for cleanup before the outer thunk returns.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

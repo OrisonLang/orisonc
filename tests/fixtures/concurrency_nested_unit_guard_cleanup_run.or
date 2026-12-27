@@ -1,0 +1,32 @@
+package tests.concurrency_nested_unit_guard_cleanup_run
+
+async function task_with_guard(valid: Bool) -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        guard valid else
+            return unit
+
+        unit
+
+    await outer
+
+async function thread_with_guard(valid: Bool) -> Unit
+    let outer = thread
+        let pending = task
+            unit
+
+        guard valid else
+            return unit
+
+        unit
+
+    outer.join()
+
+async function main() -> Int32
+    task_with_guard(false)
+    task_with_guard(true)
+    thread_with_guard(false)
+    thread_with_guard(true)
+    0
