@@ -1,0 +1,22 @@
+package tests.concurrency_unit_capture_local_cleanup_run
+
+function join_captured_unit(seed: UInt32) -> Unit
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(seed)
+        unit
+
+    worker.join()
+
+async function await_captured_unit(seed: UInt32) -> Unit
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(seed)
+        unit
+
+    await pending
+
+async function main() -> Int32
+    join_captured_unit(41 as UInt32)
+    await_captured_unit(43 as UInt32)
+    0

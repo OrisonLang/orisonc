@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 10);
+    assert(argc == 11);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -71,6 +71,7 @@ auto main(int argc, char** argv) -> int {
     auto guard_body_task_cleanup_fixture = std::filesystem::path(argv[7]);
     auto unit_results_fixture = std::filesystem::path(argv[8]);
     auto abandoned_unit_results_fixture = std::filesystem::path(argv[9]);
+    auto unit_capture_local_cleanup_fixture = std::filesystem::path(argv[10]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -128,6 +129,57 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_unit_results_run.exit_code == 0);
     assert(abandoned_unit_results_run.stdout_text.empty());
     assert(abandoned_unit_results_run.stderr_text.empty());
+
+    auto unit_capture_local_cleanup_ir = run_emit_llvm(app, unit_capture_local_cleanup_fixture);
+    assert_success_with_stdout_contains(
+        unit_capture_local_cleanup_ir,
+        {
+            "ptr null, i64 0, ptr @__orison_thread_cleanup.join_captured_unit.4.0)",
+            "ptr null, i64 0, ptr @__orison_task_cleanup.await_captured_unit.12.0)",
+            "define private void @__orison_thread_cleanup.join_captured_unit.4.0(ptr %environment)",
+            "define private void @__orison_task_cleanup.await_captured_unit.12.0(ptr %environment)",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)",
+        }
+    );
+    auto const& unit_capture_ir = unit_capture_local_cleanup_ir.stdout_text;
+    auto unit_thread_thunk = unit_capture_ir.find(
+        "define private void @__orison_thread_thunk.join_captured_unit.4.0"
+    );
+    auto unit_thread_thunk_end = unit_capture_ir.find("\n}\n", unit_thread_thunk);
+    auto unit_thread_capture_load = unit_capture_ir.find("load i32, ptr %tmp0", unit_thread_thunk);
+    auto unit_thread_local_cleanup = unit_capture_ir.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        unit_thread_capture_load
+    );
+    auto unit_task_thunk = unit_capture_ir.find(
+        "define private void @__orison_task_thunk.await_captured_unit.12.0"
+    );
+    auto unit_task_thunk_end = unit_capture_ir.find("\n}\n", unit_task_thunk);
+    auto unit_task_capture_load = unit_capture_ir.find("load i32, ptr %tmp0", unit_task_thunk);
+    auto unit_task_local_cleanup = unit_capture_ir.find(
+        "call void @__orison_dynamic_array_deallocate(",
+        unit_task_capture_load
+    );
+    assert(unit_thread_thunk != std::string::npos);
+    assert(unit_thread_thunk_end != std::string::npos);
+    assert(unit_thread_capture_load != std::string::npos);
+    assert(unit_thread_local_cleanup != std::string::npos);
+    assert(unit_thread_capture_load < unit_thread_local_cleanup);
+    assert(unit_thread_local_cleanup < unit_thread_thunk_end);
+    assert(unit_task_thunk != std::string::npos);
+    assert(unit_task_thunk_end != std::string::npos);
+    assert(unit_task_capture_load != std::string::npos);
+    assert(unit_task_local_cleanup != std::string::npos);
+    assert(unit_task_capture_load < unit_task_local_cleanup);
+    assert(unit_task_local_cleanup < unit_task_thunk_end);
+    assert(unit_capture_ir.find("alloca void") == std::string::npos);
+    assert(unit_capture_ir.find("load void") == std::string::npos);
+    assert(unit_capture_ir.find("store void") == std::string::npos);
+    auto unit_capture_local_cleanup_run = run_program(app, unit_capture_local_cleanup_fixture);
+    assert(unit_capture_local_cleanup_run.exit_code == 0);
+    assert(unit_capture_local_cleanup_run.stdout_text.empty());
+    assert(unit_capture_local_cleanup_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

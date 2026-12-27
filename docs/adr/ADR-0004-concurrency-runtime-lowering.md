@@ -569,6 +569,9 @@ drop/cleanup decisions.
   attempting an LLVM `void` load. Concurrency safety validation treats `Unit` as intrinsically transferable.
 - Abandoned Unit-valued task and thread handles use handle-only cleanup. Generated code does not issue an explicit
   `await` or `.join()`; runtime handle destruction synchronizes completion before releasing the handle.
+- Unit-valued producers compose zero-byte result storage with captured scalar environments and producer-owned local
+  cleanup. Runtime environment cleanup callbacks remain present, while each entry thunk finalizes its local dynamic
+  storage before returning without a result store.
 
 ## Follow-up work
 
