@@ -556,6 +556,9 @@ drop/cleanup decisions.
 - Choices with distinct owned variant layouts retain one erased payload buffer and independent tag-gated cleanup
   blocks. Each owned tag finalizes only its declared payload fields, payload-free tags bypass every variant block, and
   the complete choice is cleared before the synchronized handle is destroyed.
+- Early task and thread returns transfer complete owned choice results into compiler-owned result storage. Producer
+  cleanup excludes the returned choice and its moved payload, finalizes unrelated local owners before publication, and
+  leaves abandoned-result cleanup as the sole payload finalizer before handle destruction.
 
 ## Follow-up work
 

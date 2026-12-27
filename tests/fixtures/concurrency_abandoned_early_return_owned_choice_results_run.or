@@ -1,0 +1,42 @@
+package tests.concurrency_abandoned_early_return_owned_choice_results
+
+choice Buffered
+    Ready(values: DynamicArray<UInt32>)
+    Empty
+
+implements Shareable for Buffered
+    function shareable_placeholder(this: shared This) -> Unit
+        return
+
+implements Transferable for Buffered
+    function transferable_placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> UInt32
+    let pending = task
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(137 as UInt32)
+        let returned: Buffered = Ready(values)
+
+        var scratch: DynamicArray<UInt64> = DynamicArray()
+        scratch.push(139 as UInt64)
+
+        guard false else
+            return returned
+
+        returned
+
+    let worker = thread
+        var values: DynamicArray<UInt32> = DynamicArray()
+        values.push(149 as UInt32)
+        let returned: Buffered = Ready(values)
+
+        var scratch: DynamicArray<UInt64> = DynamicArray()
+        scratch.push(151 as UInt64)
+
+        guard false else
+            return returned
+
+        returned
+
+    0 as UInt32

@@ -1892,6 +1892,169 @@ auto main(int argc, char** argv) -> int {
     assert(abandoned_distinct_variant_choice_results_run.stdout_text.empty());
     assert(abandoned_distinct_variant_choice_results_run.stderr_text.empty());
 
+    auto abandoned_early_return_choice_results_path =
+        std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures" /
+        "concurrency_abandoned_early_return_owned_choice_results_run.or";
+    auto abandoned_early_return_choice_results_ir = run_emit_llvm(
+        app,
+        abandoned_early_return_choice_results_path
+    );
+    assert_success_with_stdout_contains(
+        abandoned_early_return_choice_results_ir,
+        {
+            "define void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_early_return_owned_choice_results(ptr %value)",
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%Buffered.drop.Ready.values.cleanup.data, i64 4, "
+            "i64 %Buffered.drop.Ready.values.cleanup.capacity)",
+            "%pending.task.result = alloca { i32, { ptr, i64, i64 } }",
+            "%worker.thread.result = alloca { i32, { ptr, i64, i64 } }",
+            "store i32 137, ptr %values.dynamic_array_append0.element.addr",
+            "store i64 139, ptr %scratch.dynamic_array_append4.element.addr",
+            "store i32 149, ptr %values.dynamic_array_append0.element.addr",
+            "store i64 151, ptr %scratch.dynamic_array_append4.element.addr",
+            "call void @__orison_thread_join(ptr %worker)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_early_return_owned_choice_results"
+            "(ptr %worker.thread.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)\n"
+            "  call void @__orison_owned_cleanup.Buffered."
+            "tests.concurrency_abandoned_early_return_owned_choice_results"
+            "(ptr %pending.task.result)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        }
+    );
+    auto const& abandoned_early_return_choice_ir =
+        abandoned_early_return_choice_results_ir.stdout_text;
+    auto abandoned_early_return_choice_task_thunk = abandoned_early_return_choice_ir.find(
+        "define private void @__orison_task_thunk.main.16.0"
+    );
+    auto abandoned_early_return_choice_task_end = abandoned_early_return_choice_ir.find(
+        "\n}\n",
+        abandoned_early_return_choice_task_thunk
+    );
+    auto abandoned_early_return_choice_task_failure = abandoned_early_return_choice_ir.find(
+        "guard.failure.2:",
+        abandoned_early_return_choice_task_thunk
+    );
+    auto abandoned_early_return_choice_task_scratch_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%scratch.dynamic_array_cleanup5.cleanup.data, i64 8, "
+            "i64 %scratch.dynamic_array_cleanup5.cleanup.capacity)",
+            abandoned_early_return_choice_task_failure
+        );
+    auto abandoned_early_return_choice_task_result_store =
+        abandoned_early_return_choice_ir.find(
+            "store { i32, { ptr, i64, i64 } } %tmp3, ptr %result_storage",
+            abandoned_early_return_choice_task_scratch_cleanup
+        );
+    auto abandoned_early_return_choice_task_returned_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "%returned.choice_dynamic_array_cleanup",
+            abandoned_early_return_choice_task_thunk
+        );
+    auto abandoned_early_return_choice_task_values_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "%values.dynamic_array_cleanup",
+            abandoned_early_return_choice_task_thunk
+        );
+    assert(abandoned_early_return_choice_task_thunk != std::string::npos);
+    assert(abandoned_early_return_choice_task_end != std::string::npos);
+    assert(abandoned_early_return_choice_task_failure != std::string::npos);
+    assert(abandoned_early_return_choice_task_scratch_cleanup != std::string::npos);
+    assert(abandoned_early_return_choice_task_result_store != std::string::npos);
+    assert(
+        abandoned_early_return_choice_task_failure <
+        abandoned_early_return_choice_task_scratch_cleanup
+    );
+    assert(
+        abandoned_early_return_choice_task_scratch_cleanup <
+        abandoned_early_return_choice_task_result_store
+    );
+    assert(
+        abandoned_early_return_choice_task_result_store <
+        abandoned_early_return_choice_task_end
+    );
+    assert(
+        abandoned_early_return_choice_task_returned_cleanup == std::string::npos ||
+        abandoned_early_return_choice_task_end <
+            abandoned_early_return_choice_task_returned_cleanup
+    );
+    assert(
+        abandoned_early_return_choice_task_values_cleanup == std::string::npos ||
+        abandoned_early_return_choice_task_end < abandoned_early_return_choice_task_values_cleanup
+    );
+
+    auto abandoned_early_return_choice_thread_thunk = abandoned_early_return_choice_ir.find(
+        "define private void @__orison_thread_thunk.main.29.1"
+    );
+    auto abandoned_early_return_choice_thread_end = abandoned_early_return_choice_ir.find(
+        "\n}\n",
+        abandoned_early_return_choice_thread_thunk
+    );
+    auto abandoned_early_return_choice_thread_failure = abandoned_early_return_choice_ir.find(
+        "guard.failure.2:",
+        abandoned_early_return_choice_thread_thunk
+    );
+    auto abandoned_early_return_choice_thread_scratch_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "call void @__orison_dynamic_array_deallocate(ptr "
+            "%scratch.dynamic_array_cleanup5.cleanup.data, i64 8, "
+            "i64 %scratch.dynamic_array_cleanup5.cleanup.capacity)",
+            abandoned_early_return_choice_thread_failure
+        );
+    auto abandoned_early_return_choice_thread_result_store =
+        abandoned_early_return_choice_ir.find(
+            "store { i32, { ptr, i64, i64 } } %tmp3, ptr %result_storage",
+            abandoned_early_return_choice_thread_scratch_cleanup
+        );
+    auto abandoned_early_return_choice_thread_returned_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "%returned.choice_dynamic_array_cleanup",
+            abandoned_early_return_choice_thread_thunk
+        );
+    auto abandoned_early_return_choice_thread_values_cleanup =
+        abandoned_early_return_choice_ir.find(
+            "%values.dynamic_array_cleanup",
+            abandoned_early_return_choice_thread_thunk
+        );
+    assert(abandoned_early_return_choice_thread_thunk != std::string::npos);
+    assert(abandoned_early_return_choice_thread_end != std::string::npos);
+    assert(abandoned_early_return_choice_thread_failure != std::string::npos);
+    assert(abandoned_early_return_choice_thread_scratch_cleanup != std::string::npos);
+    assert(abandoned_early_return_choice_thread_result_store != std::string::npos);
+    assert(
+        abandoned_early_return_choice_thread_failure <
+        abandoned_early_return_choice_thread_scratch_cleanup
+    );
+    assert(
+        abandoned_early_return_choice_thread_scratch_cleanup <
+        abandoned_early_return_choice_thread_result_store
+    );
+    assert(
+        abandoned_early_return_choice_thread_result_store <
+        abandoned_early_return_choice_thread_end
+    );
+    assert(
+        abandoned_early_return_choice_thread_returned_cleanup == std::string::npos ||
+        abandoned_early_return_choice_thread_end <
+            abandoned_early_return_choice_thread_returned_cleanup
+    );
+    assert(
+        abandoned_early_return_choice_thread_values_cleanup == std::string::npos ||
+        abandoned_early_return_choice_thread_end <
+            abandoned_early_return_choice_thread_values_cleanup
+    );
+    auto abandoned_early_return_choice_results_run = run_program(
+        app,
+        abandoned_early_return_choice_results_path
+    );
+    assert(abandoned_early_return_choice_results_run.exit_code == 0);
+    assert(abandoned_early_return_choice_results_run.stdout_text.empty());
+    assert(abandoned_early_return_choice_results_run.stderr_text.empty());
+
     auto distinct_choice_task_path = std::filesystem::path(ORISON_SOURCE_DIR) /
         "examples" / "concurrency_distinct_choice_task_main.or";
     auto distinct_choice_task_ir = run_emit_llvm(app, distinct_choice_task_path);
