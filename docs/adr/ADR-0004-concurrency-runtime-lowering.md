@@ -75,6 +75,9 @@ drop/cleanup decisions.
 - Mixed task/thread nesting lowers in both directions. The module requests both runtime symbol families, generated
   symbol names retain the enclosing thunk identity, and semantic capture validation applies the marker rule for every
   crossed boundary. A `Shareable`-only value still fails when any crossed boundary is a thread.
+- Unit-valued mixed nesting uses null result storage and zero result bytes at both producer boundaries. An outer task
+  or thread thunk destroys each abandoned inner handle before its own `ret void`; runtime destruction synchronizes the
+  inner producer without source-level `await` or `.join()`.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 12);
+    assert(argc == 13);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -73,6 +73,7 @@ auto main(int argc, char** argv) -> int {
     auto abandoned_unit_results_fixture = std::filesystem::path(argv[9]);
     auto unit_capture_local_cleanup_fixture = std::filesystem::path(argv[10]);
     auto unit_guard_cleanup_fixture = std::filesystem::path(argv[11]);
+    auto nested_unit_cleanup_fixture = std::filesystem::path(argv[12]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -286,6 +287,67 @@ auto main(int argc, char** argv) -> int {
     assert(unit_guard_cleanup_run.exit_code == 0);
     assert(unit_guard_cleanup_run.stdout_text.empty());
     assert(unit_guard_cleanup_run.stderr_text.empty());
+
+    auto nested_unit_cleanup_ir = run_emit_llvm(app, nested_unit_cleanup_fixture);
+    assert_success_with_stdout_contains(
+        nested_unit_cleanup_ir,
+        {
+            "define private void @__orison_task_thunk.task_with_abandoned_thread.4.0",
+            "define private void @__orison_thread_thunk."
+            "__orison_task_thunk_task_with_abandoned_thread_4_0.5.0",
+            "define private void @__orison_thread_thunk.thread_with_abandoned_task.13.0",
+            "define private void @__orison_task_thunk."
+            "__orison_thread_thunk_thread_with_abandoned_task_13_0.14.0",
+            "ptr %worker.thread.env, ptr null, i64 0, ptr null)",
+            "ptr %pending.task.env, ptr null, i64 0, ptr null)",
+            "call void @__orison_task_await(ptr %outer)",
+            "call void @__orison_thread_join(ptr %outer)",
+        }
+    );
+    auto const& nested_unit_ir = nested_unit_cleanup_ir.stdout_text;
+    auto outer_task_thunk = nested_unit_ir.find(
+        "define private void @__orison_task_thunk.task_with_abandoned_thread.4.0"
+    );
+    auto outer_task_thunk_end = nested_unit_ir.find("\n}\n", outer_task_thunk);
+    auto inner_thread_destroy = nested_unit_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %worker)",
+        outer_task_thunk
+    );
+    auto inner_thread_join = nested_unit_ir.find(
+        "call void @__orison_thread_join(ptr %worker)",
+        outer_task_thunk
+    );
+    assert(outer_task_thunk != std::string::npos);
+    assert(outer_task_thunk_end != std::string::npos);
+    assert(inner_thread_destroy != std::string::npos);
+    assert(inner_thread_destroy < outer_task_thunk_end);
+    assert(inner_thread_join == std::string::npos || inner_thread_join > outer_task_thunk_end);
+
+    auto outer_thread_thunk = nested_unit_ir.find(
+        "define private void @__orison_thread_thunk.thread_with_abandoned_task.13.0"
+    );
+    auto outer_thread_thunk_end = nested_unit_ir.find("\n}\n", outer_thread_thunk);
+    auto inner_task_destroy = nested_unit_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %pending)",
+        outer_thread_thunk
+    );
+    auto inner_task_await = nested_unit_ir.find(
+        "call void @__orison_task_await(ptr %pending)",
+        outer_thread_thunk
+    );
+    assert(outer_thread_thunk != std::string::npos);
+    assert(outer_thread_thunk_end != std::string::npos);
+    assert(inner_task_destroy != std::string::npos);
+    assert(inner_task_destroy < outer_thread_thunk_end);
+    assert(inner_task_await == std::string::npos || inner_task_await > outer_thread_thunk_end);
+    assert(nested_unit_ir.find(", ptr %result_storage\n") == std::string::npos);
+    assert(nested_unit_ir.find("alloca void") == std::string::npos);
+    assert(nested_unit_ir.find("load void") == std::string::npos);
+    assert(nested_unit_ir.find("store void") == std::string::npos);
+    auto nested_unit_cleanup_run = run_program(app, nested_unit_cleanup_fixture);
+    assert(nested_unit_cleanup_run.exit_code == 0);
+    assert(nested_unit_cleanup_run.stdout_text.empty());
+    assert(nested_unit_cleanup_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

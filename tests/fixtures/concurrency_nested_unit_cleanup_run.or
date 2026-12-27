@@ -1,0 +1,24 @@
+package tests.concurrency_nested_unit_cleanup_run
+
+async function task_with_abandoned_thread() -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        unit
+
+    await outer
+
+async function thread_with_abandoned_task() -> Unit
+    let outer = thread
+        let pending = task
+            unit
+
+        unit
+
+    outer.join()
+
+async function main() -> Int32
+    task_with_abandoned_thread()
+    thread_with_abandoned_task()
+    0
