@@ -567,6 +567,8 @@ drop/cleanup decisions.
 - Unit-valued task and thread bodies use the same opaque runtime ABI with a null result-storage pointer and zero result
   size. Their entry thunks omit result stores; `await` and `.join()` still synchronize and destroy the handle without
   attempting an LLVM `void` load. Concurrency safety validation treats `Unit` as intrinsically transferable.
+- Abandoned Unit-valued task and thread handles use handle-only cleanup. Generated code does not issue an explicit
+  `await` or `.join()`; runtime handle destruction synchronizes completion before releasing the handle.
 
 ## Follow-up work
 

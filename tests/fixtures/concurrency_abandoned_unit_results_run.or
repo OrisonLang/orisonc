@@ -1,0 +1,10 @@
+package tests.concurrency_abandoned_unit_results_run
+
+async function main() -> Int32
+    let pending = task
+        unit
+
+    let worker = thread
+        unit
+
+    0

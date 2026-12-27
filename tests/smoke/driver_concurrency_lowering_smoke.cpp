@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 9);
+    assert(argc == 10);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -70,6 +70,7 @@ auto main(int argc, char** argv) -> int {
     auto guard_body_thread_fixture = std::filesystem::path(argv[6]);
     auto guard_body_task_cleanup_fixture = std::filesystem::path(argv[7]);
     auto unit_results_fixture = std::filesystem::path(argv[8]);
+    auto abandoned_unit_results_fixture = std::filesystem::path(argv[9]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -103,6 +104,30 @@ auto main(int argc, char** argv) -> int {
     assert(unit_results_run.exit_code == 0);
     assert(unit_results_run.stdout_text.empty());
     assert(unit_results_run.stderr_text.empty());
+
+    auto abandoned_unit_results_ir = run_emit_llvm(app, abandoned_unit_results_fixture);
+    assert_success_with_stdout_contains(
+        abandoned_unit_results_ir,
+        {
+            "call ptr @__orison_task_spawn(ptr ",
+            "call ptr @__orison_thread_spawn(ptr ",
+            "ptr null, i64 0, ptr null)",
+            "call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  ret i32 0",
+        }
+    );
+    assert(abandoned_unit_results_ir.stdout_text.find("call void @__orison_thread_join") ==
+           std::string::npos);
+    assert(abandoned_unit_results_ir.stdout_text.find("call void @__orison_task_await") ==
+           std::string::npos);
+    assert(abandoned_unit_results_ir.stdout_text.find("alloca void") == std::string::npos);
+    assert(abandoned_unit_results_ir.stdout_text.find("load void") == std::string::npos);
+    assert(abandoned_unit_results_ir.stdout_text.find("store void") == std::string::npos);
+    auto abandoned_unit_results_run = run_program(app, abandoned_unit_results_fixture);
+    assert(abandoned_unit_results_run.exit_code == 0);
+    assert(abandoned_unit_results_run.stdout_text.empty());
+    assert(abandoned_unit_results_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(
