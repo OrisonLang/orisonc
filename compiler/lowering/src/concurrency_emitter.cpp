@@ -603,7 +603,8 @@ auto emit_abandoned_concurrency_handle_cleanup(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
-    std::ostringstream& output
+    std::ostringstream& output,
+    ConcurrencyBindingBaseline baseline
 ) -> bool {
     auto emit_binding_cleanup = [&context, &session, &diagnostics, &output](
         std::string const& binding_name,
@@ -655,7 +656,9 @@ auto emit_abandoned_concurrency_handle_cleanup(
         return true;
     };
 
-    for (auto const& binding_name : session.state.thread_binding_order) {
+    auto const& threads = session.state.thread_binding_order;
+    for (auto index = baseline.threads; index < threads.size(); ++index) {
+        auto const& binding_name = threads[index];
         auto binding = session.state.thread_bindings.find(binding_name);
         if (binding == session.state.thread_bindings.end() ||
             binding->second.handle_destroyed) {
@@ -670,7 +673,9 @@ auto emit_abandoned_concurrency_handle_cleanup(
             return false;
         }
     }
-    for (auto const& binding_name : session.state.task_binding_order) {
+    auto const& tasks = session.state.task_binding_order;
+    for (auto index = baseline.tasks; index < tasks.size(); ++index) {
+        auto const& binding_name = tasks[index];
         auto binding = session.state.task_bindings.find(binding_name);
         if (binding == session.state.task_bindings.end() ||
             binding->second.handle_destroyed) {

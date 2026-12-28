@@ -138,7 +138,8 @@ auto emit_abandoned_concurrency_handle_cleanup(
     LoweringEmissionContext const& context,
     FunctionLoweringSession& session,
     diagnostics::DiagnosticBag& diagnostics,
-    std::ostringstream& output
+    std::ostringstream& output,
+    ConcurrencyBindingBaseline baseline = {}
 ) -> bool;
 
 }  // namespace orison::lowering

@@ -21,6 +21,7 @@ class LoopTargetScope {
 public:
     LoopTargetScope(FunctionLoweringState& state, LoopTargets targets)
         : state_(state) {
+        targets.concurrency_baseline = state.concurrency_baseline();
         state_.loop_targets.push_back(std::move(targets));
     }
 

@@ -70,7 +70,30 @@ async function loop_spawn_sum() -> UInt32
     while count < 2 as UInt32
     total
 
+async function abandon_on_loop_exit(early: Bool) -> UInt32
+    let survivor = thread
+        17 as UInt32
+    var iteration = 0 as UInt32
+    repeat
+        let local_worker = thread
+            true
+        let local_task = task
+            false
+        iteration = iteration + 1 as UInt32
+        if early
+            return 9 as UInt32
+        if iteration == 1 as UInt32
+            continue
+        if iteration == 3 as UInt32
+            break
+    while iteration < 4 as UInt32
+    survivor.join()
+
 async function main() -> Int32
+    if abandon_on_loop_exit(true) != 9 as UInt32
+        return 3
+    if abandon_on_loop_exit(false) != 17 as UInt32
+        return 4
     if loop_spawn_sum() != 14 as UInt32
         return 2
     while_consume_then_continue()

@@ -4036,7 +4036,7 @@ auto lower_loop_control_statement(
         return false;
     }
 
-    auto const& targets = session.state.loop_targets.back();
+    auto const targets = session.state.loop_targets.back();
     auto const& target = statement.kind == syntax::StatementKind::break_statement
         ? targets.break_target
         : targets.continue_target;
@@ -4048,6 +4048,9 @@ auto lower_loop_control_statement(
             output,
             lower_cleanup_block
         )) {
+        return false;
+    }
+    if (!emit_abandoned_concurrency_handle_cleanup(context, session, diagnostics, output, targets.concurrency_baseline)) {
         return false;
     }
     if (statement.kind == syntax::StatementKind::break_statement &&

@@ -1073,6 +1073,27 @@ auto main(int argc, char** argv) -> int {
     assert(delayed_loop != std::string::npos);
     assert(sum_ir.find("%delayed.thread.env = alloca", delayed_loop) != std::string::npos);
     assert(sum_ir.find("%delayed.thread.result = alloca i32", delayed_loop) != std::string::npos);
+    for (auto const* name : {"pending", "worker", "delayed"}) {
+        auto destroy = std::string {"call void @__orison_concurrency_handle_destroy(ptr %"} + name + ")";
+        auto first = sum_ir.find(destroy);
+        assert(first != std::string::npos && sum_ir.find(destroy, first + 1) == std::string::npos);
+    }
+    auto abandon_start = loop_carried_ir.find("define i32 @abandon_on_loop_exit(");
+    assert(abandon_start != std::string::npos);
+    auto abandon_end = loop_carried_ir.find("\n}", abandon_start);
+    assert(abandon_end != std::string::npos);
+    auto abandon_ir = loop_carried_ir.substr(abandon_start, abandon_end - abandon_start);
+    auto const cleanup = std::string {
+        "  call void @__orison_concurrency_handle_destroy(ptr %local_worker)\n"
+        "  call void @__orison_concurrency_handle_destroy(ptr %local_task)\n"
+    };
+    auto const backedge = "  store ptr %tmp2, ptr %tmp1\n  br label %repeat.condition.1";
+    assert(abandon_ir.find("if.then.4:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp2)\n" +
+                           cleanup + "  ret i32 9") != std::string::npos);
+    assert(abandon_ir.find("if.then.5:\n" + cleanup + backedge) != std::string::npos);
+    assert(abandon_ir.find("if.then.6:\n" + cleanup + "  br label %repeat.exit.1") != std::string::npos);
+    assert(abandon_ir.find("if.merge.6:\n" + cleanup + backedge) != std::string::npos);
+    assert(abandon_ir.find("call void @__orison_thread_join(", abandon_ir.find("repeat.exit.1:")) != std::string::npos);
     auto outer_thunk = loop_carried_ir.find("define private void @__orison_thread_thunk.nested_worker_result.");
     assert(outer_thunk != std::string::npos);
     auto thunk_entry = loop_carried_ir.find("entry:\n  %tmp1 = alloca ptr\n", outer_thunk);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "orison/diagnostics/diagnostic_bag.hpp"
+#include "orison/lowering/concurrency_emitter.hpp"
 #include "orison/lowering/deferred_cleanup.hpp"
 #include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
@@ -193,6 +194,7 @@ auto lower_nonvalue_statement_block(
     LowerStatement&& lower_statement
 ) -> StatementFlow {
     auto flow = StatementFlow::falls_through;
+    auto const concurrency_baseline = session.state.concurrency_baseline();
     DeferredCleanupScope defer_scope(session.state);
     LocalOwnedCleanupScope local_cleanup_scope(session.state);
     for (auto index = std::size_t {0}; index < statements.size(); ++index) {
@@ -221,6 +223,10 @@ auto lower_nonvalue_statement_block(
             output,
             lower_cleanup_block
         )) {
+        return StatementFlow::failed;
+    }
+    if (flow == StatementFlow::falls_through && !session.state.loop_targets.empty() &&
+        !emit_abandoned_concurrency_handle_cleanup(context, session, diagnostics, output, concurrency_baseline)) {
         return StatementFlow::failed;
     }
     if (flow == StatementFlow::falls_through &&

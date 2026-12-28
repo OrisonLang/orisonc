@@ -62,12 +62,18 @@ struct DeferredCleanupScopeState {
     std::vector<DeferredCleanupBlock> blocks;
 };
 
+struct ConcurrencyBindingBaseline {
+    std::size_t threads = 0;
+    std::size_t tasks = 0;
+};
+
 struct LoopTargets {
     std::string break_target;
     std::string continue_target;
     std::size_t defer_cleanup_depth = 0;
     std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states = nullptr;
     LoopCarriedConcurrencyState const* carried_concurrency_state = nullptr;
+    ConcurrencyBindingBaseline concurrency_baseline;
 };
 
 struct ActiveOwnedLocal {
@@ -120,6 +126,10 @@ struct FunctionLoweringState {
     std::string computed_dynamic_array_for_unique_suffix;
     std::string current_block = "entry";
     std::vector<LoopTargets> loop_targets;
+
+    auto concurrency_baseline() const -> ConcurrencyBindingBaseline {
+        return {thread_binding_order.size(), task_binding_order.size()};
+    }
 };
 
 }  // namespace orison::lowering
