@@ -1,0 +1,36 @@
+package tests.concurrency_loop_carried_handle_state_run
+
+async function while_consume_then_continue() -> Unit
+    var count = 0 as UInt32
+    let pending = task
+        false
+
+    while count < 2 as UInt32
+        if count == 0 as UInt32
+            let value = await pending
+
+        count = count + 1 as UInt32
+        continue
+
+    unit
+
+async function repeat_consume_then_continue() -> Unit
+    var count = 0 as UInt32
+    let worker = thread
+        false
+
+    repeat
+        if count == 0 as UInt32
+            let value = worker.join()
+
+        count = count + 1 as UInt32
+        if count < 2 as UInt32
+            continue
+    while count < 2 as UInt32
+
+    unit
+
+async function main() -> Int32
+    while_consume_then_continue()
+    repeat_consume_then_continue()
+    0

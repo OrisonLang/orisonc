@@ -48,6 +48,11 @@ struct ContinuingConcurrencyBranchState {
     std::string exit_block;
 };
 
+struct LoopCarriedConcurrencyState {
+    std::unordered_map<std::string, std::string> thread_handle_storages;
+    std::unordered_map<std::string, std::string> task_handle_storages;
+};
+
 struct DeferredCleanupBlock {
     std::size_t line = 0;
     std::vector<syntax::StatementSyntax const*> statements;
@@ -62,6 +67,7 @@ struct LoopTargets {
     std::string continue_target;
     std::size_t defer_cleanup_depth = 0;
     std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states = nullptr;
+    LoopCarriedConcurrencyState const* carried_concurrency_state = nullptr;
 };
 
 struct ActiveOwnedLocal {

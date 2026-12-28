@@ -4026,6 +4026,14 @@ auto lower_loop_control_statement(
             .exit_block = session.state.current_block,
         });
     }
+    if (statement.kind == syntax::StatementKind::continue_statement &&
+        targets.carried_concurrency_state != nullptr) {
+        store_loop_carried_concurrency_state(
+            *targets.carried_concurrency_state,
+            session.state,
+            output
+        );
+    }
     emit_llvm_branch(output, target);
     return true;
 }

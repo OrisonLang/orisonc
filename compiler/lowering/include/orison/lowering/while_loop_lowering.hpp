@@ -32,7 +32,8 @@ auto plan_while_loop_blocks(FunctionLoweringState& state) -> WhileLoopBlockPlan;
 auto while_loop_targets(
     WhileLoopBlockPlan const& plan,
     std::size_t defer_cleanup_depth,
-    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states
+    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states,
+    LoopCarriedConcurrencyState const* carried_concurrency_state
 )
     -> LoopTargets;
 
@@ -60,10 +61,12 @@ auto lower_while_loop_statement(
     auto initial_thread_binding_order = session.state.thread_binding_order;
     auto initial_task_binding_order = session.state.task_binding_order;
     auto break_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
+    auto carried_concurrency_state = initialize_loop_carried_concurrency_state(session.state, output);
 
     emit_llvm_branch(output, block_plan.condition_block);
     emit_llvm_block_label(output, block_plan.condition_block);
     session.state.current_block = block_plan.condition_block;
+    load_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
 
     auto condition = lower_expression(
         statement.expression,
@@ -83,6 +86,7 @@ auto lower_while_loop_statement(
         );
         return StatementFlow::failed;
     }
+    store_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
     emit_llvm_conditional_branch(
         output,
         condition->value,
@@ -102,15 +106,18 @@ auto lower_while_loop_statement(
         while_loop_targets(
             block_plan,
             session.state.defer_cleanup_scopes.size(),
-            &break_concurrency_states
+            &break_concurrency_states,
+            &carried_concurrency_state
         ),
     };
     auto body_scope = BranchBindingScope(session.state);
+    load_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
     auto body_flow = lower_body();
     if (body_flow == StatementFlow::failed) {
         return StatementFlow::failed;
     }
     if (body_flow == StatementFlow::falls_through) {
+        store_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
         emit_llvm_branch(output, block_plan.condition_block);
         body_scope.commit_ownership_transfers(session.state.ownership_transfers);
     }

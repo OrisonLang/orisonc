@@ -514,6 +514,63 @@ auto test_abandoned_handle_cleanup() -> void {
     assert(owned_choice_state.thread_bindings.at("worker").handle_destroyed);
 }
 
+auto test_loop_carried_concurrency_state() -> void {
+    auto state = orison::lowering::FunctionLoweringState {};
+    state.thread_binding_order = {"worker", "finished"};
+    state.thread_bindings.emplace("worker", orison::lowering::ConcurrencyBinding {
+        .handle = "%worker",
+    });
+    state.thread_bindings.emplace("finished", orison::lowering::ConcurrencyBinding {
+        .handle = "null",
+        .handle_destroyed = true,
+    });
+    state.task_binding_order = {"pending"};
+    state.task_bindings.emplace("pending", orison::lowering::ConcurrencyBinding {
+        .handle = "%pending",
+    });
+
+    auto initialize_output = std::ostringstream {};
+    auto carried_state = orison::lowering::initialize_loop_carried_concurrency_state(
+        state,
+        initialize_output
+    );
+    assert(
+        initialize_output.str() ==
+        "  %tmp0 = alloca ptr\n"
+        "  store ptr %worker, ptr %tmp0\n"
+        "  %tmp1 = alloca ptr\n"
+        "  store ptr %pending, ptr %tmp1\n"
+    );
+    assert(carried_state.thread_handle_storages.at("worker") == "%tmp0");
+    assert(!carried_state.thread_handle_storages.contains("finished"));
+    assert(carried_state.task_handle_storages.at("pending") == "%tmp1");
+
+    state.thread_bindings.at("worker").handle = "null";
+    state.thread_bindings.at("worker").handle_destroyed = true;
+    state.task_bindings.at("pending").handle = "%pending.merged";
+    auto store_output = std::ostringstream {};
+    orison::lowering::store_loop_carried_concurrency_state(carried_state, state, store_output);
+    assert(
+        store_output.str() ==
+        "  store ptr null, ptr %tmp0\n"
+        "  store ptr %pending.merged, ptr %tmp1\n"
+    );
+
+    auto load_output = std::ostringstream {};
+    orison::lowering::load_loop_carried_concurrency_state(carried_state, state, load_output);
+    assert(
+        load_output.str() ==
+        "  %tmp2 = load ptr, ptr %tmp0\n"
+        "  %tmp3 = load ptr, ptr %tmp1\n"
+    );
+    assert(state.thread_bindings.at("worker").handle == "%tmp2");
+    assert(!state.thread_bindings.at("worker").handle_destroyed);
+    assert(state.thread_bindings.at("finished").handle_destroyed);
+    assert(state.task_bindings.at("pending").handle == "%tmp3");
+    assert(!state.task_bindings.at("pending").handle_destroyed);
+    assert(state.next_temporary_index == 4);
+}
+
 }  // namespace
 
 int main() {
@@ -523,6 +580,7 @@ int main() {
     test_queue_concurrency_function_definitions();
     test_result_completion_emitters();
     test_abandoned_handle_cleanup();
+    test_loop_carried_concurrency_state();
 
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root =

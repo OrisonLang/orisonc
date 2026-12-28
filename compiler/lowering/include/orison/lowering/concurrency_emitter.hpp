@@ -32,6 +32,23 @@ auto merge_continuing_concurrency_bindings(
     std::ostringstream& output
 ) -> void;
 
+auto initialize_loop_carried_concurrency_state(
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> LoopCarriedConcurrencyState;
+
+auto load_loop_carried_concurrency_state(
+    LoopCarriedConcurrencyState const& carried_state,
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> void;
+
+auto store_loop_carried_concurrency_state(
+    LoopCarriedConcurrencyState const& carried_state,
+    FunctionLoweringState const& state,
+    std::ostringstream& output
+) -> void;
+
 auto emit_concurrency_handle_destroy(
     ConcurrencyBinding& binding,
     std::ostringstream& output

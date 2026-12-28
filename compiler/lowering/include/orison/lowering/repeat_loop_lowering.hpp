@@ -32,7 +32,8 @@ auto plan_repeat_loop_blocks(FunctionLoweringState& state) -> RepeatLoopBlockPla
 auto repeat_loop_targets(
     RepeatLoopBlockPlan const& plan,
     std::size_t defer_cleanup_depth,
-    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states
+    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states,
+    LoopCarriedConcurrencyState const* carried_concurrency_state
 )
     -> LoopTargets;
 
@@ -56,17 +57,20 @@ auto lower_repeat_statement(
     auto initial_thread_binding_order = session.state.thread_binding_order;
     auto initial_task_binding_order = session.state.task_binding_order;
     auto break_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
+    auto carried_concurrency_state = initialize_loop_carried_concurrency_state(session.state, output);
 
     emit_llvm_branch(output, block_plan.body_block);
     emit_llvm_block_label(output, block_plan.body_block);
     session.state.current_block = block_plan.body_block;
+    load_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
 
     [[maybe_unused]] auto loop_scope = LoopTargetScope {
         session.state,
         repeat_loop_targets(
             block_plan,
             session.state.defer_cleanup_scopes.size(),
-            &break_concurrency_states
+            &break_concurrency_states,
+            &carried_concurrency_state
         ),
     };
     [[maybe_unused]] auto body_scope = BranchBindingScope(session.state);
@@ -78,12 +82,14 @@ auto lower_repeat_statement(
         return StatementFlow::returns_from_function;
     }
     if (body_flow == StatementFlow::falls_through) {
+        store_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
         emit_llvm_branch(output, block_plan.condition_block);
     }
     body_scope.commit_ownership_transfers(session.state.ownership_transfers);
 
     emit_llvm_block_label(output, block_plan.condition_block);
     session.state.current_block = block_plan.condition_block;
+    load_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
     auto condition = lower_expression(
         statement.expression,
         "i1",
@@ -102,6 +108,7 @@ auto lower_repeat_statement(
         );
         return StatementFlow::failed;
     }
+    store_loop_carried_concurrency_state(carried_concurrency_state, session.state, output);
     emit_llvm_conditional_branch(
         output,
         condition->value,

@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 24);
+    assert(argc == 25);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -85,6 +85,7 @@ auto main(int argc, char** argv) -> int {
     auto loop_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[21]);
     auto loop_control_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[22]);
     auto nested_loop_control_handle_merge_fixture = std::filesystem::path(argv[23]);
+    auto loop_carried_handle_state_fixture = std::filesystem::path(argv[24]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -882,36 +883,38 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         loop_short_circuit_condition_handle_merge_ir,
         {
-            "%tmp5 = phi ptr [%worker, %while.condition.1], [null, %logical.or.rhs.2]",
-            "br i1 %tmp4, label %while.body.1, label %while.exit.1",
-            "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
-            "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp5)",
-            "%tmp7 = phi ptr [%pending, %repeat.condition.1], [null, %logical.or.rhs.2]",
-            "br i1 %tmp6, label %repeat.body.1, label %repeat.exit.1",
-            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
+            "%tmp7 = phi ptr [%tmp2, %while.condition.1], [null, %logical.or.rhs.2]",
+            "br i1 %tmp6, label %while.body.1, label %while.exit.1",
+            "while.body.1:\n  %tmp8 = load ptr, ptr %tmp1\n  store i1 1, ptr %consume.addr\n"
+                "  store ptr %tmp8, ptr %tmp1\n  br label %while.condition.1",
+            "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
+            "%tmp10 = phi ptr [%tmp5, %repeat.condition.1], [null, %logical.or.rhs.2]",
+            "br i1 %tmp9, label %repeat.body.1, label %repeat.exit.1",
+            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
         }
     );
     auto const& loop_condition_ir = loop_short_circuit_condition_handle_merge_ir.stdout_text;
     auto while_handle_phi = loop_condition_ir.find(
-        "%tmp5 = phi ptr [%worker, %while.condition.1], [null, %logical.or.rhs.2]"
+        "%tmp7 = phi ptr [%tmp2, %while.condition.1], [null, %logical.or.rhs.2]"
     );
     auto while_backedge = loop_condition_ir.find(
-        "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
+        "while.body.1:\n  %tmp8 = load ptr, ptr %tmp1\n  store i1 1, ptr %consume.addr\n"
+            "  store ptr %tmp8, ptr %tmp1\n  br label %while.condition.1",
         while_handle_phi
     );
     auto while_exit_cleanup = loop_condition_ir.find(
-        "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp5)",
+        "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
         while_backedge
     );
     auto repeat_handle_phi = loop_condition_ir.find(
-        "%tmp7 = phi ptr [%pending, %repeat.condition.1], [null, %logical.or.rhs.2]"
+        "%tmp10 = phi ptr [%tmp5, %repeat.condition.1], [null, %logical.or.rhs.2]"
     );
     auto repeat_backedge = loop_condition_ir.find(
-        "br i1 %tmp6, label %repeat.body.1, label %repeat.exit.1",
+        "br i1 %tmp9, label %repeat.body.1, label %repeat.exit.1",
         repeat_handle_phi
     );
     auto repeat_exit_cleanup = loop_condition_ir.find(
-        "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
+        "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
         repeat_backedge
     );
     assert(while_handle_phi != std::string::npos);
@@ -939,24 +942,24 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         loop_control_short_circuit_condition_handle_merge_ir,
         {
-            "while.body.1:\n  br label %while.exit.1\nwhile.exit.1:\n"
-                "  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
-            "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
+            "%tmp7 = phi ptr [%tmp5, %logical.or.merge.2], [%tmp6, %while.body.1]",
+            "while.body.1:\n  %tmp8 = load ptr, ptr %tmp1\n  store i1 1, ptr %consume.addr\n"
+                "  store ptr %tmp8, ptr %tmp1\n  br label %while.condition.1",
             "if.then.2:\n  br label %repeat.exit.1",
-            "%tmp10 = phi ptr [%tmp9, %logical.or.merge.3], [%pending, %if.then.2]",
-            "call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
-            "if.then.2:\n  br label %repeat.condition.1",
-            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp9)",
+            "%tmp13 = phi ptr [%tmp12, %logical.or.merge.3], [%tmp2, %if.then.2]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp13)",
+            "if.then.2:\n  store ptr %tmp2, ptr %tmp1\n  br label %repeat.condition.1",
+            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp12)",
         }
     );
     auto const& loop_control_ir = loop_control_short_circuit_condition_handle_merge_ir.stdout_text;
     auto repeat_break_definition = loop_control_ir.find("define void @repeat_break()");
     auto repeat_break_exit_phi = loop_control_ir.find(
-        "%tmp10 = phi ptr [%tmp9, %logical.or.merge.3], [%pending, %if.then.2]",
+        "%tmp13 = phi ptr [%tmp12, %logical.or.merge.3], [%tmp2, %if.then.2]",
         repeat_break_definition
     );
     auto repeat_break_cleanup = loop_control_ir.find(
-        "call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp13)",
         repeat_break_exit_phi
     );
     auto repeat_continue_definition = loop_control_ir.find("define void @repeat_continue()");
@@ -981,26 +984,25 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         nested_loop_control_handle_merge_ir,
         {
-            "repeat.exit.3:\n"
-                "  %tmp9 = phi ptr [%tmp8, %logical.or.merge.5], [%inner_pending, %if.merge.4]\n"
-                "  br label %repeat.exit.2",
-            "%tmp13 = phi ptr [%tmp12, %logical.or.merge.6], [%outer_worker, %repeat.exit.3]",
-            "call void @__orison_concurrency_handle_destroy(ptr %tmp13)\n"
-                "  call void @__orison_concurrency_handle_destroy(ptr %tmp9)",
+            "%tmp20 = phi ptr [%tmp18, %logical.or.merge.5], [%tmp9, %if.merge.4]",
+            "%tmp26 = phi ptr [%tmp25, %logical.or.merge.6], [%tmp19, %repeat.exit.3]",
+            "%tmp27 = phi ptr [%tmp22, %logical.or.merge.6], [%tmp20, %repeat.exit.3]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp26)\n"
+                "  call void @__orison_concurrency_handle_destroy(ptr %tmp27)",
             "while.exit.4:\n  br label %while.exit.2",
-            "%tmp11 = phi ptr [%inner_pending, %logical.or.merge.3], [%tmp10, %while.exit.4]",
-            "call void @__orison_concurrency_handle_destroy(ptr %tmp5)\n"
-                "  call void @__orison_concurrency_handle_destroy(ptr %tmp11)",
+            "%tmp24 = phi ptr [%tmp5, %logical.or.merge.3], [%tmp20, %while.exit.4]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp23)\n"
+                "  call void @__orison_concurrency_handle_destroy(ptr %tmp24)",
         }
     );
     auto const& nested_loop_ir = nested_loop_control_handle_merge_ir.stdout_text;
     auto nested_repeat_definition = nested_loop_ir.find("define void @nested_repeat()");
     auto inner_repeat_exit_phi = nested_loop_ir.find(
-        "%tmp9 = phi ptr [%tmp8, %logical.or.merge.5], [%inner_pending, %if.merge.4]",
+        "%tmp20 = phi ptr [%tmp18, %logical.or.merge.5], [%tmp9, %if.merge.4]",
         nested_repeat_definition
     );
     auto outer_repeat_exit_phi = nested_loop_ir.find(
-        "%tmp13 = phi ptr [%tmp12, %logical.or.merge.6], [%outer_worker, %repeat.exit.3]",
+        "%tmp26 = phi ptr [%tmp25, %logical.or.merge.6], [%tmp19, %repeat.exit.3]",
         inner_repeat_exit_phi
     );
     auto nested_while_definition = nested_loop_ir.find("define void @nested_while()");
@@ -1018,6 +1020,40 @@ auto main(int argc, char** argv) -> int {
     assert(nested_loop_control_handle_merge_run.exit_code == 0);
     assert(nested_loop_control_handle_merge_run.stdout_text.empty());
     assert(nested_loop_control_handle_merge_run.stderr_text.empty());
+
+    auto loop_carried_handle_state_ir = run_emit_llvm(app, loop_carried_handle_state_fixture);
+    assert_success_with_stdout_contains(
+        loop_carried_handle_state_ir,
+        {
+            "store ptr %pending, ptr %tmp1\n  br label %while.condition.1",
+            "while.body.1:\n  %tmp5 = load ptr, ptr %tmp1",
+            "%tmp9 = phi ptr [null, %if.then.2], [%tmp5, %while.body.1]",
+            "store ptr %tmp9, ptr %tmp1\n  br label %while.condition.1",
+            "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp2)",
+            "store ptr %worker, ptr %tmp1\n  br label %repeat.body.1",
+            "%tmp6 = phi ptr [null, %if.then.2], [%tmp2, %repeat.body.1]",
+            "if.then.3:\n  store ptr %tmp6, ptr %tmp1\n  br label %repeat.condition.1",
+            "repeat.condition.1:\n  %tmp11 = load ptr, ptr %tmp1",
+            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp11)",
+        }
+    );
+    auto const& loop_carried_ir = loop_carried_handle_state_ir.stdout_text;
+    auto while_carried_definition = loop_carried_ir.find("define void @while_consume_then_continue()");
+    auto repeat_carried_definition = loop_carried_ir.find("define void @repeat_consume_then_continue()");
+    assert(while_carried_definition != std::string::npos);
+    assert(repeat_carried_definition != std::string::npos);
+    assert(while_carried_definition < repeat_carried_definition);
+    auto while_carried_body = loop_carried_ir.substr(
+        while_carried_definition,
+        repeat_carried_definition - while_carried_definition
+    );
+    auto repeat_carried_body = loop_carried_ir.substr(repeat_carried_definition);
+    assert(while_carried_body.find("destroy(ptr %pending)") == std::string::npos);
+    assert(repeat_carried_body.find("destroy(ptr %worker)") == std::string::npos);
+    auto loop_carried_handle_state_run = run_program(app, loop_carried_handle_state_fixture);
+    assert(loop_carried_handle_state_run.exit_code == 0);
+    assert(loop_carried_handle_state_run.stdout_text.empty());
+    assert(loop_carried_handle_state_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

@@ -94,6 +94,99 @@ auto merge_continuing_concurrency_bindings(
     );
 }
 
+auto initialize_loop_carried_concurrency_state(
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> LoopCarriedConcurrencyState {
+    auto carried_state = LoopCarriedConcurrencyState {};
+    auto initialize_bindings = [&](auto const& binding_order,
+                                   auto const& bindings,
+                                   auto& handle_storages) {
+        for (auto const& name : binding_order) {
+            auto binding = bindings.find(name);
+            if (binding == bindings.end() || binding->second.handle_destroyed) {
+                continue;
+            }
+            auto storage = next_llvm_temporary_name(state.next_temporary_index);
+            output << "  " << storage << " = alloca ptr\n";
+            output << "  store ptr " << binding->second.handle << ", ptr " << storage << "\n";
+            handle_storages.emplace(name, std::move(storage));
+        }
+    };
+    initialize_bindings(
+        state.thread_binding_order,
+        state.thread_bindings,
+        carried_state.thread_handle_storages
+    );
+    initialize_bindings(
+        state.task_binding_order,
+        state.task_bindings,
+        carried_state.task_handle_storages
+    );
+    return carried_state;
+}
+
+auto load_loop_carried_concurrency_state(
+    LoopCarriedConcurrencyState const& carried_state,
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> void {
+    auto load_bindings = [&](auto const& binding_order,
+                             auto const& handle_storages,
+                             auto& bindings) {
+        for (auto const& name : binding_order) {
+            auto storage = handle_storages.find(name);
+            auto binding = bindings.find(name);
+            if (storage == handle_storages.end() || binding == bindings.end()) {
+                continue;
+            }
+            auto handle = next_llvm_temporary_name(state.next_temporary_index);
+            output << "  " << handle << " = load ptr, ptr " << storage->second << "\n";
+            binding->second.handle = std::move(handle);
+            binding->second.handle_destroyed = false;
+        }
+    };
+    load_bindings(
+        state.thread_binding_order,
+        carried_state.thread_handle_storages,
+        state.thread_bindings
+    );
+    load_bindings(
+        state.task_binding_order,
+        carried_state.task_handle_storages,
+        state.task_bindings
+    );
+}
+
+auto store_loop_carried_concurrency_state(
+    LoopCarriedConcurrencyState const& carried_state,
+    FunctionLoweringState const& state,
+    std::ostringstream& output
+) -> void {
+    auto store_bindings = [&](auto const& binding_order,
+                              auto const& handle_storages,
+                              auto const& bindings) {
+        for (auto const& name : binding_order) {
+            auto storage = handle_storages.find(name);
+            auto binding = bindings.find(name);
+            if (storage == handle_storages.end() || binding == bindings.end()) {
+                continue;
+            }
+            output << "  store ptr " << binding->second.handle << ", ptr " << storage->second << "\n";
+        }
+    };
+    store_bindings(
+        state.thread_binding_order,
+        carried_state.thread_handle_storages,
+        state.thread_bindings
+    );
+    store_bindings(
+        state.task_binding_order,
+        carried_state.task_handle_storages,
+        state.task_bindings
+    );
+}
+
 namespace {
 
 auto thread_body_result_expression(
