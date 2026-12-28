@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 21);
+    assert(argc == 22);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -82,6 +82,7 @@ auto main(int argc, char** argv) -> int {
     auto ternary_short_circuit_handle_merge_fixture = std::filesystem::path(argv[18]);
     auto branch_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[19]);
     auto guard_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[20]);
+    auto loop_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[21]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -871,6 +872,63 @@ auto main(int argc, char** argv) -> int {
     assert(guard_short_circuit_condition_handle_merge_run.exit_code == 0);
     assert(guard_short_circuit_condition_handle_merge_run.stdout_text.empty());
     assert(guard_short_circuit_condition_handle_merge_run.stderr_text.empty());
+
+    auto loop_short_circuit_condition_handle_merge_ir = run_emit_llvm(
+        app,
+        loop_short_circuit_condition_handle_merge_fixture
+    );
+    assert_success_with_stdout_contains(
+        loop_short_circuit_condition_handle_merge_ir,
+        {
+            "%tmp5 = phi ptr [%worker, %while.condition.1], [null, %logical.or.rhs.2]",
+            "br i1 %tmp4, label %while.body.1, label %while.exit.1",
+            "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
+            "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp5)",
+            "%tmp7 = phi ptr [%pending, %repeat.condition.1], [null, %logical.or.rhs.2]",
+            "br i1 %tmp6, label %repeat.body.1, label %repeat.exit.1",
+            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
+        }
+    );
+    auto const& loop_condition_ir = loop_short_circuit_condition_handle_merge_ir.stdout_text;
+    auto while_handle_phi = loop_condition_ir.find(
+        "%tmp5 = phi ptr [%worker, %while.condition.1], [null, %logical.or.rhs.2]"
+    );
+    auto while_backedge = loop_condition_ir.find(
+        "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
+        while_handle_phi
+    );
+    auto while_exit_cleanup = loop_condition_ir.find(
+        "while.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp5)",
+        while_backedge
+    );
+    auto repeat_handle_phi = loop_condition_ir.find(
+        "%tmp7 = phi ptr [%pending, %repeat.condition.1], [null, %logical.or.rhs.2]"
+    );
+    auto repeat_backedge = loop_condition_ir.find(
+        "br i1 %tmp6, label %repeat.body.1, label %repeat.exit.1",
+        repeat_handle_phi
+    );
+    auto repeat_exit_cleanup = loop_condition_ir.find(
+        "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp7)",
+        repeat_backedge
+    );
+    assert(while_handle_phi != std::string::npos);
+    assert(while_backedge != std::string::npos);
+    assert(while_exit_cleanup != std::string::npos);
+    assert(while_handle_phi < while_backedge);
+    assert(while_backedge < while_exit_cleanup);
+    assert(repeat_handle_phi != std::string::npos);
+    assert(repeat_backedge != std::string::npos);
+    assert(repeat_exit_cleanup != std::string::npos);
+    assert(repeat_handle_phi < repeat_backedge);
+    assert(repeat_backedge < repeat_exit_cleanup);
+    auto loop_short_circuit_condition_handle_merge_run = run_program(
+        app,
+        loop_short_circuit_condition_handle_merge_fixture
+    );
+    assert(loop_short_circuit_condition_handle_merge_run.exit_code == 0);
+    assert(loop_short_circuit_condition_handle_merge_run.stdout_text.empty());
+    assert(loop_short_circuit_condition_handle_merge_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

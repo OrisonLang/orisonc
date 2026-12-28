@@ -1,0 +1,27 @@
+package tests.concurrency_loop_short_circuit_condition_handle_merge_run
+
+async function while_condition() -> Unit
+    var consume = false
+    let worker = thread
+        false
+
+    while not consume or worker.join()
+        consume = true
+
+    unit
+
+async function repeat_condition() -> Unit
+    var count = 0 as UInt32
+    let pending = task
+        false
+
+    repeat
+        count = count + 1 as UInt32
+    while count < 2 as UInt32 or await pending
+
+    unit
+
+async function main() -> Int32
+    while_condition()
+    repeat_condition()
+    0

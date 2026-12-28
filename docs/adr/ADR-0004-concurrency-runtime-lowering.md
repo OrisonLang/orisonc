@@ -97,6 +97,8 @@ drop/cleanup decisions.
   condition's merged handle. Post-branch automatic cleanup retains that handle without resurrecting its original value.
 - Short-circuit handle merges used as `guard` conditions also seed both exits. Terminating failure cleanup and normal
   continuation cleanup each destroy the condition's merged live/null handle on their exclusive runtime path.
+- `while` and `repeat` conditions may skip a live handle on an early test and consume it on the terminating test. The
+  condition PHI is evaluated on each test, and loop-exit cleanup destroys only the final live/null result.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;
