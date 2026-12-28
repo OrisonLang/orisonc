@@ -93,6 +93,8 @@ drop/cleanup decisions.
   becomes the selected arm's incoming handle, while the opposite arm contributes its unchanged live handle.
 - Boolean literals report source type `Bool`, allowing unannotated local bindings to infer ternary results that combine
   a Boolean literal arm with a short-circuit concurrency expression arm.
+- Short-circuit handle merges used as `if` or `switch` conditions seed every continuing statement branch with the
+  condition's merged handle. Post-branch automatic cleanup retains that handle without resurrecting its original value.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

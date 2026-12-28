@@ -1,0 +1,32 @@
+package tests.concurrency_branch_short_circuit_condition_handle_merge_run
+
+function continue_unit() -> Unit
+    unit
+
+async function thread_if_condition(evaluate: Bool) -> Unit
+    let worker = thread
+        true
+
+    if evaluate and worker.join()
+        continue_unit()
+    else
+        continue_unit()
+
+    unit
+
+async function task_switch_condition(skip: Bool) -> Unit
+    let pending = task
+        false
+
+    switch skip or await pending
+        true => continue_unit()
+        default => continue_unit()
+
+    unit
+
+async function main() -> Int32
+    thread_if_condition(false)
+    thread_if_condition(true)
+    task_switch_condition(true)
+    task_switch_condition(false)
+    0
