@@ -5428,6 +5428,10 @@ auto source_type_name_for_expression(
     LoweringContext const& context,
     FunctionLoweringState const& state
 ) -> std::optional<std::string> {
+    if (expression.kind == syntax::ExpressionKind::boolean_literal) {
+        return std::string {"Bool"};
+    }
+
     if (expression.kind == syntax::ExpressionKind::name) {
         auto source_type = state.source_type_names.find(expression.text);
         if (source_type != state.source_type_names.end()) {

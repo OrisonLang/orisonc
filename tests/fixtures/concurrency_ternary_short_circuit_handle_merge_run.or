@@ -4,14 +4,14 @@ async function thread_in_selected_arm(select_nested: Bool, consume_worker: Bool)
     let worker = thread
         true
 
-    let result: Bool = select_nested ? (consume_worker and worker.join()) : false
+    let result = select_nested ? (consume_worker and worker.join()) : false
     unit
 
 async function task_in_alternate_arm(select_nested: Bool, consume_pending: Bool) -> Unit
     let pending = task
         false
 
-    let result: Bool = select_nested ? true : (not consume_pending or await pending)
+    let result = select_nested ? true : (not consume_pending or await pending)
     unit
 
 async function main() -> Int32

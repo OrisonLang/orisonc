@@ -91,6 +91,8 @@ drop/cleanup decisions.
   value for the outer handle PHI, and automatic cleanup destroys only the final merged handle.
 - Short-circuit expressions inside either ternary arm compose with the ternary merge. The logical live/null handle PHI
   becomes the selected arm's incoming handle, while the opposite arm contributes its unchanged live handle.
+- Boolean literals report source type `Bool`, allowing unannotated local bindings to infer ternary results that combine
+  a Boolean literal arm with a short-circuit concurrency expression arm.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

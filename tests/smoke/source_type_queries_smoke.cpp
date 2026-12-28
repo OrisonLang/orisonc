@@ -115,6 +115,13 @@ auto integer_literal(std::string text) -> orison::syntax::ExpressionSyntax {
     return expression;
 }
 
+auto boolean_literal(bool value) -> orison::syntax::ExpressionSyntax {
+    auto expression = orison::syntax::ExpressionSyntax {};
+    expression.kind = orison::syntax::ExpressionKind::boolean_literal;
+    expression.text = value ? "true" : "false";
+    return expression;
+}
+
 auto owner_read_scalar_expression(OwnerReadScalarShape shape) -> orison::syntax::ExpressionSyntax {
     auto owner_read = index(name("items"), integer_literal("0"));
     switch (shape) {
@@ -7632,6 +7639,20 @@ int main() {
     assert(*maybe_unit_type == "i1");
 
     assert(orison::lowering::source_type_name_for_expression(name("wrapper"), context, state) == "Wrapper");
+    assert(
+        orison::lowering::source_type_name_for_expression(
+            boolean_literal(true),
+            context,
+            state
+        ) == "Bool"
+    );
+    assert(
+        orison::lowering::source_type_name_for_expression(
+            ternary(name("flag"), boolean_literal(true), boolean_literal(false)),
+            context,
+            state
+        ) == "Bool"
+    );
     assert(
         orison::lowering::source_type_name_for_expression(
             member(name("wrapper"), "bucket"),
