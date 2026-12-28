@@ -1,0 +1,52 @@
+package tests.concurrency_nested_unit_short_circuit_handle_merge_run
+
+async function task_with_and(evaluate: Bool) -> Unit
+    let outer = task
+        let worker = thread
+            true
+
+        let result = evaluate and worker.join()
+        unit
+
+    await outer
+
+async function thread_with_and(evaluate: Bool) -> Unit
+    let outer = thread
+        let pending = task
+            true
+
+        let result = evaluate and await pending
+        unit
+
+    outer.join()
+
+async function task_with_or(skip: Bool) -> Unit
+    let outer = task
+        let worker = thread
+            true
+
+        let result = skip or worker.join()
+        unit
+
+    await outer
+
+async function thread_with_or(skip: Bool) -> Unit
+    let outer = thread
+        let pending = task
+            true
+
+        let result = skip or await pending
+        unit
+
+    outer.join()
+
+async function main() -> Int32
+    task_with_and(true)
+    task_with_and(false)
+    thread_with_and(true)
+    thread_with_and(false)
+    task_with_or(true)
+    task_with_or(false)
+    thread_with_or(true)
+    thread_with_or(false)
+    0

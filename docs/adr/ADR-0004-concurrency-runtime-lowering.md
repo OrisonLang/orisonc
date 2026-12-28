@@ -85,6 +85,8 @@ drop/cleanup decisions.
 - Continuing `if` and `switch` branches may consume different concurrency handles. Merge blocks represent each
   divergent handle with a pointer PHI, selecting `null` on consumed paths and the live handle on unconsumed paths.
   Automatic cleanup can then safely destroy the merged handle without a path-specific double destroy or leak.
+- Short-circuit `and` and `or` expressions apply the same merge model when right-hand evaluation consumes a handle.
+  The skipped predecessor contributes the live handle and the evaluated predecessor contributes `null`.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

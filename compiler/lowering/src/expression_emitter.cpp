@@ -29,6 +29,7 @@
 #include "orison/lowering/type_lowering.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
@@ -5477,6 +5478,10 @@ auto lowered_expression(
 
                 auto binding_scope = BranchBindingScope {state};
                 auto skipped_ownership_transfers = binding_scope.saved_ownership_transfers();
+                auto initial_thread_bindings = state.thread_bindings;
+                auto initial_task_bindings = state.task_bindings;
+                auto initial_thread_binding_order = state.thread_binding_order;
+                auto initial_task_binding_order = state.task_binding_order;
                 auto const left_exit_block = state.current_block;
                 auto const block_index = next_llvm_block_index(state.next_block_index);
                 auto const rhs_block = llvm_block_name(
@@ -5523,6 +5528,8 @@ auto lowered_expression(
                 }
                 binding_scope.commit_ownership_transfers(std::move(*merged_transfers));
                 auto const right_exit_block = state.current_block;
+                auto right_thread_bindings = state.thread_bindings;
+                auto right_task_bindings = state.task_bindings;
                 emit_llvm_branch(output, merge_block);
 
                 emit_llvm_block_label(output, merge_block);
@@ -5532,6 +5539,27 @@ auto lowered_expression(
                        << (expression.text == "and" ? "0" : "1") << ", %"
                        << left_exit_block << "], [" << right->value << ", %"
                        << right_exit_block << "]\n";
+                auto continuing_concurrency_states = std::array {
+                    ContinuingConcurrencyBranchState {
+                        .thread_bindings = std::move(initial_thread_bindings),
+                        .task_bindings = std::move(initial_task_bindings),
+                        .exit_block = left_exit_block,
+                    },
+                    ContinuingConcurrencyBranchState {
+                        .thread_bindings = std::move(right_thread_bindings),
+                        .task_bindings = std::move(right_task_bindings),
+                        .exit_block = right_exit_block,
+                    },
+                };
+                state.thread_binding_order = std::move(initial_thread_binding_order);
+                state.task_binding_order = std::move(initial_task_binding_order);
+                merge_continuing_concurrency_bindings(
+                    continuing_concurrency_states.front().thread_bindings,
+                    continuing_concurrency_states.front().task_bindings,
+                    continuing_concurrency_states,
+                    state,
+                    output
+                );
                 return LoweredExpression {
                     .type = "i1",
                     .value = std::move(temporary_name),
