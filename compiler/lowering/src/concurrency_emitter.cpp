@@ -108,7 +108,7 @@ auto initialize_loop_carried_concurrency_state(
                 continue;
             }
             auto storage = next_llvm_temporary_name(state.next_temporary_index);
-            output << "  " << storage << " = alloca ptr\n";
+            state.function_entry_allocations.push_back("  " + storage + " = alloca ptr\n");
             output << "  store ptr " << binding->second.handle << ", ptr " << storage << "\n";
             handle_storages.emplace(name, std::move(storage));
         }
@@ -466,9 +466,6 @@ auto emit_concurrency_entry_thunk(
     }
 
     auto output = std::ostringstream {};
-    output << "define private void @" << plan.thunk_symbol_name
-           << "(ptr %environment, ptr %result_storage) {\n";
-    output << "entry:\n";
 
     auto thunk_state = FunctionLoweringState {};
     auto thunk_failures = LoweringFailures {};
@@ -570,7 +567,13 @@ auto emit_concurrency_entry_thunk(
         std::make_move_iterator(thunk_state.pending_generated_module_symbols.begin()),
         std::make_move_iterator(thunk_state.pending_generated_module_symbols.end())
     );
-    return output.str();
+    auto definition = "define private void @" + plan.thunk_symbol_name +
+        "(ptr %environment, ptr %result_storage) {\nentry:\n";
+    for (auto const& allocation : thunk_state.function_entry_allocations) {
+        definition += allocation;
+    }
+    definition += output.view();
+    return definition;
 }
 
 auto emit_concurrency_cleanup_thunk(

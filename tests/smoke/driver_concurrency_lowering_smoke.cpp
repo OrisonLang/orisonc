@@ -1013,6 +1013,24 @@ auto main(int argc, char** argv) -> int {
     assert(nested_repeat_definition < inner_repeat_exit_phi);
     assert(inner_repeat_exit_phi < outer_repeat_exit_phi);
     assert(outer_repeat_exit_phi < nested_while_definition);
+    auto nested_repeat_body = nested_loop_ir.substr(
+        nested_repeat_definition,
+        nested_while_definition - nested_repeat_definition
+    );
+    assert(
+        nested_repeat_body.find(
+            "entry:\n"
+            "  %tmp2 = alloca ptr\n"
+            "  %tmp3 = alloca ptr\n"
+            "  %tmp6 = alloca ptr\n"
+            "  %tmp7 = alloca ptr\n"
+        ) != std::string::npos
+    );
+    auto nested_repeat_loop_body = nested_repeat_body.find("repeat.body.2:");
+    assert(nested_repeat_loop_body != std::string::npos);
+    assert(
+        nested_repeat_body.find("alloca ptr", nested_repeat_loop_body) == std::string::npos
+    );
     auto nested_loop_control_handle_merge_run = run_program(
         app,
         nested_loop_control_handle_merge_fixture
@@ -1038,6 +1056,13 @@ auto main(int argc, char** argv) -> int {
         }
     );
     auto const& loop_carried_ir = loop_carried_handle_state_ir.stdout_text;
+    auto outer_thunk = loop_carried_ir.find("define private void @__orison_thread_thunk.nested_worker_result.");
+    assert(outer_thunk != std::string::npos);
+    auto thunk_entry = loop_carried_ir.find("entry:\n  %tmp1 = alloca ptr\n", outer_thunk);
+    auto inner_store = loop_carried_ir.find("store ptr %inner, ptr %tmp1", outer_thunk);
+    auto thunk_end = loop_carried_ir.find("\n}", outer_thunk);
+    assert(thunk_end != std::string::npos);
+    assert(thunk_entry < inner_store && inner_store < thunk_end);
     auto while_carried_definition = loop_carried_ir.find("define void @while_consume_then_continue()");
     auto repeat_carried_definition = loop_carried_ir.find("define void @repeat_consume_then_continue()");
     assert(while_carried_definition != std::string::npos);
@@ -1048,6 +1073,8 @@ auto main(int argc, char** argv) -> int {
         repeat_carried_definition - while_carried_definition
     );
     auto repeat_carried_body = loop_carried_ir.substr(repeat_carried_definition);
+    assert(while_carried_body.find("entry:\n  %tmp1 = alloca ptr\n") != std::string::npos);
+    assert(repeat_carried_body.find("entry:\n  %tmp1 = alloca ptr\n") != std::string::npos);
     assert(while_carried_body.find("destroy(ptr %pending)") == std::string::npos);
     assert(repeat_carried_body.find("destroy(ptr %worker)") == std::string::npos);
     auto loop_carried_handle_state_run = run_program(app, loop_carried_handle_state_fixture);

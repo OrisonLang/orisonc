@@ -105,6 +105,7 @@ struct FunctionLoweringState {
     OwnershipTransferState ownership_transfers;
     std::vector<syntax::StatementSyntax const*> sibling_statements_after_current;
     std::vector<syntax::StatementSyntax const*> function_statements_after_current;
+    std::vector<std::string> function_entry_allocations;
     std::unordered_map<std::string, std::size_t> local_name_counts;
     std::vector<DeferredCleanupScopeState> defer_cleanup_scopes;
     std::vector<std::vector<std::string>> local_dynamic_array_cleanup_scope_baseline_storages;

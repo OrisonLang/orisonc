@@ -536,11 +536,14 @@ auto test_loop_carried_concurrency_state() -> void {
     );
     assert(
         initialize_output.str() ==
-        "  %tmp0 = alloca ptr\n"
         "  store ptr %worker, ptr %tmp0\n"
-        "  %tmp1 = alloca ptr\n"
         "  store ptr %pending, ptr %tmp1\n"
     );
+    auto const expected_allocations = std::vector<std::string> {
+        "  %tmp0 = alloca ptr\n",
+        "  %tmp1 = alloca ptr\n",
+    };
+    assert(state.function_entry_allocations == expected_allocations);
     assert(carried_state.thread_handle_storages.at("worker") == "%tmp0");
     assert(!carried_state.thread_handle_storages.contains("finished"));
     assert(carried_state.task_handle_storages.at("pending") == "%tmp1");

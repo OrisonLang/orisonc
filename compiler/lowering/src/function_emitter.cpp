@@ -3542,6 +3542,8 @@ void emit_function_body(
     EmissionContext const& context,
     semantics::SemanticAnalysisResult const* semantic_result,
     diagnostics::DiagnosticBag& diagnostics,
+    FunctionLoweringState& state,
+    std::ostringstream& header,
     std::ostringstream& output,
     FunctionEmissionResult* result,
     std::vector<ConsumedDescriptorFinalizationPlan>* consumed_descriptor_finalization_plans
@@ -3662,20 +3664,19 @@ void emit_function_body(
         }
     }
 
-    output << "define " << (signature.returns_via_sret ? "void" : signature.return_type) << " @"
+    header << "define " << (signature.returns_via_sret ? "void" : signature.return_type) << " @"
            << signature.symbol_name << "(";
     if (signature.returns_via_sret) {
-        output << "ptr sret(" << signature.return_type << ") %__orison_return";
+        header << "ptr sret(" << signature.return_type << ") %__orison_return";
     }
     for (auto index = std::size_t {0}; index < function.parameters.size(); ++index) {
         if (index > 0 || signature.returns_via_sret) {
-            output << ", ";
+            header << ", ";
         }
-        output << signature.parameter_types[index] << " "
+        header << signature.parameter_types[index] << " "
                << llvm_local_value_name(function.parameters[index].name);
     }
-    output << ") {\n";
-    output << "entry:\n";
+    header << ") {\nentry:\n";
     if (has_final_recur) {
         emit_llvm_branch(output, "recur.header");
         emit_llvm_block_label(output, "recur.header");
@@ -3688,7 +3689,6 @@ void emit_function_body(
         }
     }
 
-    auto state = FunctionLoweringState {};
     if (has_final_recur) {
         state.current_block = "recur.header";
     }
@@ -4634,17 +4634,25 @@ auto emit_function_with_metadata(
     };
     auto result = FunctionEmissionResult {};
     result.function_symbol_name = signature.symbol_name;
+    auto state = FunctionLoweringState {};
+    auto header = std::ostringstream {};
     emit_function_body(
         function,
         signature,
         context,
         &semantic_result,
         diagnostics,
+        state,
+        header,
         output,
         &result,
         &result.consumed_descriptor_finalization_plans
     );
-    result.ir_text = output.str();
+    for (auto const& allocation : state.function_entry_allocations) {
+        header << allocation;
+    }
+    result.ir_text = std::move(header).str();
+    result.ir_text += output.view();
     return result;
 }
 

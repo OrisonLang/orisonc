@@ -105,10 +105,13 @@ drop/cleanup decisions.
 - Nested loops collect `break` snapshots only in the innermost active loop. An inner exit's merged state can feed an
   outer `break`, while inner predecessors never appear directly in the outer exit PHI. Inner and outer `continue`
   edges likewise target their own condition blocks.
-- Active handles entering `while` or `repeat` use compiler-owned pointer stack slots for loop-carried state. Lowering
-  initializes each slot once, reloads it at condition and body entry, and stores the current live/null handle before
-  condition transitions, `continue`, and fallthrough backedges. A consumed handle therefore remains `null` on later
-  iterations instead of restoring its pre-loop SSA value.
+- Active handles entering `while` or `repeat` use compiler-owned pointer stack slots for loop-carried state. Each
+  syntactic loop's slots are allocated once in the function entry block and initialized when control enters that loop.
+  Lowering reloads them at condition and body entry, then stores the current live/null handle before condition
+  transitions, `continue`, and fallthrough backedges. A consumed handle therefore remains `null` on later iterations
+  instead of restoring its pre-loop SSA value. Nested loop entry reuses its fixed slots rather than extending the stack
+  on each enclosing iteration. Generated task and thread entry functions allocate their own slots, independent of
+  the spawning function.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

@@ -30,7 +30,19 @@ async function repeat_consume_then_continue() -> Unit
 
     unit
 
+function nested_worker_result() -> UInt32
+    let outer = thread
+        let inner = thread
+            7 as UInt32
+        var count = 0 as UInt32
+        while count < 2 as UInt32
+            count = count + 1 as UInt32
+        inner.join()
+    outer.join()
+
 async function main() -> Int32
     while_consume_then_continue()
     repeat_consume_then_continue()
+    if nested_worker_result() != 7 as UInt32
+        return 1
     0
