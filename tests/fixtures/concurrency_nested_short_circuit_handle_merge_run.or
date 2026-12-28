@@ -1,0 +1,30 @@
+package tests.concurrency_nested_short_circuit_handle_merge_run
+
+async function nested_and(consume_worker: Bool, consume_pending: Bool) -> Unit
+    let worker = thread
+        true
+
+    let pending = task
+        true
+
+    let result = (consume_worker and worker.join()) and (consume_pending and await pending)
+    unit
+
+async function nested_or(consume_worker: Bool, consume_pending: Bool) -> Unit
+    let worker = thread
+        false
+
+    let pending = task
+        false
+
+    let result = (not consume_worker or worker.join()) or (not consume_pending or await pending)
+    unit
+
+async function main() -> Int32
+    nested_and(false, false)
+    nested_and(true, false)
+    nested_and(true, true)
+    nested_or(false, false)
+    nested_or(true, false)
+    nested_or(true, true)
+    0
