@@ -110,7 +110,7 @@ struct FunctionLoweringState {
     std::unordered_set<std::string> computed_dynamic_array_production_cleanup_authorized_owners;
     OwnershipTransferState ownership_transfers;
     std::vector<syntax::StatementSyntax const*> sibling_statements_after_current;
-    syntax::StatementSyntax const* next_block_statement = nullptr;
+    syntax::StatementSyntax const* loop_cleanup_statement = nullptr;
     std::vector<syntax::StatementSyntax const*> function_statements_after_current;
     std::vector<std::string> function_entry_allocations;
     std::unordered_map<std::string, std::size_t> local_name_counts;

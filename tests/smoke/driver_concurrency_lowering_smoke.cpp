@@ -1071,8 +1071,10 @@ auto main(int argc, char** argv) -> int {
     assert(sum_ir.find("store i32 %remaining,", first_loop) != std::string::npos);
     auto delayed_loop = sum_ir.find("repeat.body.4:");
     assert(delayed_loop != std::string::npos);
-    assert(sum_ir.find("%delayed.thread.env = alloca", delayed_loop) != std::string::npos);
-    assert(sum_ir.find("%delayed.thread.result = alloca i32", delayed_loop) != std::string::npos);
+    assert(sum_ir.find("%delayed.thread.env = alloca { i32 }") < first_loop);
+    assert(sum_ir.find("%delayed.thread.result = alloca i32") < first_loop);
+    assert(sum_ir.find("store i32 %snapshot,", delayed_loop) != std::string::npos);
+    assert(sum_ir.find("alloca ", first_loop) == std::string::npos);
     for (auto const* name : {"pending", "worker", "delayed"}) {
         auto destroy = std::string {"call void @__orison_concurrency_handle_destroy(ptr %"} + name + ")";
         auto first = sum_ir.find(destroy);
@@ -1083,6 +1085,17 @@ auto main(int argc, char** argv) -> int {
     auto abandon_end = loop_carried_ir.find("\n}", abandon_start);
     assert(abandon_end != std::string::npos);
     auto abandon_ir = loop_carried_ir.substr(abandon_start, abandon_end - abandon_start);
+    auto first_spawn = abandon_ir.find("%survivor = call ptr");
+    auto loop_body = abandon_ir.find("repeat.body.1:");
+    assert(first_spawn < loop_body && loop_body != std::string::npos);
+    assert(abandon_ir.find("%local_worker.thread.env = alloca { i32 }") < first_spawn);
+    assert(abandon_ir.find("%local_worker.thread.result = alloca i1") < first_spawn);
+    assert(abandon_ir.find("%local_task.task.env = alloca { i32 }") < first_spawn);
+    assert(abandon_ir.find("%local_task.task.result = alloca i1") < first_spawn);
+    assert(abandon_ir.find("alloca ", loop_body) == std::string::npos);
+    auto worker_capture = abandon_ir.find("store i32 %current_iteration,", loop_body);
+    assert(worker_capture != std::string::npos);
+    assert(abandon_ir.find("store i32 %current_iteration,", worker_capture + 1) != std::string::npos);
     auto const cleanup = std::string {
         "  call void @__orison_concurrency_handle_destroy(ptr %local_worker)\n"
         "  call void @__orison_concurrency_handle_destroy(ptr %local_task)\n"

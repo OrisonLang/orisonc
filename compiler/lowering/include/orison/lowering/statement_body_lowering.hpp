@@ -110,9 +110,7 @@ class SiblingStatementTailScope {
         std::span<syntax::StatementSyntax const* const> statements,
         std::size_t index
     ) : state_(&state),
-        saved_tail_(std::move(state.sibling_statements_after_current)),
-        saved_next_(state.next_block_statement) {
-        state.next_block_statement = index + 1 < statements.size() ? statements[index + 1] : nullptr;
+        saved_tail_(std::move(state.sibling_statements_after_current)) {
         state.sibling_statements_after_current.clear();
         state.sibling_statements_after_current.reserve(statements.size() - index - 1);
         for (auto tail_index = index + 1; tail_index < statements.size(); ++tail_index) {
@@ -131,14 +129,12 @@ class SiblingStatementTailScope {
     ~SiblingStatementTailScope() {
         if (state_ != nullptr) {
             state_->sibling_statements_after_current = std::move(saved_tail_);
-            state_->next_block_statement = saved_next_;
         }
     }
 
   private:
     FunctionLoweringState* state_;
     std::vector<syntax::StatementSyntax const*> saved_tail_;
-    syntax::StatementSyntax const* saved_next_;
 };
 
 class FunctionStatementTailScope {
@@ -195,6 +191,7 @@ auto lower_nonvalue_statement_block(
 ) -> StatementFlow {
     auto flow = StatementFlow::falls_through;
     auto const concurrency_baseline = session.state.concurrency_baseline();
+    auto const cleanup_loop_workers = !session.state.loop_targets.empty();
     DeferredCleanupScope defer_scope(session.state);
     LocalOwnedCleanupScope local_cleanup_scope(session.state);
     for (auto index = std::size_t {0}; index < statements.size(); ++index) {
@@ -209,7 +206,10 @@ auto lower_nonvalue_statement_block(
 
         auto const is_last_statement = index + 1 == statements.size();
         auto tail_scope = SiblingStatementTailScope {session.state, statements, index};
+        auto const* previous_statement = session.state.loop_cleanup_statement;
+        session.state.loop_cleanup_statement = cleanup_loop_workers ? statement : nullptr;
         flow = std::forward<LowerStatement>(lower_statement)(*statement, is_last_statement);
+        session.state.loop_cleanup_statement = previous_statement;
         if (flow == StatementFlow::failed) {
             return StatementFlow::failed;
         }
@@ -225,7 +225,7 @@ auto lower_nonvalue_statement_block(
         )) {
         return StatementFlow::failed;
     }
-    if (flow == StatementFlow::falls_through && !session.state.loop_targets.empty() &&
+    if (flow == StatementFlow::falls_through && cleanup_loop_workers &&
         !emit_abandoned_concurrency_handle_cleanup(context, session, diagnostics, output, concurrency_baseline)) {
         return StatementFlow::failed;
     }

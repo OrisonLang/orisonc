@@ -112,9 +112,10 @@ drop/cleanup decisions.
   instead of restoring its pre-loop SSA value. Nested loop entry reuses its fixed slots rather than extending the stack
   on each enclosing iteration. Generated task and thread entry functions allocate their own slots, independent of
   the spawning function.
-- Loop-local spawns can reuse entry-block capture and result storage when the next statement in the same block
-  directly awaits or joins the binding. Capture stores and spawning still run each iteration. A delayed or
-  conditional synchronization does not establish this guarantee. Unit results still use null storage.
+- Each spawn statement covered by loop-local worker cleanup gets its own entry-block capture and result storage.
+  An explicit await or join, or automatic cleanup, completes the worker before its storage is reused. Capture
+  stores and spawning still run each iteration. Unit results still use null storage. Statements outside this
+  cleanup path retain spawn-site allocation.
 - Loop entry records the number of active thread and task bindings. On `break` and `continue`, cleanup starts
   at the innermost loop's boundary. Normal block fallthrough cleans only workers introduced by that block.
   Function returns retain function-wide cleanup. All paths skip already destroyed handles.
