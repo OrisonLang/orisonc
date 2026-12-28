@@ -187,6 +187,19 @@ auto semantic_concurrency_result_source_type_name(
     return std::nullopt;
 }
 
+auto lower_concurrency_result_type(
+    std::optional<std::string> const& source_type,
+    LoweringEmissionContext const& context
+) -> std::optional<LoweredType> {
+    if (!source_type) {
+        return std::nullopt;
+    }
+    if (*source_type == "Unit") {
+        return LoweredType {.type = "void", .signedness = IntegerSignedness::not_integer};
+    }
+    return lowered_type_for_source_type_name(*source_type, context.lowering);
+}
+
 auto is_capture_for_expression(
     semantics::ConcurrencyCapture const& capture,
     semantics::ConcurrencyExpressionKind expected_kind,
@@ -1031,6 +1044,17 @@ auto apply_drop_cleanup_authorization_options(
     return drop_calls_enabled(plan);
 }
 
+auto semantic_concurrency_result_type(
+    syntax::ExpressionSyntax const& expression,
+    LoweringEmissionContext const& context,
+    semantics::SemanticAnalysisResult const* semantics
+) -> std::optional<LoweredType> {
+    if (semantics == nullptr || !is_concurrency_expression(expression)) {
+        return std::nullopt;
+    }
+    return lower_concurrency_result_type(semantic_concurrency_result_source_type_name(expression, *semantics), context);
+}
+
 auto plan_concurrency_expression(
     syntax::ExpressionSyntax const& expression,
     std::string_view enclosing_symbol_name,
@@ -1049,14 +1073,7 @@ auto plan_concurrency_expression(
     }
 
     auto result_source_type_name = semantic_concurrency_result_source_type_name(expression, semantics);
-    auto result_type = result_source_type_name == "Unit"
-        ? std::optional<LoweredType> {LoweredType {
-              .type = "void",
-              .signedness = IntegerSignedness::not_integer,
-          }}
-        : result_source_type_name.has_value()
-            ? lowered_type_for_source_type_name(*result_source_type_name, context.lowering)
-            : std::optional<LoweredType> {};
+    auto result_type = lower_concurrency_result_type(result_source_type_name, context);
     if (!result_type.has_value()) {
         result_type = infer_concurrency_result_type(*result_expression, context, state);
     }

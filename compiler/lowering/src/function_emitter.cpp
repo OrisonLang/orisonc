@@ -4,6 +4,7 @@
 #include "orison/lowering/branch_binding_scope.hpp"
 #include "orison/lowering/cleanup_plan_owner.hpp"
 #include "orison/lowering/concurrency_emitter.hpp"
+#include "orison/lowering/concurrency_plan.hpp"
 #include "orison/lowering/concurrency_runtime.hpp"
 #include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/dynamic_array_runtime.hpp"
@@ -1994,32 +1995,7 @@ auto infer_unit_binding_type(
         );
     }
 
-    auto inferred_type = std::optional<LoweredType> {};
-    if (semantics != nullptr &&
-        (statement.expression.kind == syntax::ExpressionKind::task ||
-         statement.expression.kind == syntax::ExpressionKind::thread)) {
-        auto expected_kind = statement.expression.kind == syntax::ExpressionKind::task
-            ? semantics::ConcurrencyExpressionKind::task
-            : semantics::ConcurrencyExpressionKind::thread;
-        for (auto summary = semantics->concurrency_expressions.rbegin();
-             summary != semantics->concurrency_expressions.rend();
-             ++summary) {
-            if (summary->line == statement.expression.line &&
-                summary->expression_kind == expected_kind &&
-                !summary->result_type_name.empty()) {
-                inferred_type = summary->result_type_name == "Unit"
-                    ? std::optional<LoweredType> {LoweredType {
-                          .type = "void",
-                          .signedness = IntegerSignedness::not_integer,
-                      }}
-                    : lowered_type_for_source_type_name(
-                          summary->result_type_name,
-                          context.lowering
-                      );
-                break;
-            }
-        }
-    }
+    auto inferred_type = semantic_concurrency_result_type(statement.expression, context, semantics);
     if (!inferred_type.has_value()) {
         inferred_type = infer_unit_expression_type(statement.expression, context, state);
     }

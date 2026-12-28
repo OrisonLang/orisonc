@@ -1056,6 +1056,27 @@ auto main(int argc, char** argv) -> int {
         }
     );
     auto const& loop_carried_ir = loop_carried_handle_state_ir.stdout_text;
+    auto while_sum_start = loop_carried_ir.find("define i32 @while_spawn_sum()");
+    assert(while_sum_start != std::string::npos);
+    auto while_sum_end = loop_carried_ir.find("\n}", while_sum_start);
+    assert(while_sum_end != std::string::npos);
+    auto while_sum_ir = loop_carried_ir.substr(while_sum_start, while_sum_end - while_sum_start);
+    auto condition = while_sum_ir.find("while.condition.0:");
+    auto body = while_sum_ir.find("while.body.0:");
+    auto backedge_position = while_sum_ir.find("br label %while.condition.0", body);
+    assert(condition < body && body < backedge_position && backedge_position != std::string::npos);
+    assert(while_sum_ir.find("%pending.task.result = alloca i32") < condition);
+    assert(while_sum_ir.find("%worker.thread.result = alloca i32") < condition);
+    assert(while_sum_ir.find("alloca ", body) == std::string::npos);
+    assert(while_sum_ir.find("@__orison_task_await(ptr %pending)", body) < backedge_position);
+    assert(while_sum_ir.find("@__orison_thread_join(ptr %worker)", body) < backedge_position);
+    assert(while_sum_ir.find("ptr %unused_task.task.env, ptr null, i64 0", body) < backedge_position);
+    assert(while_sum_ir.find("ptr %unused_thread.thread.env, ptr null, i64 0", body) < backedge_position);
+    for (auto const* name : {"pending", "worker", "unused_task", "unused_thread"}) {
+        auto destroy = std::string {"call void @__orison_concurrency_handle_destroy(ptr %"} + name + ")";
+        auto first = while_sum_ir.find(destroy, body);
+        assert(first < backedge_position && while_sum_ir.find(destroy, first + 1) == std::string::npos);
+    }
     auto sum_start = loop_carried_ir.find("define i32 @loop_spawn_sum() {\nentry:\n");
     assert(sum_start != std::string::npos);
     auto sum_end = loop_carried_ir.find("\n}", sum_start);

@@ -112,6 +112,8 @@ drop/cleanup decisions.
   instead of restoring its pre-loop SSA value. Nested loop entry reuses its fixed slots rather than extending the stack
   on each enclosing iteration. Generated task and thread entry functions allocate their own slots, independent of
   the spawning function.
+- Unannotated task and thread bindings in `while` and `repeat` use the same semantic result lookup as spawn
+  planning. The expression kind and source line identify the result. `Unit` lowers to `void`, not a result buffer.
 - Each spawn statement covered by loop-local worker cleanup gets its own entry-block capture and result storage.
   An explicit await or join, or automatic cleanup, completes the worker before its storage is reused. Capture
   stores and spawning still run each iteration. Unit results still use null storage. Statements outside this

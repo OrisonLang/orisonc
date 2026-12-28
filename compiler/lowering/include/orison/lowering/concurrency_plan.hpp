@@ -179,6 +179,12 @@ auto apply_drop_cleanup_authorization_options(
     LlvmIrEmissionOptions const& options
 ) -> bool;
 
+auto semantic_concurrency_result_type(
+    syntax::ExpressionSyntax const& expression,
+    LoweringEmissionContext const& context,
+    semantics::SemanticAnalysisResult const* semantics
+) -> std::optional<LoweredType>;
+
 auto plan_concurrency_expression(
     syntax::ExpressionSyntax const& expression,
     std::string_view enclosing_symbol_name,

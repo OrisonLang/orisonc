@@ -91,7 +91,28 @@ async function abandon_on_loop_exit(early: Bool) -> UInt32
     while iteration < 4 as UInt32
     survivor.join()
 
+async function while_spawn_sum() -> UInt32
+    var count = 0 as UInt32
+    var total = 0 as UInt32
+    while count < 3 as UInt32
+        let snapshot = count
+        let pending = task
+            snapshot + 1 as UInt32
+        let worker = thread
+            snapshot + 2 as UInt32
+        let unused_task = task
+            unit
+        let unused_thread = thread
+            unit
+        let value = await pending
+        let joined = worker.join()
+        total = total + value + joined
+        count = count + 1 as UInt32
+    total
+
 async function main() -> Int32
+    if while_spawn_sum() != 15 as UInt32
+        return 5
     if abandon_on_loop_exit(true) != 9 as UInt32
         return 3
     if abandon_on_loop_exit(false) != 17 as UInt32

@@ -1,5 +1,6 @@
 #include "orison/lowering/while_emitter.hpp"
 
+#include "orison/lowering/concurrency_plan.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/for_loop_lowering.hpp"
 #include "orison/lowering/function_return_lowering.hpp"
@@ -286,7 +287,8 @@ auto lower_while_body_unsafe(
 auto inferred_loop_binding_type(
     syntax::StatementSyntax const& statement,
     LoweringEmissionContext const& context,
-    FunctionLoweringState const& state
+    FunctionLoweringState const& state,
+    semantics::SemanticAnalysisResult const* semantics
 ) -> std::optional<LoweredType> {
     if (!statement.annotated_type.name.empty()) {
         auto source_type_name = render_source_type_name(statement.annotated_type);
@@ -301,6 +303,9 @@ auto inferred_loop_binding_type(
             .type = std::string(*type),
             .signedness = integer_signedness_for(statement.annotated_type),
         };
+    }
+    if (auto result = semantic_concurrency_result_type(statement.expression, context, semantics)) {
+        return result;
     }
     return infer_expression_type(statement.expression, context, state);
 }
@@ -319,7 +324,9 @@ auto lower_while_body_statement(
         diagnostics,
         output,
         lower_unit_deferred_cleanup_block,
-        inferred_loop_binding_type,
+        [&](auto const& binding, auto const& binding_context, auto const& state) {
+            return inferred_loop_binding_type(binding, binding_context, state, session.semantics);
+        },
         "lowering does not yet support this while let type",
         "lowering does not yet support this while var type",
         [&](syntax::StatementSyntax const& nested_statement) {
