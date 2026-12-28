@@ -42,6 +42,12 @@ struct ConcurrencyBinding {
     bool handle_destroyed = false;
 };
 
+struct ContinuingConcurrencyBranchState {
+    std::unordered_map<std::string, ConcurrencyBinding> thread_bindings;
+    std::unordered_map<std::string, ConcurrencyBinding> task_bindings;
+    std::string exit_block;
+};
+
 struct DeferredCleanupBlock {
     std::size_t line = 0;
     std::vector<syntax::StatementSyntax const*> statements;
@@ -55,6 +61,7 @@ struct LoopTargets {
     std::string break_target;
     std::string continue_target;
     std::size_t defer_cleanup_depth = 0;
+    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states = nullptr;
 };
 
 struct ActiveOwnedLocal {

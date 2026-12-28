@@ -4018,6 +4018,14 @@ auto lower_loop_control_statement(
         )) {
         return false;
     }
+    if (statement.kind == syntax::StatementKind::break_statement &&
+        targets.break_concurrency_states != nullptr) {
+        targets.break_concurrency_states->push_back(ContinuingConcurrencyBranchState {
+            .thread_bindings = session.state.thread_bindings,
+            .task_bindings = session.state.task_bindings,
+            .exit_block = session.state.current_block,
+        });
+    }
     emit_llvm_branch(output, target);
     return true;
 }

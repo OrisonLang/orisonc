@@ -2,6 +2,7 @@
 
 #include "orison/diagnostics/diagnostic_bag.hpp"
 #include "orison/lowering/branch_binding_scope.hpp"
+#include "orison/lowering/concurrency_emitter.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
@@ -12,8 +13,11 @@
 #include "orison/syntax/module_parser.hpp"
 
 #include <cstddef>
+#include <iterator>
 #include <sstream>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace orison::lowering {
 
@@ -25,7 +29,11 @@ struct WhileLoopBlockPlan {
 
 auto plan_while_loop_blocks(FunctionLoweringState& state) -> WhileLoopBlockPlan;
 
-auto while_loop_targets(WhileLoopBlockPlan const& plan, std::size_t defer_cleanup_depth)
+auto while_loop_targets(
+    WhileLoopBlockPlan const& plan,
+    std::size_t defer_cleanup_depth,
+    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states
+)
     -> LoopTargets;
 
 template <typename LowerBody>
@@ -47,6 +55,11 @@ auto lower_while_loop_statement(
     }
 
     auto block_plan = plan_while_loop_blocks(session.state);
+    auto initial_thread_bindings = session.state.thread_bindings;
+    auto initial_task_bindings = session.state.task_bindings;
+    auto initial_thread_binding_order = session.state.thread_binding_order;
+    auto initial_task_binding_order = session.state.task_binding_order;
+    auto break_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
 
     emit_llvm_branch(output, block_plan.condition_block);
     emit_llvm_block_label(output, block_plan.condition_block);
@@ -76,12 +89,21 @@ auto lower_while_loop_statement(
         block_plan.body_block,
         block_plan.exit_block
     );
+    auto condition_exit_concurrency_state = ContinuingConcurrencyBranchState {
+        .thread_bindings = session.state.thread_bindings,
+        .task_bindings = session.state.task_bindings,
+        .exit_block = session.state.current_block,
+    };
 
     emit_llvm_block_label(output, block_plan.body_block);
     session.state.current_block = block_plan.body_block;
     auto loop_scope = LoopTargetScope {
         session.state,
-        while_loop_targets(block_plan, session.state.defer_cleanup_scopes.size()),
+        while_loop_targets(
+            block_plan,
+            session.state.defer_cleanup_scopes.size(),
+            &break_concurrency_states
+        ),
     };
     auto body_scope = BranchBindingScope(session.state);
     auto body_flow = lower_body();
@@ -95,6 +117,23 @@ auto lower_while_loop_statement(
 
     emit_llvm_block_label(output, block_plan.exit_block);
     session.state.current_block = block_plan.exit_block;
+    auto exit_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
+    exit_concurrency_states.reserve(1 + break_concurrency_states.size());
+    exit_concurrency_states.push_back(std::move(condition_exit_concurrency_state));
+    exit_concurrency_states.insert(
+        exit_concurrency_states.end(),
+        std::make_move_iterator(break_concurrency_states.begin()),
+        std::make_move_iterator(break_concurrency_states.end())
+    );
+    session.state.thread_binding_order = std::move(initial_thread_binding_order);
+    session.state.task_binding_order = std::move(initial_task_binding_order);
+    merge_continuing_concurrency_bindings(
+        initial_thread_bindings,
+        initial_task_bindings,
+        exit_concurrency_states,
+        session.state,
+        output
+    );
     return StatementFlow::falls_through;
 }
 

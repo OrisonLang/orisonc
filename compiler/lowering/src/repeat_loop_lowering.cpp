@@ -13,12 +13,17 @@ auto plan_repeat_loop_blocks(FunctionLoweringState& state) -> RepeatLoopBlockPla
     };
 }
 
-auto repeat_loop_targets(RepeatLoopBlockPlan const& plan, std::size_t defer_cleanup_depth)
+auto repeat_loop_targets(
+    RepeatLoopBlockPlan const& plan,
+    std::size_t defer_cleanup_depth,
+    std::vector<ContinuingConcurrencyBranchState>* break_concurrency_states
+)
     -> LoopTargets {
     return LoopTargets {
         .break_target = plan.exit_block,
         .continue_target = plan.condition_block,
         .defer_cleanup_depth = defer_cleanup_depth,
+        .break_concurrency_states = break_concurrency_states,
     };
 }
 

@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 22);
+    assert(argc == 23);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -83,6 +83,7 @@ auto main(int argc, char** argv) -> int {
     auto branch_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[19]);
     auto guard_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[20]);
     auto loop_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[21]);
+    auto loop_control_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[22]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -929,6 +930,48 @@ auto main(int argc, char** argv) -> int {
     assert(loop_short_circuit_condition_handle_merge_run.exit_code == 0);
     assert(loop_short_circuit_condition_handle_merge_run.stdout_text.empty());
     assert(loop_short_circuit_condition_handle_merge_run.stderr_text.empty());
+
+    auto loop_control_short_circuit_condition_handle_merge_ir = run_emit_llvm(
+        app,
+        loop_control_short_circuit_condition_handle_merge_fixture
+    );
+    assert_success_with_stdout_contains(
+        loop_control_short_circuit_condition_handle_merge_ir,
+        {
+            "while.body.1:\n  br label %while.exit.1\nwhile.exit.1:\n"
+                "  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+            "while.body.1:\n  store i1 1, ptr %consume.addr\n  br label %while.condition.1",
+            "if.then.2:\n  br label %repeat.exit.1",
+            "%tmp10 = phi ptr [%tmp9, %logical.or.merge.3], [%pending, %if.then.2]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
+            "if.then.2:\n  br label %repeat.condition.1",
+            "repeat.exit.1:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp9)",
+        }
+    );
+    auto const& loop_control_ir = loop_control_short_circuit_condition_handle_merge_ir.stdout_text;
+    auto repeat_break_definition = loop_control_ir.find("define void @repeat_break()");
+    auto repeat_break_exit_phi = loop_control_ir.find(
+        "%tmp10 = phi ptr [%tmp9, %logical.or.merge.3], [%pending, %if.then.2]",
+        repeat_break_definition
+    );
+    auto repeat_break_cleanup = loop_control_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp10)",
+        repeat_break_exit_phi
+    );
+    auto repeat_continue_definition = loop_control_ir.find("define void @repeat_continue()");
+    assert(repeat_break_definition != std::string::npos);
+    assert(repeat_break_exit_phi != std::string::npos);
+    assert(repeat_break_cleanup != std::string::npos);
+    assert(repeat_break_definition < repeat_break_exit_phi);
+    assert(repeat_break_exit_phi < repeat_break_cleanup);
+    assert(repeat_break_cleanup < repeat_continue_definition);
+    auto loop_control_short_circuit_condition_handle_merge_run = run_program(
+        app,
+        loop_control_short_circuit_condition_handle_merge_fixture
+    );
+    assert(loop_control_short_circuit_condition_handle_merge_run.exit_code == 0);
+    assert(loop_control_short_circuit_condition_handle_merge_run.stdout_text.empty());
+    assert(loop_control_short_circuit_condition_handle_merge_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

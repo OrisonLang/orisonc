@@ -24,12 +24,6 @@ enum class ConcurrencyCaptureStoreEmissionResult {
     missing_capture_source,
 };
 
-struct ContinuingConcurrencyBranchState {
-    std::unordered_map<std::string, ConcurrencyBinding> thread_bindings;
-    std::unordered_map<std::string, ConcurrencyBinding> task_bindings;
-    std::string exit_block;
-};
-
 auto merge_continuing_concurrency_bindings(
     std::unordered_map<std::string, ConcurrencyBinding> const& initial_thread_bindings,
     std::unordered_map<std::string, ConcurrencyBinding> const& initial_task_bindings,

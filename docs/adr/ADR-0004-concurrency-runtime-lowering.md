@@ -99,6 +99,9 @@ drop/cleanup decisions.
   continuation cleanup each destroy the condition's merged live/null handle on their exclusive runtime path.
 - `while` and `repeat` conditions may skip a live handle on an early test and consume it on the terminating test. The
   condition PHI is evaluated on each test, and loop-exit cleanup destroys only the final live/null result.
+- Loop exits merge the ordinary condition-false concurrency state with every `break` edge. This is required for
+  `repeat`, whose initial body can reach `break` before the condition PHI exists. A `continue` edge returns to the
+  condition without creating an exit state, preserving the live handle for the next condition evaluation.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;
