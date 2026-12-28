@@ -493,6 +493,7 @@ add_test(
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_guard_short_circuit_condition_handle_merge_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_loop_short_circuit_condition_handle_merge_run.or
         ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_loop_control_short_circuit_condition_handle_merge_run.or
+        ${CMAKE_CURRENT_SOURCE_DIR}/fixtures/concurrency_nested_loop_control_handle_merge_run.or
 )
 
 add_executable(orison_driver_concurrency_diagnostics_smoke

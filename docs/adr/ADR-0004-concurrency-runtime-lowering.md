@@ -102,6 +102,9 @@ drop/cleanup decisions.
 - Loop exits merge the ordinary condition-false concurrency state with every `break` edge. This is required for
   `repeat`, whose initial body can reach `break` before the condition PHI exists. A `continue` edge returns to the
   condition without creating an exit state, preserving the live handle for the next condition evaluation.
+- Nested loops collect `break` snapshots only in the innermost active loop. An inner exit's merged state can feed an
+  outer `break`, while inner predecessors never appear directly in the outer exit PHI. Inner and outer `continue`
+  edges likewise target their own condition blocks.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

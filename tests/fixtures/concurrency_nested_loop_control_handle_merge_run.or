@@ -1,0 +1,45 @@
+package tests.concurrency_nested_loop_control_handle_merge_run
+
+async function nested_repeat() -> Unit
+    let outer_worker = thread
+        false
+    let inner_pending = task
+        false
+    var inner_count = 0 as UInt32
+
+    repeat
+        repeat
+            inner_count = inner_count + 1 as UInt32
+            if inner_count < 2 as UInt32
+                continue
+
+            break
+        while true or await inner_pending
+
+        break
+    while true or outer_worker.join()
+
+    unit
+
+async function nested_while() -> Unit
+    var enter_outer = true
+    let outer_worker = thread
+        false
+    var stop_inner = false
+    let inner_pending = task
+        false
+
+    while enter_outer or outer_worker.join()
+        enter_outer = false
+        while not stop_inner or await inner_pending
+            stop_inner = true
+            continue
+
+        break
+
+    unit
+
+async function main() -> Int32
+    nested_repeat()
+    nested_while()
+    0
