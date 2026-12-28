@@ -1056,6 +1056,23 @@ auto main(int argc, char** argv) -> int {
         }
     );
     auto const& loop_carried_ir = loop_carried_handle_state_ir.stdout_text;
+    auto sum_start = loop_carried_ir.find("define i32 @loop_spawn_sum() {\nentry:\n");
+    assert(sum_start != std::string::npos);
+    auto sum_end = loop_carried_ir.find("\n}", sum_start);
+    assert(sum_end != std::string::npos);
+    auto sum_ir = loop_carried_ir.substr(sum_start, sum_end - sum_start);
+    auto first_loop = sum_ir.find("repeat.body.0:");
+    assert(first_loop != std::string::npos);
+    assert(sum_ir.find("%pending.task.env = alloca { i32 }") < first_loop);
+    assert(sum_ir.find("%pending.task.result = alloca i32") < first_loop);
+    assert(sum_ir.find("%worker.thread.env = alloca { i32 }") < first_loop);
+    assert(sum_ir.find("%worker.thread.result = alloca i32") < first_loop);
+    assert(sum_ir.find("store i32 %current,", first_loop) != std::string::npos);
+    assert(sum_ir.find("store i32 %remaining,", first_loop) != std::string::npos);
+    auto delayed_loop = sum_ir.find("repeat.body.4:");
+    assert(delayed_loop != std::string::npos);
+    assert(sum_ir.find("%delayed.thread.env = alloca", delayed_loop) != std::string::npos);
+    assert(sum_ir.find("%delayed.thread.result = alloca i32", delayed_loop) != std::string::npos);
     auto outer_thunk = loop_carried_ir.find("define private void @__orison_thread_thunk.nested_worker_result.");
     assert(outer_thunk != std::string::npos);
     auto thunk_entry = loop_carried_ir.find("entry:\n  %tmp1 = alloca ptr\n", outer_thunk);
@@ -1072,7 +1089,12 @@ auto main(int argc, char** argv) -> int {
         while_carried_definition,
         repeat_carried_definition - while_carried_definition
     );
-    auto repeat_carried_body = loop_carried_ir.substr(repeat_carried_definition);
+    auto repeat_carried_end = loop_carried_ir.find("\n}", repeat_carried_definition);
+    assert(repeat_carried_end != std::string::npos);
+    auto repeat_carried_body = loop_carried_ir.substr(
+        repeat_carried_definition,
+        repeat_carried_end - repeat_carried_definition
+    );
     assert(while_carried_body.find("entry:\n  %tmp1 = alloca ptr\n") != std::string::npos);
     assert(repeat_carried_body.find("entry:\n  %tmp1 = alloca ptr\n") != std::string::npos);
     assert(while_carried_body.find("destroy(ptr %pending)") == std::string::npos);

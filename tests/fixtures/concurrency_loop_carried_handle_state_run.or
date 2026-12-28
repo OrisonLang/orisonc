@@ -40,7 +40,39 @@ function nested_worker_result() -> UInt32
         inner.join()
     outer.join()
 
+async function loop_spawn_sum() -> UInt32
+    var total = 0 as UInt32
+    var count = 0 as UInt32
+    repeat
+        let current = count
+        let pending = task
+            current + 1 as UInt32
+        let value = await pending
+        total = total + value
+        count = count + 1 as UInt32
+    while count < 3 as UInt32
+
+    repeat
+        let remaining = count
+        let worker = thread
+            remaining
+        let joined = worker.join()
+        total = total + joined
+        count = count - 1 as UInt32
+    while count > 0 as UInt32
+
+    repeat
+        let delayed = thread
+            1 as UInt32
+        count = count + 1 as UInt32
+        let result = delayed.join()
+        total = total + result
+    while count < 2 as UInt32
+    total
+
 async function main() -> Int32
+    if loop_spawn_sum() != 14 as UInt32
+        return 2
     while_consume_then_continue()
     repeat_consume_then_continue()
     if nested_worker_result() != 7 as UInt32

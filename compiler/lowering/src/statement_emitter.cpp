@@ -912,6 +912,28 @@ auto binary_instruction_for_assignment_operator(
     return std::nullopt;
 }
 
+auto immediately_synchronizes_worker(
+    syntax::StatementSyntax const& spawn,
+    syntax::StatementSyntax const* next
+) -> bool {
+    if (next == nullptr || (next->kind != syntax::StatementKind::let_binding &&
+                            next->kind != syntax::StatementKind::expression_statement)) {
+        return false;
+    }
+    auto const& expression = next->expression;
+    auto const* receiver = expression.left.get();
+    if (is_thread_expression(spawn.expression)) {
+        if (expression.kind != syntax::ExpressionKind::call || receiver == nullptr ||
+            receiver->kind != syntax::ExpressionKind::member_access || receiver->text != "join") {
+            return false;
+        }
+        receiver = receiver->left.get();
+    } else if (expression.kind != syntax::ExpressionKind::unary || expression.text != "await") {
+        return false;
+    }
+    return receiver != nullptr && receiver->kind == syntax::ExpressionKind::name && receiver->text == spawn.name;
+}
+
 auto lower_thread_let_statement(
     syntax::StatementSyntax const& statement,
     ConcurrencyPlanKind expected_kind,
@@ -965,7 +987,17 @@ auto lower_thread_let_statement(
         binding_prefix + ".env",
         session.state.local_name_counts
     );
-    output << "  " << environment_storage << " = alloca " << plan->environment_layout.llvm_type << "\n";
+    // A later iteration must not overwrite storage still used by an unfinished worker.
+    auto const reuse_storage = !session.state.loop_targets.empty() &&
+        immediately_synchronizes_worker(statement, session.state.next_block_statement);
+    auto allocate_storage = [&](std::string const& storage, std::string const& type) {
+        if (reuse_storage) {
+            session.state.function_entry_allocations.push_back("  " + storage + " = alloca " + type + "\n");
+        } else {
+            output << "  " << storage << " = alloca " << type << "\n";
+        }
+    };
+    allocate_storage(environment_storage, plan->environment_layout.llvm_type);
     auto capture_store_result = emit_concurrency_capture_environment_stores(
         *plan,
         environment_storage,
@@ -993,7 +1025,7 @@ auto lower_thread_let_statement(
             binding_prefix + ".result",
             session.state.local_name_counts
         );
-        output << "  " << result_storage << " = alloca " << plan->result_storage.llvm_type << "\n";
+        allocate_storage(result_storage, plan->result_storage.llvm_type);
     }
 
     auto handle_name = next_llvm_local_value_name(statement.name, session.state.local_name_counts);

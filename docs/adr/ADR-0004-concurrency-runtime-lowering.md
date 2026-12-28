@@ -112,6 +112,9 @@ drop/cleanup decisions.
   instead of restoring its pre-loop SSA value. Nested loop entry reuses its fixed slots rather than extending the stack
   on each enclosing iteration. Generated task and thread entry functions allocate their own slots, independent of
   the spawning function.
+- Loop-local spawns can reuse entry-block capture and result storage when the next statement in the same block
+  directly awaits or joins the binding. Capture stores and spawning still run each iteration. A delayed or
+  conditional synchronization does not establish this guarantee. Unit results still use null storage.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

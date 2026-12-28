@@ -109,7 +109,9 @@ class SiblingStatementTailScope {
         std::span<syntax::StatementSyntax const* const> statements,
         std::size_t index
     ) : state_(&state),
-        saved_tail_(std::move(state.sibling_statements_after_current)) {
+        saved_tail_(std::move(state.sibling_statements_after_current)),
+        saved_next_(state.next_block_statement) {
+        state.next_block_statement = index + 1 < statements.size() ? statements[index + 1] : nullptr;
         state.sibling_statements_after_current.clear();
         state.sibling_statements_after_current.reserve(statements.size() - index - 1);
         for (auto tail_index = index + 1; tail_index < statements.size(); ++tail_index) {
@@ -128,12 +130,14 @@ class SiblingStatementTailScope {
     ~SiblingStatementTailScope() {
         if (state_ != nullptr) {
             state_->sibling_statements_after_current = std::move(saved_tail_);
+            state_->next_block_statement = saved_next_;
         }
     }
 
   private:
     FunctionLoweringState* state_;
     std::vector<syntax::StatementSyntax const*> saved_tail_;
+    syntax::StatementSyntax const* saved_next_;
 };
 
 class FunctionStatementTailScope {
