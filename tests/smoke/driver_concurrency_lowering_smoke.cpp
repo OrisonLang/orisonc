@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 14);
+    assert(argc == 15);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -75,6 +75,7 @@ auto main(int argc, char** argv) -> int {
     auto unit_guard_cleanup_fixture = std::filesystem::path(argv[11]);
     auto nested_unit_cleanup_fixture = std::filesystem::path(argv[12]);
     auto nested_unit_guard_cleanup_fixture = std::filesystem::path(argv[13]);
+    auto nested_unit_branch_cleanup_fixture = std::filesystem::path(argv[14]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -460,6 +461,60 @@ auto main(int argc, char** argv) -> int {
     assert(nested_unit_guard_cleanup_run.exit_code == 0);
     assert(nested_unit_guard_cleanup_run.stdout_text.empty());
     assert(nested_unit_guard_cleanup_run.stderr_text.empty());
+
+    auto nested_unit_branch_cleanup_ir = run_emit_llvm(app, nested_unit_branch_cleanup_fixture);
+    assert_success_with_stdout_contains(
+        nested_unit_branch_cleanup_ir,
+        {
+            "define private void @__orison_task_thunk.task_with_if.7.0",
+            "define private void @__orison_thread_thunk.thread_with_if.19.0",
+            "define private void @__orison_task_thunk.task_with_switch.31.0",
+            "define private void @__orison_thread_thunk.thread_with_switch.45.0",
+            "if.then.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  ret void\n"
+            "if.merge.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  ret void",
+            "if.then.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  ret void\n"
+            "if.merge.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  ret void",
+            "switch.case.1.0:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  ret void\n"
+            "switch.default.1:\n"
+            "  call void @continue_unit()\n"
+            "  br label %switch.merge.1\n"
+            "switch.merge.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+            "  ret void",
+            "switch.case.1.0:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  ret void\n"
+            "switch.default.1:\n"
+            "  call void @continue_unit()\n"
+            "  br label %switch.merge.1\n"
+            "switch.merge.1:\n"
+            "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+            "  ret void",
+        }
+    );
+    auto const& nested_unit_branch_ir = nested_unit_branch_cleanup_ir.stdout_text;
+    assert(nested_unit_branch_ir.find("call void @__orison_thread_join(ptr %worker)") ==
+           std::string::npos);
+    assert(nested_unit_branch_ir.find("call void @__orison_task_await(ptr %pending)") ==
+           std::string::npos);
+    assert(nested_unit_branch_ir.find(", ptr %result_storage\n") == std::string::npos);
+    assert(nested_unit_branch_ir.find("alloca void") == std::string::npos);
+    assert(nested_unit_branch_ir.find("load void") == std::string::npos);
+    assert(nested_unit_branch_ir.find("store void") == std::string::npos);
+    auto nested_unit_branch_cleanup_run = run_program(app, nested_unit_branch_cleanup_fixture);
+    assert(nested_unit_branch_cleanup_run.exit_code == 0);
+    assert(nested_unit_branch_cleanup_run.stdout_text.empty());
+    assert(nested_unit_branch_cleanup_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

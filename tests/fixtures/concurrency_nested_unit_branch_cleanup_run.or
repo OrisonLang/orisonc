@@ -1,0 +1,67 @@
+package tests.concurrency_nested_unit_branch_cleanup_run
+
+function continue_unit() -> Unit
+    unit
+
+async function task_with_if(stop: Bool) -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        if stop
+            return unit
+
+        unit
+
+    await outer
+
+async function thread_with_if(stop: Bool) -> Unit
+    let outer = thread
+        let pending = task
+            unit
+
+        if stop
+            return unit
+
+        unit
+
+    outer.join()
+
+async function task_with_switch(mode: UInt32) -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        switch mode
+            0 =>
+                return unit
+            default => continue_unit()
+
+        unit
+
+    await outer
+
+async function thread_with_switch(mode: UInt32) -> Unit
+    let outer = thread
+        let pending = task
+            unit
+
+        switch mode
+            0 =>
+                return unit
+            default => continue_unit()
+
+        unit
+
+    outer.join()
+
+async function main() -> Int32
+    task_with_if(true)
+    task_with_if(false)
+    thread_with_if(true)
+    thread_with_if(false)
+    task_with_switch(0 as UInt32)
+    task_with_switch(1 as UInt32)
+    thread_with_switch(0 as UInt32)
+    thread_with_switch(1 as UInt32)
+    0

@@ -53,6 +53,10 @@ auto lower_nonvalue_if_statement(
         next_llvm_block_index(session.state.next_block_index)
     );
     auto const has_else = !statement.alternate_statements.empty();
+    auto initial_thread_bindings = session.state.thread_bindings;
+    auto initial_task_bindings = session.state.task_bindings;
+    auto initial_thread_binding_order = session.state.thread_binding_order;
+    auto initial_task_binding_order = session.state.task_binding_order;
     auto binding_scope = BranchBindingScope(session.state);
     auto fallthrough_ownership_transfers = std::vector<OwnershipTransferState> {};
     emit_llvm_conditional_branch(
@@ -72,10 +76,18 @@ auto lower_nonvalue_if_statement(
         fallthrough_ownership_transfers.push_back(session.state.ownership_transfers);
         emit_llvm_branch(output, plan.merge_block);
     }
+    auto then_thread_bindings = session.state.thread_bindings;
+    auto then_task_bindings = session.state.task_bindings;
+    auto then_thread_binding_order = session.state.thread_binding_order;
+    auto then_task_binding_order = session.state.task_binding_order;
 
     auto else_flow = StatementFlow::falls_through;
     if (has_else) {
         binding_scope.reset();
+        session.state.thread_bindings = initial_thread_bindings;
+        session.state.task_bindings = initial_task_bindings;
+        session.state.thread_binding_order = initial_thread_binding_order;
+        session.state.task_binding_order = initial_task_binding_order;
         emit_llvm_block_label(output, plan.else_block);
         session.state.current_block = plan.else_block;
         else_flow = lower_else();
@@ -88,6 +100,20 @@ auto lower_nonvalue_if_statement(
         }
     } else {
         fallthrough_ownership_transfers.push_back(binding_scope.saved_ownership_transfers());
+    }
+
+    if (!has_else && terminates_current_block(then_flow)) {
+        session.state.thread_bindings = initial_thread_bindings;
+        session.state.task_bindings = initial_task_bindings;
+        session.state.thread_binding_order = initial_thread_binding_order;
+        session.state.task_binding_order = initial_task_binding_order;
+    } else if (has_else &&
+               then_flow == StatementFlow::falls_through &&
+               terminates_current_block(else_flow)) {
+        session.state.thread_bindings = then_thread_bindings;
+        session.state.task_bindings = then_task_bindings;
+        session.state.thread_binding_order = then_thread_binding_order;
+        session.state.task_binding_order = then_task_binding_order;
     }
 
     auto const fully_terminated =
