@@ -95,6 +95,8 @@ drop/cleanup decisions.
   a Boolean literal arm with a short-circuit concurrency expression arm.
 - Short-circuit handle merges used as `if` or `switch` conditions seed every continuing statement branch with the
   condition's merged handle. Post-branch automatic cleanup retains that handle without resurrecting its original value.
+- Short-circuit handle merges used as `guard` conditions also seed both exits. Terminating failure cleanup and normal
+  continuation cleanup each destroy the condition's merged live/null handle on their exclusive runtime path.
 - Scalar `await` expressions for lowered task bindings call `__orison_task_await(handle)`, load the typed result from
   compiler-owned result storage, and destroy the handle after the load.
 - Float task and thread results use the same compiler-owned typed storage. `Float32` tasks use 4-byte result buffers;

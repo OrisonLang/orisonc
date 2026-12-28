@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 20);
+    assert(argc == 21);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -81,6 +81,7 @@ auto main(int argc, char** argv) -> int {
     auto nested_short_circuit_handle_merge_fixture = std::filesystem::path(argv[17]);
     auto ternary_short_circuit_handle_merge_fixture = std::filesystem::path(argv[18]);
     auto branch_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[19]);
+    auto guard_short_circuit_condition_handle_merge_fixture = std::filesystem::path(argv[20]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -809,6 +810,67 @@ auto main(int argc, char** argv) -> int {
     assert(branch_short_circuit_condition_handle_merge_run.exit_code == 0);
     assert(branch_short_circuit_condition_handle_merge_run.stdout_text.empty());
     assert(branch_short_circuit_condition_handle_merge_run.stderr_text.empty());
+
+    auto guard_short_circuit_condition_handle_merge_ir = run_emit_llvm(
+        app,
+        guard_short_circuit_condition_handle_merge_fixture
+    );
+    assert_success_with_stdout_contains(
+        guard_short_circuit_condition_handle_merge_ir,
+        {
+            "%tmp3 = phi ptr [%worker, %worker.thread.spawn_ok.0], [null, %logical.and.rhs.1]",
+            "guard.failure.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)\n  ret void\n"
+            "guard.merge.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+            "%tmp3 = phi ptr [%pending, %pending.task.spawn_ok.0], [null, %logical.or.rhs.1]",
+            "call void @__orison_task_await(ptr %pending)",
+        }
+    );
+    auto const& guard_condition_ir = guard_short_circuit_condition_handle_merge_ir.stdout_text;
+    auto thread_guard_function = guard_condition_ir.find("define void @thread_guard_condition");
+    auto thread_guard_phi = guard_condition_ir.find(
+        "%tmp3 = phi ptr [%worker, %worker.thread.spawn_ok.0], [null, %logical.and.rhs.1]",
+        thread_guard_function
+    );
+    auto thread_guard_failure_cleanup = guard_condition_ir.find(
+        "guard.failure.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+        thread_guard_phi
+    );
+    auto thread_guard_success_cleanup = guard_condition_ir.find(
+        "guard.merge.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+        thread_guard_failure_cleanup
+    );
+    auto task_guard_function = guard_condition_ir.find("define void @task_guard_condition");
+    auto task_guard_phi = guard_condition_ir.find(
+        "%tmp3 = phi ptr [%pending, %pending.task.spawn_ok.0], [null, %logical.or.rhs.1]",
+        task_guard_function
+    );
+    auto task_guard_failure_cleanup = guard_condition_ir.find(
+        "guard.failure.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+        task_guard_phi
+    );
+    auto task_guard_success_cleanup = guard_condition_ir.find(
+        "guard.merge.2:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp3)",
+        task_guard_failure_cleanup
+    );
+    assert(thread_guard_function != std::string::npos);
+    assert(thread_guard_phi != std::string::npos);
+    assert(thread_guard_failure_cleanup != std::string::npos);
+    assert(thread_guard_success_cleanup != std::string::npos);
+    assert(thread_guard_phi < thread_guard_failure_cleanup);
+    assert(thread_guard_failure_cleanup < thread_guard_success_cleanup);
+    assert(task_guard_function != std::string::npos);
+    assert(task_guard_phi != std::string::npos);
+    assert(task_guard_failure_cleanup != std::string::npos);
+    assert(task_guard_success_cleanup != std::string::npos);
+    assert(task_guard_phi < task_guard_failure_cleanup);
+    assert(task_guard_failure_cleanup < task_guard_success_cleanup);
+    auto guard_short_circuit_condition_handle_merge_run = run_program(
+        app,
+        guard_short_circuit_condition_handle_merge_fixture
+    );
+    assert(guard_short_circuit_condition_handle_merge_run.exit_code == 0);
+    assert(guard_short_circuit_condition_handle_merge_run.stdout_text.empty());
+    assert(guard_short_circuit_condition_handle_merge_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

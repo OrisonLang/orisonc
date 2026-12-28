@@ -1,0 +1,26 @@
+package tests.concurrency_guard_short_circuit_condition_handle_merge_run
+
+async function thread_guard_condition(evaluate: Bool) -> Unit
+    let worker = thread
+        true
+
+    guard evaluate and worker.join() else
+        return unit
+
+    unit
+
+async function task_guard_condition(skip: Bool) -> Unit
+    let pending = task
+        false
+
+    guard skip or await pending else
+        return unit
+
+    unit
+
+async function main() -> Int32
+    thread_guard_condition(false)
+    thread_guard_condition(true)
+    task_guard_condition(true)
+    task_guard_condition(false)
+    0
