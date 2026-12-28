@@ -1,0 +1,24 @@
+package tests.concurrency_ternary_short_circuit_handle_merge_run
+
+async function thread_in_selected_arm(select_nested: Bool, consume_worker: Bool) -> Unit
+    let worker = thread
+        true
+
+    let result: Bool = select_nested ? (consume_worker and worker.join()) : false
+    unit
+
+async function task_in_alternate_arm(select_nested: Bool, consume_pending: Bool) -> Unit
+    let pending = task
+        false
+
+    let result: Bool = select_nested ? true : (not consume_pending or await pending)
+    unit
+
+async function main() -> Int32
+    thread_in_selected_arm(false, false)
+    thread_in_selected_arm(true, false)
+    thread_in_selected_arm(true, true)
+    task_in_alternate_arm(true, false)
+    task_in_alternate_arm(false, false)
+    task_in_alternate_arm(false, true)
+    0

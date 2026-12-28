@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 18);
+    assert(argc == 19);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -79,6 +79,7 @@ auto main(int argc, char** argv) -> int {
     auto nested_unit_branch_handle_merge_fixture = std::filesystem::path(argv[15]);
     auto nested_unit_short_circuit_handle_merge_fixture = std::filesystem::path(argv[16]);
     auto nested_short_circuit_handle_merge_fixture = std::filesystem::path(argv[17]);
+    auto ternary_short_circuit_handle_merge_fixture = std::filesystem::path(argv[18]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -699,6 +700,58 @@ auto main(int argc, char** argv) -> int {
     assert(nested_short_circuit_handle_merge_run.exit_code == 0);
     assert(nested_short_circuit_handle_merge_run.stdout_text.empty());
     assert(nested_short_circuit_handle_merge_run.stderr_text.empty());
+
+    auto ternary_short_circuit_handle_merge_ir = run_emit_llvm(
+        app,
+        ternary_short_circuit_handle_merge_fixture
+    );
+    assert_success_with_stdout_contains(
+        ternary_short_circuit_handle_merge_ir,
+        {
+            "%tmp3 = phi ptr [%worker, %ternary.then.1], [null, %logical.and.rhs.2]",
+            "%tmp5 = phi ptr [%tmp3, %logical.and.merge.2], [%worker, %ternary.else.1]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp5)",
+            "%tmp4 = phi ptr [%pending, %ternary.else.1], [null, %logical.or.rhs.2]",
+            "%tmp6 = phi ptr [%pending, %ternary.then.1], [%tmp4, %logical.or.merge.2]",
+            "call void @__orison_concurrency_handle_destroy(ptr %tmp6)",
+        }
+    );
+    auto const& ternary_short_circuit_ir = ternary_short_circuit_handle_merge_ir.stdout_text;
+    auto ternary_then_inner_phi = ternary_short_circuit_ir.find(
+        "%tmp3 = phi ptr [%worker, %ternary.then.1], [null, %logical.and.rhs.2]"
+    );
+    auto ternary_then_outer_phi = ternary_short_circuit_ir.find(
+        "%tmp5 = phi ptr [%tmp3, %logical.and.merge.2], [%worker, %ternary.else.1]"
+    );
+    auto ternary_then_cleanup = ternary_short_circuit_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp5)"
+    );
+    auto ternary_else_inner_phi = ternary_short_circuit_ir.find(
+        "%tmp4 = phi ptr [%pending, %ternary.else.1], [null, %logical.or.rhs.2]"
+    );
+    auto ternary_else_outer_phi = ternary_short_circuit_ir.find(
+        "%tmp6 = phi ptr [%pending, %ternary.then.1], [%tmp4, %logical.or.merge.2]"
+    );
+    auto ternary_else_cleanup = ternary_short_circuit_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp6)"
+    );
+    assert(ternary_then_inner_phi != std::string::npos);
+    assert(ternary_then_outer_phi != std::string::npos);
+    assert(ternary_then_cleanup != std::string::npos);
+    assert(ternary_then_inner_phi < ternary_then_outer_phi);
+    assert(ternary_then_outer_phi < ternary_then_cleanup);
+    assert(ternary_else_inner_phi != std::string::npos);
+    assert(ternary_else_outer_phi != std::string::npos);
+    assert(ternary_else_cleanup != std::string::npos);
+    assert(ternary_else_inner_phi < ternary_else_outer_phi);
+    assert(ternary_else_outer_phi < ternary_else_cleanup);
+    auto ternary_short_circuit_handle_merge_run = run_program(
+        app,
+        ternary_short_circuit_handle_merge_fixture
+    );
+    assert(ternary_short_circuit_handle_merge_run.exit_code == 0);
+    assert(ternary_short_circuit_handle_merge_run.stdout_text.empty());
+    assert(ternary_short_circuit_handle_merge_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(
