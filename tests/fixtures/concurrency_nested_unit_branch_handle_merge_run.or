@@ -1,0 +1,68 @@
+package tests.concurrency_nested_unit_branch_handle_merge_run
+
+function continue_unit() -> Unit
+    unit
+
+function consume_value(value: UInt32) -> Unit
+    unit
+
+async function task_with_if(consume: Bool) -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        if consume
+            worker.join()
+
+        unit
+
+    await outer
+
+async function thread_with_if(consume: Bool) -> Unit
+    let outer = thread
+        let pending = task
+            7 as UInt32
+
+        if consume
+            consume_value(await pending)
+
+        unit
+
+    outer.join()
+
+async function task_with_switch(mode: UInt32) -> Unit
+    let outer = task
+        let worker = thread
+            unit
+
+        switch mode
+            0 => worker.join()
+            default => continue_unit()
+
+        unit
+
+    await outer
+
+async function thread_with_switch(mode: UInt32) -> Unit
+    let outer = thread
+        let pending = task
+            11 as UInt32
+
+        switch mode
+            0 => consume_value(await pending)
+            default => continue_unit()
+
+        unit
+
+    outer.join()
+
+async function main() -> Int32
+    task_with_if(true)
+    task_with_if(false)
+    thread_with_if(true)
+    thread_with_if(false)
+    task_with_switch(0 as UInt32)
+    task_with_switch(1 as UInt32)
+    thread_with_switch(0 as UInt32)
+    thread_with_switch(1 as UInt32)
+    0

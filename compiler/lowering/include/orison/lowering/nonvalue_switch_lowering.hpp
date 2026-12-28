@@ -2,6 +2,7 @@
 
 #include "orison/diagnostics/diagnostic_bag.hpp"
 #include "orison/lowering/branch_binding_scope.hpp"
+#include "orison/lowering/concurrency_emitter.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/llvm_names.hpp"
@@ -90,10 +91,6 @@ auto lower_nonvalue_switch_statement(
     auto initial_task_bindings = session.state.task_bindings;
     auto initial_thread_binding_order = session.state.thread_binding_order;
     auto initial_task_binding_order = session.state.task_binding_order;
-    auto continuing_thread_bindings = initial_thread_bindings;
-    auto continuing_task_bindings = initial_task_bindings;
-    auto continuing_thread_binding_order = initial_thread_binding_order;
-    auto continuing_task_binding_order = initial_task_binding_order;
     auto binding_scope = BranchBindingScope(session.state);
     auto switch_targets = std::vector<LlvmSwitchTarget> {};
     switch_targets.reserve(plan.cases.size());
@@ -110,6 +107,7 @@ auto lower_nonvalue_switch_statement(
     auto all_cases_terminated = true;
     auto all_cases_return_from_function = true;
     auto fallthrough_ownership_transfers = std::vector<OwnershipTransferState> {};
+    auto continuing_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
     for (auto const& planned_case : plan.cases) {
         binding_scope.reset();
         session.state.thread_bindings = initial_thread_bindings;
@@ -134,10 +132,11 @@ auto lower_nonvalue_switch_statement(
         }
         if (case_flow == StatementFlow::falls_through) {
             fallthrough_ownership_transfers.push_back(session.state.ownership_transfers);
-            continuing_thread_bindings = session.state.thread_bindings;
-            continuing_task_bindings = session.state.task_bindings;
-            continuing_thread_binding_order = session.state.thread_binding_order;
-            continuing_task_binding_order = session.state.task_binding_order;
+            continuing_concurrency_states.push_back(ContinuingConcurrencyBranchState {
+                .thread_bindings = session.state.thread_bindings,
+                .task_bindings = session.state.task_bindings,
+                .exit_block = session.state.current_block,
+            });
             emit_llvm_branch(output, plan.merge_block);
             all_cases_terminated = false;
         }
@@ -157,11 +156,6 @@ auto lower_nonvalue_switch_statement(
             : StatementFlow::terminated;
     }
 
-    session.state.thread_bindings = continuing_thread_bindings;
-    session.state.task_bindings = continuing_task_bindings;
-    session.state.thread_binding_order = continuing_thread_binding_order;
-    session.state.task_binding_order = continuing_task_binding_order;
-
     if (statement.expression.kind == syntax::ExpressionKind::name) {
         normalize_consumed_owned_descendants(
             fallthrough_ownership_transfers,
@@ -179,6 +173,15 @@ auto lower_nonvalue_switch_statement(
     binding_scope.commit_ownership_transfers(std::move(*merged_transfers));
     emit_llvm_block_label(output, plan.merge_block);
     session.state.current_block = plan.merge_block;
+    session.state.thread_binding_order = initial_thread_binding_order;
+    session.state.task_binding_order = initial_task_binding_order;
+    merge_continuing_concurrency_bindings(
+        initial_thread_bindings,
+        initial_task_bindings,
+        continuing_concurrency_states,
+        session.state,
+        output
+    );
     return StatementFlow::falls_through;
 }
 

@@ -6,9 +6,12 @@
 #include "orison/syntax/module_parser.hpp"
 
 #include <optional>
+#include <span>
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace orison::lowering {
 
@@ -20,6 +23,20 @@ enum class ConcurrencyCaptureStoreEmissionResult {
     unsupported_capture_type,
     missing_capture_source,
 };
+
+struct ContinuingConcurrencyBranchState {
+    std::unordered_map<std::string, ConcurrencyBinding> thread_bindings;
+    std::unordered_map<std::string, ConcurrencyBinding> task_bindings;
+    std::string exit_block;
+};
+
+auto merge_continuing_concurrency_bindings(
+    std::unordered_map<std::string, ConcurrencyBinding> const& initial_thread_bindings,
+    std::unordered_map<std::string, ConcurrencyBinding> const& initial_task_bindings,
+    std::span<ContinuingConcurrencyBranchState const> branches,
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> void;
 
 auto emit_concurrency_handle_destroy(
     ConcurrencyBinding& binding,

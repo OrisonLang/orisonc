@@ -3,6 +3,7 @@
 #include "orison/diagnostics/diagnostic_bag.hpp"
 #include "orison/lowering/branch_binding_scope.hpp"
 #include "orison/lowering/conditional_plan.hpp"
+#include "orison/lowering/concurrency_emitter.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/llvm_names.hpp"
@@ -57,8 +58,10 @@ auto lower_nonvalue_if_statement(
     auto initial_task_bindings = session.state.task_bindings;
     auto initial_thread_binding_order = session.state.thread_binding_order;
     auto initial_task_binding_order = session.state.task_binding_order;
+    auto initial_exit_block = session.state.current_block;
     auto binding_scope = BranchBindingScope(session.state);
     auto fallthrough_ownership_transfers = std::vector<OwnershipTransferState> {};
+    auto continuing_concurrency_states = std::vector<ContinuingConcurrencyBranchState> {};
     emit_llvm_conditional_branch(
         output,
         condition->value,
@@ -74,12 +77,13 @@ auto lower_nonvalue_if_statement(
     }
     if (then_flow == StatementFlow::falls_through) {
         fallthrough_ownership_transfers.push_back(session.state.ownership_transfers);
+        continuing_concurrency_states.push_back(ContinuingConcurrencyBranchState {
+            .thread_bindings = session.state.thread_bindings,
+            .task_bindings = session.state.task_bindings,
+            .exit_block = session.state.current_block,
+        });
         emit_llvm_branch(output, plan.merge_block);
     }
-    auto then_thread_bindings = session.state.thread_bindings;
-    auto then_task_bindings = session.state.task_bindings;
-    auto then_thread_binding_order = session.state.thread_binding_order;
-    auto then_task_binding_order = session.state.task_binding_order;
 
     auto else_flow = StatementFlow::falls_through;
     if (has_else) {
@@ -96,24 +100,20 @@ auto lower_nonvalue_if_statement(
         }
         if (else_flow == StatementFlow::falls_through) {
             fallthrough_ownership_transfers.push_back(session.state.ownership_transfers);
+            continuing_concurrency_states.push_back(ContinuingConcurrencyBranchState {
+                .thread_bindings = session.state.thread_bindings,
+                .task_bindings = session.state.task_bindings,
+                .exit_block = session.state.current_block,
+            });
             emit_llvm_branch(output, plan.merge_block);
         }
     } else {
         fallthrough_ownership_transfers.push_back(binding_scope.saved_ownership_transfers());
-    }
-
-    if (!has_else && terminates_current_block(then_flow)) {
-        session.state.thread_bindings = initial_thread_bindings;
-        session.state.task_bindings = initial_task_bindings;
-        session.state.thread_binding_order = initial_thread_binding_order;
-        session.state.task_binding_order = initial_task_binding_order;
-    } else if (has_else &&
-               then_flow == StatementFlow::falls_through &&
-               terminates_current_block(else_flow)) {
-        session.state.thread_bindings = then_thread_bindings;
-        session.state.task_bindings = then_task_bindings;
-        session.state.thread_binding_order = then_thread_binding_order;
-        session.state.task_binding_order = then_task_binding_order;
+        continuing_concurrency_states.push_back(ContinuingConcurrencyBranchState {
+            .thread_bindings = initial_thread_bindings,
+            .task_bindings = initial_task_bindings,
+            .exit_block = std::move(initial_exit_block),
+        });
     }
 
     auto const fully_terminated =
@@ -142,6 +142,15 @@ auto lower_nonvalue_if_statement(
         emit_llvm_unreachable(output);
         return terminated_flow;
     }
+    session.state.thread_binding_order = initial_thread_binding_order;
+    session.state.task_binding_order = initial_task_binding_order;
+    merge_continuing_concurrency_bindings(
+        initial_thread_bindings,
+        initial_task_bindings,
+        continuing_concurrency_states,
+        session.state,
+        output
+    );
     return StatementFlow::falls_through;
 }
 

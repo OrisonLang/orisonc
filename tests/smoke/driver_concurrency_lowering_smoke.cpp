@@ -61,7 +61,7 @@ void assert_success_with_stdout_contains(
 }  // namespace
 
 auto main(int argc, char** argv) -> int {
-    assert(argc == 15);
+    assert(argc == 16);
     auto for_body_thread_fixture = std::filesystem::path(argv[1]);
     auto defer_body_thread_fixture = std::filesystem::path(argv[2]);
     auto while_repeat_body_thread_fixture = std::filesystem::path(argv[3]);
@@ -76,6 +76,7 @@ auto main(int argc, char** argv) -> int {
     auto nested_unit_cleanup_fixture = std::filesystem::path(argv[12]);
     auto nested_unit_guard_cleanup_fixture = std::filesystem::path(argv[13]);
     auto nested_unit_branch_cleanup_fixture = std::filesystem::path(argv[14]);
+    auto nested_unit_branch_handle_merge_fixture = std::filesystem::path(argv[15]);
     auto original_temp_root = std::filesystem::temp_directory_path();
     auto smoke_temp_root = original_temp_root /
         ("orison_driver_concurrency_lowering_smoke_" + std::to_string(static_cast<long long>(::getpid())));
@@ -515,6 +516,67 @@ auto main(int argc, char** argv) -> int {
     assert(nested_unit_branch_cleanup_run.exit_code == 0);
     assert(nested_unit_branch_cleanup_run.stdout_text.empty());
     assert(nested_unit_branch_cleanup_run.stderr_text.empty());
+
+    auto nested_unit_branch_handle_merge_ir = run_emit_llvm(
+        app,
+        nested_unit_branch_handle_merge_fixture
+    );
+    assert_success_with_stdout_contains(
+        nested_unit_branch_handle_merge_ir,
+        {
+            " = phi ptr [null, %if.then.1], [%worker, %worker.thread.spawn_ok.0]",
+            " = phi ptr [null, %if.then.1], [%pending, %pending.task.spawn_ok.0]",
+            " = phi ptr [null, %switch.case.1.0], [%worker, %switch.default.1]",
+            " = phi ptr [null, %switch.case.1.0], [%pending, %switch.default.1]",
+            "call void @__orison_thread_join(ptr %worker)",
+            "call void @__orison_task_await(ptr %pending)",
+        }
+    );
+    auto const& branch_handle_merge_ir = nested_unit_branch_handle_merge_ir.stdout_text;
+    auto if_worker_phi = branch_handle_merge_ir.find(
+        " = phi ptr [null, %if.then.1], [%worker, %worker.thread.spawn_ok.0]"
+    );
+    auto if_worker_cleanup = branch_handle_merge_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp",
+        if_worker_phi
+    );
+    auto if_pending_phi = branch_handle_merge_ir.find(
+        " = phi ptr [null, %if.then.1], [%pending, %pending.task.spawn_ok.0]"
+    );
+    auto if_pending_cleanup = branch_handle_merge_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp",
+        if_pending_phi
+    );
+    auto switch_worker_phi = branch_handle_merge_ir.find(
+        " = phi ptr [null, %switch.case.1.0], [%worker, %switch.default.1]"
+    );
+    auto switch_worker_cleanup = branch_handle_merge_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp",
+        switch_worker_phi
+    );
+    auto switch_pending_phi = branch_handle_merge_ir.find(
+        " = phi ptr [null, %switch.case.1.0], [%pending, %switch.default.1]"
+    );
+    auto switch_pending_cleanup = branch_handle_merge_ir.find(
+        "call void @__orison_concurrency_handle_destroy(ptr %tmp",
+        switch_pending_phi
+    );
+    assert(if_worker_phi != std::string::npos);
+    assert(if_worker_cleanup != std::string::npos);
+    assert(if_worker_phi < if_worker_cleanup);
+    assert(if_pending_phi != std::string::npos);
+    assert(if_pending_cleanup != std::string::npos);
+    assert(if_pending_phi < if_pending_cleanup);
+    assert(switch_worker_phi != std::string::npos);
+    assert(switch_worker_cleanup != std::string::npos);
+    assert(switch_worker_phi < switch_worker_cleanup);
+    assert(switch_pending_phi != std::string::npos);
+    assert(switch_pending_cleanup != std::string::npos);
+    assert(switch_pending_phi < switch_pending_cleanup);
+    auto branch_handle_merge_run = run_program(app, nested_unit_branch_handle_merge_fixture);
+    assert(branch_handle_merge_run.exit_code == 0);
+    assert(branch_handle_merge_run.stdout_text.empty());
+    assert(branch_handle_merge_run.stderr_text.empty());
 
     auto for_body_thread_ir = run_emit_llvm(app, for_body_thread_fixture);
     assert_success_with_stdout_contains(

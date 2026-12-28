@@ -24,6 +24,76 @@
 
 namespace orison::lowering {
 
+auto merge_continuing_concurrency_bindings(
+    std::unordered_map<std::string, ConcurrencyBinding> const& initial_thread_bindings,
+    std::unordered_map<std::string, ConcurrencyBinding> const& initial_task_bindings,
+    std::span<ContinuingConcurrencyBranchState const> branches,
+    FunctionLoweringState& state,
+    std::ostringstream& output
+) -> void {
+    auto merge_bindings = [&](auto const& initial_bindings,
+                              auto binding_map_for_branch,
+                              auto& merged_bindings) {
+        merged_bindings = initial_bindings;
+        for (auto& [name, merged_binding] : merged_bindings) {
+            auto incoming_bindings = std::vector<std::pair<ConcurrencyBinding const*, std::string_view>> {};
+            incoming_bindings.reserve(branches.size());
+            for (auto const& branch : branches) {
+                auto const& branch_bindings = binding_map_for_branch(branch);
+                auto binding = branch_bindings.find(name);
+                if (binding == branch_bindings.end()) {
+                    incoming_bindings.clear();
+                    break;
+                }
+                incoming_bindings.emplace_back(&binding->second, branch.exit_block);
+            }
+            if (incoming_bindings.empty()) {
+                continue;
+            }
+
+            auto const& first_binding = *incoming_bindings.front().first;
+            auto handles_match = std::ranges::all_of(
+                incoming_bindings,
+                [&](auto const& incoming) {
+                    return incoming.first->handle == first_binding.handle;
+                }
+            );
+            if (handles_match) {
+                merged_binding = first_binding;
+                continue;
+            }
+
+            auto merged_handle = next_llvm_temporary_name(state.next_temporary_index);
+            output << "  " << merged_handle << " = phi ptr ";
+            for (auto index = std::size_t {0}; index < incoming_bindings.size(); ++index) {
+                if (index > 0) {
+                    output << ", ";
+                }
+                output << "[" << incoming_bindings[index].first->handle << ", %"
+                       << incoming_bindings[index].second << "]";
+            }
+            output << "\n";
+            merged_binding.handle = std::move(merged_handle);
+            merged_binding.handle_destroyed = false;
+        }
+    };
+
+    merge_bindings(
+        initial_thread_bindings,
+        [](ContinuingConcurrencyBranchState const& branch) -> auto const& {
+            return branch.thread_bindings;
+        },
+        state.thread_bindings
+    );
+    merge_bindings(
+        initial_task_bindings,
+        [](ContinuingConcurrencyBranchState const& branch) -> auto const& {
+            return branch.task_bindings;
+        },
+        state.task_bindings
+    );
+}
+
 namespace {
 
 auto thread_body_result_expression(
