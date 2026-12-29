@@ -1128,6 +1128,26 @@ auto main(int argc, char** argv) -> int {
     assert(abandon_ir.find("if.then.6:\n" + cleanup + "  br label %repeat.exit.1") != std::string::npos);
     assert(abandon_ir.find("if.merge.6:\n" + cleanup + backedge) != std::string::npos);
     assert(abandon_ir.find("call void @__orison_thread_join(", abandon_ir.find("repeat.exit.1:")) != std::string::npos);
+
+    auto while_start = loop_carried_ir.find("define i32 @abandon_on_while_exit(");
+    assert(while_start != std::string::npos);
+    auto while_end = loop_carried_ir.find("\n}", while_start);
+    assert(while_end != std::string::npos);
+    auto while_ir = loop_carried_ir.substr(while_start, while_end - while_start);
+    auto const while_backedge_text = "  store ptr %tmp5, ptr %tmp1\n  br label %while.condition.1";
+    assert(while_ir.find("if.then.4:\n  call void @__orison_concurrency_handle_destroy(ptr %tmp5)\n" +
+                         cleanup + "  ret i32 9") != std::string::npos);
+    assert(while_ir.find("if.then.5:\n" + cleanup + while_backedge_text) != std::string::npos);
+    assert(while_ir.find("if.then.6:\n" + cleanup + "  br label %while.exit.1") != std::string::npos);
+    assert(while_ir.find("if.merge.6:\n" + cleanup + while_backedge_text) != std::string::npos);
+    assert(while_ir.find(
+        "while.exit.1:\n"
+        "  %tmp17 = phi ptr [%tmp2, %while.condition.1], [%tmp5, %if.then.6]\n"
+        "  call void @__orison_thread_join(ptr %tmp17)\n"
+        "  %tmp18 = load i32, ptr %survivor.thread.result\n"
+        "  call void @__orison_concurrency_handle_destroy(ptr %tmp17)"
+    ) != std::string::npos);
+
     auto outer_thunk = loop_carried_ir.find("define private void @__orison_thread_thunk.nested_worker_result.");
     assert(outer_thunk != std::string::npos);
     auto thunk_entry = loop_carried_ir.find("entry:\n  %tmp1 = alloca ptr\n", outer_thunk);
