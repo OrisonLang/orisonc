@@ -93,9 +93,11 @@ describes current lowering, not a new language rule.
   their type, signedness and range. Leave calls, variable reads, potentially
   trapping expressions and cleanup-bearing elements on the existing path.
 
-The integer control uses an explicit Int64 accumulator. With `var sum = 0`
-the assignment reported an i64 value where i32 was expected. Resolve this
-inference mismatch before relying on the default integer type for indexing.
+The integer control now uses `var sum = 0` in an Int32 function. Lowering
+matches semantic analysis: a bare integer initializer for an unannotated
+`let` or `var` binds as Int64, independent of the function result. The
+fixture checks signed comparison and an explicit UInt32 binding as well.
+Direct literal iteration remains unrolled.
 
 ### Pilot comparison (2026-12-28)
 

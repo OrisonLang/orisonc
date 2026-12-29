@@ -2979,6 +2979,17 @@ auto lower_dynamic_array_push_statement(
     return true;
 }
 
+auto binding_source_type(syntax::StatementSyntax const& statement) -> std::optional<std::string> {
+    if (!statement.annotated_type.name.empty()) {
+        return render_source_type_name(statement.annotated_type);
+    }
+    // A standalone integer initializer has no context from the enclosing return type.
+    if (statement.expression.kind == syntax::ExpressionKind::integer_literal) {
+        return "Int64";
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 auto value_expression_for(
@@ -3036,9 +3047,8 @@ auto lower_let_statement(
         .type = std::string(expected_llvm_type),
         .signedness = expected_signedness,
     };
-    auto annotated_source_type_name = std::optional<std::string> {};
-    if (!statement.annotated_type.name.empty()) {
-        annotated_source_type_name = render_source_type_name(statement.annotated_type);
+    auto annotated_source_type_name = binding_source_type(statement);
+    if (annotated_source_type_name) {
         auto annotated_type = lowered_type_for_source_type_name(*annotated_source_type_name, context.lowering);
         if (!annotated_type.has_value() || annotated_type->type == "void") {
             if (auto choice_diagnostic = unsupported_choice_abi_diagnostic(
@@ -3174,9 +3184,8 @@ auto lower_let_statement(
         session,
         output
     );
-    if (!statement.annotated_type.name.empty()) {
-        session.state.source_type_names[statement.name] =
-            render_source_type_name(statement.annotated_type);
+    if (annotated_source_type_name) {
+        session.state.source_type_names[statement.name] = *annotated_source_type_name;
     } else if (auto inferred_source_type =
                    source_type_name_for_initializer(
                        statement.expression,
@@ -3220,9 +3229,8 @@ auto lower_var_statement(
         .type = std::string(fallback_llvm_type),
         .signedness = fallback_signedness,
     };
-    auto annotated_source_type_name = std::optional<std::string> {};
-    if (!statement.annotated_type.name.empty()) {
-        annotated_source_type_name = render_source_type_name(statement.annotated_type);
+    auto annotated_source_type_name = binding_source_type(statement);
+    if (annotated_source_type_name) {
         auto annotated_type = lowered_type_for_source_type_name(*annotated_source_type_name, context.lowering);
         if (!annotated_type.has_value() || annotated_type->type == "void") {
             if (auto choice_diagnostic = unsupported_choice_abi_diagnostic(
@@ -3317,9 +3325,8 @@ auto lower_var_statement(
         .type = std::move(type),
         .storage = std::move(storage),
     };
-    if (!statement.annotated_type.name.empty()) {
-        session.state.source_type_names[statement.name] =
-            render_source_type_name(statement.annotated_type);
+    if (annotated_source_type_name) {
+        session.state.source_type_names[statement.name] = *annotated_source_type_name;
     } else if (auto inferred_source_type =
                    source_type_name_for_initializer(
                        statement.expression,

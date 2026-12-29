@@ -4489,6 +4489,10 @@ auto main(int argc, char** argv) -> int {
     auto computed_output = read_successful_command_output(executable.string() + " run " + computed_for.string());
     assert(computed_output == "ones\ntwos\nones\n");
     auto literal_order = fixtures / "array_literal_iteration_order.or";
+    auto literal_ir = read_successful_command_output(executable.string() + " --emit-llvm " + literal_order.string());
+    assert_contains(literal_ir, "%sum.addr = alloca i64");
+    assert_contains(literal_ir, "icmp sle i64 %limit,");
+    assert_contains(literal_ir, "%narrow.addr = alloca i32");
     auto literal_output = read_successful_command_output(executable.string() + " run " + literal_order.string());
     assert(literal_output == "first\nbody\nfirst\n");
     assert_emit_llvm_success(executable, generic_record_literal_path);
