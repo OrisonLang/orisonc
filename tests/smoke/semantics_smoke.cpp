@@ -16433,6 +16433,54 @@ int main() {
         assert(!analyze_orison_fixture(path).has_errors());
     }
 
+    {
+        auto path = smoke_temp_root / "borrowed_projection.or";
+        auto const prefix = std::string {
+            "package demo.projection\n"
+            "record Buffer\n"
+            "    data: DynamicArray<UInt32>\n"
+            "record Group\n"
+            "    items: Array<Buffer, 2>\n"
+            "    itemsCount: UInt32\n"
+            "record Holder\n"
+            "    first: Group\n"
+            "    second: Group\n"
+            "function read(input: Holder, other: Holder) -> UInt32\n"
+            "    var holder = input\n"
+            "    for item in holder.first.items\n"
+        };
+        for (auto write : {"holder = other", "holder.first = other.first",
+                           "holder.first.items = other.first.items",
+                           "holder.first.items[0].data[0] = 1 as UInt32"}) {
+            std::ofstream(path) << prefix << "        " << write << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 13,
+                                     "cannot modify borrowed loop source 'holder.first.items'");
+        }
+        for (auto move : {"holder", "holder.first", "holder.first.items", "holder.first.items[0].data"}) {
+            std::ofstream(path) << prefix << "        let moved = " << move << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 13,
+                                     "cannot transfer borrowed loop source 'holder.first.items' or its owned fields");
+        }
+        std::ofstream(path) << prefix << "        for inner in holder.second.items\n"
+                                         "            holder.second = other.second\n"
+                                         "        holder.first = other.first\n    0 as UInt32\n";
+        auto nested = analyze_orison_fixture(path);
+        assert(nested.entries().size() == 2);
+        assert(nested.entries()[0].message == "cannot modify borrowed loop source 'holder.second.items'");
+        assert(nested.entries()[1].message == "cannot modify borrowed loop source 'holder.first.items'");
+        std::ofstream(path) << prefix << "        let worker = thread\n"
+                                         "            holder.first.items[0].data[0]\n    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 14,
+                                 "cannot capture borrowed loop source 'holder.first.items'");
+        std::ofstream(path) << prefix << "        for inner in holder.first.items\n"
+                                         "            holder.first.itemsCount = inner.data[0]\n"
+                                         "        holder.second.items[0].data[0] = holder.first.items[1].data[0]\n"
+                                         "        break\n"
+                                         "    holder = other\n"
+                                         "    holder.first.itemsCount\n";
+        assert(!analyze_orison_fixture(path).has_errors());
+    }
+
     test_integer_unary_plus_type_success();
     test_valid_unary_operand_types_success();
     test_ordered_boolean_comparison_failure();

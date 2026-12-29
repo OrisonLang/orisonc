@@ -174,7 +174,7 @@ private:
         bool receiver_binding = false;
         bool parameter_binding = false;
         bool module_constant = false;
-        bool borrowed_iteration_source = false;
+        std::vector<std::string> borrowed_iteration_sources;
         std::size_t scope_depth = 0;
         std::size_t declaration_line = 0;
     };
@@ -7397,7 +7397,7 @@ private:
             auto assignment_target_is_writable = true;
             if (statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 auto const* binding = find_binding(statement.assignment_target.text);
-                if (binding && (binding->borrowed_iteration_source ||
+                if (binding && (!binding->borrowed_iteration_sources.empty() ||
                                 binding->value_origin == ValueOriginKind::borrowed_iteration_item)) {
                     assignment_target_is_writable = false;
                 } else if (binding != nullptr && !binding->mutable_binding) {
@@ -7612,7 +7612,11 @@ private:
         }
 
         if (statement.kind == syntax::StatementKind::for_statement) {
-            auto const named = statement.expression.kind == syntax::ExpressionKind::name;
+            auto const* root = &statement.expression;
+            while (root->kind == syntax::ExpressionKind::member_access && root->left) {
+                root = root->left.get();
+            }
+            auto const named = root->kind == syntax::ExpressionKind::name;
             analyze_expression(statement.expression, in_async_function, false,
                                named ? ItemUse::iteration : ItemUse::value);
             auto iterable_type = resolve_type_alias_target_name(infer_expression_type_name(statement.expression));
@@ -7626,8 +7630,8 @@ private:
 
             // The baseline preserves any outer borrow and restores it at the loop merge.
             if (borrowed && named) {
-                if (auto* source = find_scoped_binding(statement.expression.text)) {
-                    source->borrowed_iteration_source = true;
+                if (auto* source = find_scoped_binding(root->text)) {
+                    source->borrowed_iteration_sources.push_back(iteration_path(statement.expression));
                 }
             }
             push_scope();
@@ -7782,11 +7786,27 @@ private:
 
     enum class ItemUse { value, scalar_read, write, address, iteration };
 
+    // An index selects storage within the array, not a disjoint record field.
+    static auto iteration_path(syntax::ExpressionSyntax const& expression) -> std::string {
+        auto* node = &expression;
+        std::string suffix;
+        while (node->left) {
+            if (node->kind == syntax::ExpressionKind::member_access) {
+                suffix = "." + node->text + suffix;
+            } else {
+                suffix.clear();
+            }
+            node = node->left.get();
+        }
+        return node->text + suffix;
+    }
+
     void analyze_expression(
         syntax::ExpressionSyntax const& expression,
         bool in_async_function,
         bool allow_thread_value_name = false,
-        ItemUse use = ItemUse::value
+        ItemUse use = ItemUse::value,
+        syntax::ExpressionSyntax const* projection = nullptr
     ) {
         if (expression.kind == syntax::ExpressionKind::cast) {
             auto cast_target = parse_rendered_type_name(expression.text);
@@ -7849,19 +7869,29 @@ private:
                 diagnostics_.error(expression.line, "receiver 'this' is only valid inside implements or extend methods");
             }
             auto const* binding = find_binding(expression.text);
-            if (binding && (binding->borrowed_iteration_source ||
+            if (binding && (!binding->borrowed_iteration_sources.empty() ||
                             binding->value_origin == ValueOriginKind::borrowed_iteration_item)) {
-                auto item = (binding->borrowed_iteration_source ? "borrowed loop source '" : "borrowed loop item '") +
-                            expression.text + "'";
-                if (!capture_contexts_.empty() && binding->scope_depth < capture_contexts_.back().scope_depth) {
-                    diagnostics_.error(expression.line, "cannot capture " + item);
-                } else if (use == ItemUse::write) {
-                    diagnostics_.error(expression.line, "cannot modify " + item);
-                } else if (use == ItemUse::address) {
-                    diagnostics_.error(expression.line, "cannot take the address of " + item);
-                } else if (use != ItemUse::scalar_read &&
-                           !(binding->borrowed_iteration_source && use == ItemUse::iteration)) {
-                    diagnostics_.error(expression.line, "cannot transfer " + item + " or its owned fields");
+                auto const capture = !capture_contexts_.empty() &&
+                    binding->scope_depth < capture_contexts_.back().scope_depth;
+                auto const path = projection ? iteration_path(*projection) : expression.text;
+                auto const& sources = binding->borrowed_iteration_sources;
+                auto source = std::ranges::find_if(sources, [&](auto const& active) {
+                    return capture || active == path || active.starts_with(path + ".") ||
+                           path.starts_with(active + ".");
+                });
+                if (source != sources.end() || binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
+                    auto item = source != sources.end() ? "borrowed loop source '" + *source + "'" :
+                                                          "borrowed loop item '" + expression.text + "'";
+                    if (capture) {
+                        diagnostics_.error(expression.line, "cannot capture " + item);
+                    } else if (use == ItemUse::write) {
+                        diagnostics_.error(expression.line, "cannot modify " + item);
+                    } else if (use == ItemUse::address) {
+                        diagnostics_.error(expression.line, "cannot take the address of " + item);
+                    } else if (use != ItemUse::scalar_read &&
+                               !(use == ItemUse::iteration && source != sources.end() && path == *source)) {
+                        diagnostics_.error(expression.line, "cannot transfer " + item + " or its owned fields");
+                    }
                 }
             }
             if (!allow_thread_value_name && binding != nullptr && binding->value_origin == ValueOriginKind::thread) {
@@ -7969,14 +7999,17 @@ private:
                 allow_thread_value_name || (expression.kind == syntax::ExpressionKind::unary && expression.text == "await");
             // Only the projection base inherits the access. Index operands are independent reads.
             auto base_use = ItemUse::value;
+            syntax::ExpressionSyntax const* base_projection = nullptr;
             if (expression.kind == syntax::ExpressionKind::member_access ||
                 expression.kind == syntax::ExpressionKind::index_access) {
+                base_projection = projection ? projection : &expression;
                 base_use = use;
                 if (use == ItemUse::value && is_primitive_scalar_type_name(infer_expression_type_name(expression))) {
                     base_use = ItemUse::scalar_read;
                 }
             }
-            analyze_expression(*expression.left, in_async_function, left_allows_thread_value_name, base_use);
+            analyze_expression(*expression.left, in_async_function, left_allows_thread_value_name,
+                               base_use, base_projection);
         }
 
         if (expression.right) {
@@ -8534,7 +8567,7 @@ private:
                 .capture_kind = capture_kind,
             });
         }
-        if (crossing_contexts.empty() || binding->borrowed_iteration_source ||
+        if (crossing_contexts.empty() || !binding->borrowed_iteration_sources.empty() ||
             binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
             return;
         }
