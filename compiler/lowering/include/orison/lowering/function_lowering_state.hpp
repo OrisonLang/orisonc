@@ -82,6 +82,7 @@ struct ActiveOwnedLocal {
 };
 
 struct LoopWorkerStorage {
+    std::size_t ordinal = 0;
     std::string environment;
     std::string result = "null";
 };

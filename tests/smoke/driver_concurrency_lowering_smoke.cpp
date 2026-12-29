@@ -1073,6 +1073,22 @@ auto main(int argc, char** argv) -> int {
         assert(ir.find("call void @__orison_task_await(ptr %pending)", loop) != std::string::npos);
         assert(ir.find("call void @__orison_thread_join(ptr %worker)", loop) != std::string::npos);
         if (fixed) {
+            for (auto const* kind : {"task_thunk", "task_cleanup", "thread_thunk", "thread_cleanup"}) {
+                auto prefix = std::string {"@__orison_"} + kind + ".fixed_for_workers.";
+                auto definition = "define private void " + prefix;
+                auto first = loop_carried_ir.find(definition);
+                assert(first != std::string::npos);
+                assert(loop_carried_ir.find(definition, first + 1) == std::string::npos);
+                auto symbol_start = loop_carried_ir.find(prefix, first);
+                auto symbol_end = loop_carried_ir.find('(', symbol_start);
+                assert(symbol_end != std::string::npos);
+                auto symbol = loop_carried_ir.substr(symbol_start, symbol_end - symbol_start);
+                auto references = 0;
+                for (auto pos = ir.find(symbol); pos != std::string::npos; pos = ir.find(symbol, pos + symbol.size())) {
+                    ++references;
+                }
+                assert(references == 3);
+            }
             for (auto const* prefix : {"%pending.task", "%worker.thread"}) {
                 auto const site = std::string {prefix};
                 assert(ir.find(site + ".env.") == std::string::npos);

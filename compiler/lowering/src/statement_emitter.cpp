@@ -931,10 +931,19 @@ auto lower_thread_let_statement(
         return false;
     }
 
+    // Unrolling revisits one source site in the same function specialization.
+    auto& state = session.state;
+    auto const reuse_storage = state.loop_cleanup_statement == &statement;
+    auto local_storage = LoopWorkerStorage {};
+    auto& storage = reuse_storage ? state.loop_worker_storage[&statement] : local_storage;
+    auto const first_emission = storage.environment.empty();
+    if (first_emission) {
+        storage.ordinal = state.next_concurrency_ordinal++;
+    }
     auto plan = plan_concurrency_expression(
         statement.expression,
         session.enclosing_symbol_name,
-        session.state.next_concurrency_ordinal++,
+        storage.ordinal,
         context,
         session.state,
         *session.semantics
@@ -946,26 +955,28 @@ auto lower_thread_let_statement(
         );
         return false;
     }
-    apply_drop_cleanup_authorization_options(plan->cleanup.owned_cleanup, context.options);
-
-    auto thunk_definition = emit_concurrency_entry_thunk(
-        *plan,
-        statement.expression,
-        context,
-        session,
-        diagnostics
-    );
-    if (!thunk_definition.has_value()) {
-        return false;
+    if (first_emission) {
+        apply_drop_cleanup_authorization_options(plan->cleanup.owned_cleanup, context.options);
+        auto thunk_definition = emit_concurrency_entry_thunk(
+            *plan,
+            statement.expression,
+            context,
+            session,
+            diagnostics
+        );
+        if (!thunk_definition.has_value()) {
+            return false;
+        }
+        queue_concurrency_function_definitions(
+            *plan,
+            std::move(*thunk_definition),
+            emit_concurrency_cleanup_thunk(*plan),
+            statement.line,
+            state
+        );
     }
-    auto cleanup_definition = emit_concurrency_cleanup_thunk(*plan);
 
     auto const binding_prefix = statement.name + "." + std::string(expression_name);
-    // Unrolled iterations revisit the same statement after the previous worker has finished.
-    auto const reuse_storage = session.state.loop_cleanup_statement == &statement;
-    auto& state = session.state;
-    auto local_storage = LoopWorkerStorage {};
-    auto& storage = reuse_storage ? state.loop_worker_storage[&statement] : local_storage;
     auto allocate_storage = [&](std::string const& suffix, std::string const& type) {
         auto name = next_llvm_local_value_name(binding_prefix + suffix, state.local_name_counts);
         auto allocation = "  " + name + " = alloca " + type + "\n";
@@ -976,7 +987,7 @@ auto lower_thread_let_statement(
         }
         return name;
     };
-    if (storage.environment.empty()) {
+    if (first_emission) {
         storage.environment = allocate_storage(".env", plan->environment_layout.llvm_type);
     }
     auto capture_store_result = emit_concurrency_capture_environment_stores(
@@ -1000,7 +1011,7 @@ auto lower_thread_let_statement(
         return false;
     }
 
-    if (plan->result_type.type != "void" && storage.result == "null") {
+    if (first_emission && plan->result_type.type != "void") {
         storage.result = allocate_storage(".result", plan->result_storage.llvm_type);
     }
     auto handle_name = next_llvm_local_value_name(statement.name, session.state.local_name_counts);
@@ -1025,13 +1036,6 @@ auto lower_thread_let_statement(
         storage.result,
         plan->result_type,
         plan->result_source_type_name,
-        statement.line,
-        session.state
-    );
-    queue_concurrency_function_definitions(
-        *plan,
-        std::move(*thunk_definition),
-        std::move(cleanup_definition),
         statement.line,
         session.state
     );
