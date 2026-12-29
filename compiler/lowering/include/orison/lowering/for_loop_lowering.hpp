@@ -1604,12 +1604,12 @@ auto lower_fixed_array_for_statement(
         return StatementFlow::failed;
     }
 
-    // Mutable arrays need the original value snapshot, not live reads from their storage.
     constexpr auto runtime_iteration_threshold = std::size_t {64};
     auto const& name = statement.expression.text;
+    auto const mutable_array = session.state.mutable_bindings.contains(name);
     if (array_type->length >= runtime_iteration_threshold &&
         statement.expression.kind == syntax::ExpressionKind::name &&
-        session.state.immutable_bindings.contains(name) && !session.state.mutable_bindings.contains(name) &&
+        (mutable_array || session.state.immutable_bindings.contains(name)) &&
         element_type->type != "void" &&
         (llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type ||
          ((context.lowering.records.contains(*element_source_type_name) ||
@@ -1619,6 +1619,16 @@ auto lower_fixed_array_for_statement(
           is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)))) {
         if (auto storage = aggregate_storage_for_name(name, session.state)) {
             auto prefix = "%" + name + ".fixed_for" + std::to_string(session.state.next_temporary_index++);
+            if (mutable_array) {
+                // Reuse the slot, but capture the current array on every entry to this loop.
+                auto snapshot = prefix + ".snapshot";
+                session.state.function_entry_allocations.push_back(
+                    "  " + snapshot + " = alloca " + iterable_type->type + "\n"
+                );
+                output << "  " << prefix << ".initial = load " << iterable_type->type << ", ptr " << *storage << "\n";
+                output << "  store " << iterable_type->type << " " << prefix << ".initial, ptr " << snapshot << "\n";
+                storage = std::move(snapshot);
+            }
             auto item_storage = std::optional<std::string> {};
             if (is_aggregate_llvm_type(element_type->type)) {
                 // Preserve the by-value item without allocating on every backedge.

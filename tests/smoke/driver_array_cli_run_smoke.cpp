@@ -4421,8 +4421,14 @@ auto main(int argc, char** argv) -> int {
     auto runtime_for = fixtures / "fixed_array_runtime_for.or";
     auto runtime_ir = read_successful_command_output(executable.string() + " --emit-llvm " + runtime_for.string());
     assert_contains(runtime_ir, "extractvalue [63 x i32] %items, 62");
-    assert_contains(runtime_ir, "extractvalue [64 x i32]");
-    assert_excludes(runtime_ir, "%buffer.fixed_for");
+    assert_excludes(runtime_ir, "extractvalue [64 x i32]");
+    auto snapshot_slot = runtime_ir.find(".snapshot = alloca [64 x i32]");
+    auto outer_loop = runtime_ir.find("while.condition.");
+    auto snapshot_load = runtime_ir.find(".initial = load [64 x i32], ptr %buffer.addr");
+    assert(snapshot_slot < outer_loop && outer_loop < snapshot_load && snapshot_load != std::string::npos);
+    assert_contains(runtime_ir, ".snapshot\n  br label %for.condition.");
+    assert_contains(runtime_ir, ".snapshot, i64 %buffer.fixed_for");
+    assert_excludes(runtime_ir, "getelementptr i32, ptr %buffer.addr, i64 %buffer.fixed_for");
     assert_excludes(runtime_ir, "extractvalue [1024 x i32]");
     assert_contains(runtime_ir, "getelementptr i32, ptr %values.addr, i64 %values.fixed_for");
     assert_contains(runtime_ir, "getelementptr i32, ptr %items.addr, i64 %items.fixed_for");
@@ -4469,6 +4475,8 @@ auto main(int argc, char** argv) -> int {
     assert_contains(nested_ir, "store [64 x i32] %rows.fixed_for");
     assert_contains(nested_ir, ".item.addr, i64 %row.fixed_for");
     assert_excludes(nested_ir, "extractvalue [64 x [64 x i32]]");
+    assert_contains(nested_ir, ".initial = load [64 x [64 x i32]], ptr %matrix.addr");
+    assert_contains(nested_ir, ".snapshot, i64 %matrix.fixed_for");
     assert_contains(nested_ir, "extractvalue [64 x [2 x { ptr, i64, i64 }]] %buffers, 63");
     assert_excludes(nested_ir, "%buffers.fixed_for");
     assert_run_success(executable, nested_for);
