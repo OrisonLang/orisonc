@@ -129,7 +129,48 @@ async function abandon_on_while_exit(limit: UInt32, early: Bool) -> UInt32
             break
     survivor.join() + iteration
 
+async function fixed_for_workers() -> UInt32
+    let items: Array<UInt32, 3> = [1, 2, 3]
+    var total = 0 as UInt32
+    for item in items
+        let snapshot = item
+        let pending = task
+            snapshot + 1 as UInt32
+        let worker = thread
+            snapshot
+        if item == 2 as UInt32
+            continue
+        let value = await pending
+        let joined = worker.join()
+        total = total + value + joined
+    total
+
+async function dynamic_for_workers() -> UInt32
+    var items: DynamicArray<UInt32> = DynamicArray()
+    items.push(1 as UInt32)
+    items.push(2 as UInt32)
+    items.push(3 as UInt32)
+    var total = 0 as UInt32
+    for item in items
+        let snapshot = item
+        let pending = task
+            snapshot + 1 as UInt32
+        let worker = thread
+            snapshot
+        if item == 1 as UInt32
+            continue
+        if item == 3 as UInt32
+            break
+        let value = await pending
+        let joined = worker.join()
+        total = total + value + joined
+    total
+
 async function main() -> Int32
+    if fixed_for_workers() != 10 as UInt32
+        return 10
+    if dynamic_for_workers() != 5 as UInt32
+        return 11
     if abandon_on_while_exit(0 as UInt32, false) != 17 as UInt32
         return 6
     if abandon_on_while_exit(2 as UInt32, false) != 19 as UInt32

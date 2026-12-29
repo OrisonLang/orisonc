@@ -7608,11 +7608,17 @@ private:
 
         if (statement.kind == syntax::StatementKind::for_statement) {
             analyze_expression(statement.expression, in_async_function);
+            auto iterable_type = resolve_type_alias_target_name(infer_expression_type_name(statement.expression));
+            auto element_type = iterable_type ? container_element_type_name(*iterable_type) : std::string {};
+            // Only scalar copies have an established iteration ownership model here.
+            if (!is_primitive_scalar_type_name(element_type)) {
+                element_type.clear();
+            }
             auto baseline_scope = snapshot_scope_stack();
 
             restore_scope_stack(baseline_scope);
             push_scope();
-            declare_binding(statement.name, {}, true);
+            declare_binding(statement.name, std::move(element_type), true);
             ++loop_depth_;
             for (auto const& nested_statement : statement.nested_statements) {
                 analyze_statement(nested_statement, in_async_function);

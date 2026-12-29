@@ -15210,6 +15210,32 @@ void test_nested_concurrency_body_returns_use_nearest_result_type_success() {
     assert_fixture_success(path);
 }
 
+void test_for_worker_capture() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_for_worker_capture.or";
+    write_concurrency_fixture(path, "demo.iteration", {
+        "async function consume(items: Array<UInt32, 3>) -> Unit",
+        "    for item in items",
+        "        let snapshot = item",
+        "        let pending = task",
+        "            snapshot",
+        "    unit",
+    });
+    auto analysis = analyze_orison_fixture(path);
+    assert(!analysis.has_errors());
+    assert(analysis.concurrency_captures.size() == 1);
+    assert(analysis.concurrency_captures.front().name == "snapshot");
+    assert(analysis.concurrency_captures.front().type_name == "UInt32");
+
+    write_concurrency_fixture(path, "demo.iteration", {
+        "function consume(items: Array<UInt32, 3>) -> Unit",
+        "    for item in items",
+        "        let worker = thread",
+        "            item",
+        "    unit",
+    });
+    assert_mutable_capture_diagnostic(path, 5, "item");
+}
+
 void test_task_capture_mutable_outer_local_failure() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_task_capture_mutable_failure.or";
     write_concurrency_fixture(
@@ -17109,6 +17135,7 @@ int main() {
     test_thread_body_return_uses_result_type_success();
     test_task_body_return_result_type_mismatch_failure();
     test_nested_concurrency_body_returns_use_nearest_result_type_success();
+    test_for_worker_capture();
     test_task_capture_mutable_outer_local_failure();
     test_thread_capture_mutable_outer_local_failure();
     test_thread_capture_receiver_this_failure();

@@ -1056,6 +1056,36 @@ auto main(int argc, char** argv) -> int {
         }
     );
     auto const& loop_carried_ir = loop_carried_handle_state_ir.stdout_text;
+    for (auto const* symbol : {"fixed_for_workers", "dynamic_for_workers"}) {
+        auto start = loop_carried_ir.find(std::string {"define i32 @"} + symbol + "(");
+        assert(start != std::string::npos);
+        auto end = loop_carried_ir.find("\n}", start);
+        assert(end != std::string::npos);
+        auto ir = loop_carried_ir.substr(start, end - start);
+        auto fixed = std::string_view {symbol} == "fixed_for_workers";
+        auto loop = ir.find(fixed ? "for.iteration.0.0:" : "for.condition.3:");
+        assert(loop != std::string::npos);
+        assert(ir.find("%pending.task.env = alloca { i32 }") < loop);
+        assert(ir.find("%worker.thread.env = alloca { i32 }") < loop);
+        assert(ir.find("%pending.task.result = alloca i32") < loop);
+        assert(ir.find("%worker.thread.result = alloca i32") < loop);
+        assert(ir.find("alloca ", loop) == std::string::npos);
+        assert(ir.find("call void @__orison_task_await(ptr %pending)", loop) != std::string::npos);
+        assert(ir.find("call void @__orison_thread_join(ptr %worker)", loop) != std::string::npos);
+        if (fixed) {
+            assert(ir.find("  call void @__orison_concurrency_handle_destroy(ptr %worker.1)\n"
+                           "  call void @__orison_concurrency_handle_destroy(ptr %pending.1)\n"
+                           "  br label %for.iteration.0.2") != std::string::npos);
+        } else {
+            auto const cleanup_edge = std::string {
+                "  call void @__orison_concurrency_handle_destroy(ptr %worker)\n"
+                "  call void @__orison_concurrency_handle_destroy(ptr %pending)\n"
+                "  br label %for."
+            };
+            assert(ir.find(cleanup_edge + "continue.3") != std::string::npos);
+            assert(ir.find(cleanup_edge + "exit.3") != std::string::npos);
+        }
+    }
     auto while_sum_start = loop_carried_ir.find("define i32 @while_spawn_sum()");
     assert(while_sum_start != std::string::npos);
     auto while_sum_end = loop_carried_ir.find("\n}", while_sum_start);
