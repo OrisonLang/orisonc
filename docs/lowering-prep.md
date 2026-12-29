@@ -39,8 +39,8 @@ or nested fixed arrays that need no cleanup.
 The loop checks the unsigned index against the constant length. Immutable bindings
 use existing storage. Mutable bindings use one array-sized stack slot per loop,
 allocated at function entry and refreshed before each traversal. Writes still
-target the original array. Smaller arrays, direct array literals and
-cleanup-bearing elements retain unrolling.
+target the original array. Smaller arrays and cleanup-bearing elements retain
+unrolling. Direct literals have a separate constant-only path below.
 
 Computed expressions use the same stack space as mutable snapshots. Evaluate the
 expression once per traversal and store the result before the first index check.
@@ -82,16 +82,17 @@ The grammar permits an array literal as the iterable. The spec and tour do not
 state when each element expression runs relative to the body. The following
 describes current lowering, not a new language rule.
 
-- `lower_array_literal_for_statement` infers the common type up front but emits
-  each element in its own iteration block. A continue advances to the next
+- For nonconstant literals, `lower_array_literal_for_statement` infers the common
+  type up front but emits each element in its own block. A continue advances to the next
   expression. A break or return skips all remaining expressions.
 - `array_literal_iteration_order.or` checks that a later read observes a body
   write, unvisited calls produce no output, and the integers 1 through 64 sum
   to 2,080. An eager snapshot of the mixed literal would fail these checks.
-- Keep direct literals unrolled for now. A first indexed implementation could
-  use constant storage for 64 or more uniform integer literals after checking
-  their type, signedness and range. Leave calls, variable reads, potentially
-  trapping expressions and cleanup-bearing elements on the existing path.
+- At 64 or more elements, uniform integer literals that fit the inferred width
+  and signedness use a private LLVM constant and one indexed loop body. This
+  requires no stack copy. A direct integer cast or signed negation of a literal
+  can qualify. If any element fails the check, the entire loop keeps the
+  existing per-element path. No calls, variable reads or arithmetic are hoisted.
 
 The integer control now uses `var sum = 0` in an Int32 function. Lowering
 matches semantic analysis: a bare integer initializer for an unannotated
@@ -99,7 +100,8 @@ matches semantic analysis: a bare integer initializer for an unannotated
 fixture also checks arithmetic inside comparisons. A bare integer on either
 side of a binary operation adopts the other integer operand's width and
 signedness. `limit - 2082 >= 0` uses signed i64 and `4 < 2 + narrow` uses
-unsigned i32. Direct literal iteration remains unrolled.
+unsigned i32. The fixture also checks the 63-element fallback, binary and
+hexadecimal constants, and continue and break in the indexed unsigned loop.
 
 ### Pilot comparison (2026-12-28)
 

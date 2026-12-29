@@ -190,6 +190,29 @@ auto context() -> orison::lowering::LoweringContext {
 int main() {
     auto lowering = context();
 
+    auto literals = std::vector<orison::syntax::ExpressionSyntax>(1);
+    auto& literal = literals.front();
+    literal.kind = orison::syntax::ExpressionKind::integer_literal;
+    literal.text = "127";
+    auto signed_byte = orison::lowering::LoweredType {"i8", orison::lowering::IntegerSignedness::signed_integer};
+    auto byte = orison::lowering::LoweredType {"i8", orison::lowering::IntegerSignedness::unsigned_integer};
+    using orison::lowering::integer_literal_array_initializer;
+    assert(integer_literal_array_initializer(literals, signed_byte) == "[1 x i8] [i8 127]");
+    literal.text = "0xff";
+    assert(!integer_literal_array_initializer(literals, signed_byte));
+    assert(integer_literal_array_initializer(literals, byte) == "[1 x i8] [i8 255]");
+    literal.text = "256";
+    assert(!integer_literal_array_initializer(literals, byte));
+    literal.kind = orison::syntax::ExpressionKind::unary;
+    literal.text = "-";
+    literal.left = std::make_unique<orison::syntax::ExpressionSyntax>();
+    literal.left->kind = orison::syntax::ExpressionKind::integer_literal;
+    literal.left->text = "128";
+    assert(integer_literal_array_initializer(literals, signed_byte) == "[1 x i8] [i8 -128]");
+    assert(!integer_literal_array_initializer(literals, byte));
+    literal.left->text = "129";
+    assert(!integer_literal_array_initializer(literals, signed_byte));
+
     auto target = member(index(member(name("shelf"), "buckets"), "1"), "values");
     auto path = orison::lowering::collect_aggregate_path(target);
     assert(path.base_expression != nullptr);

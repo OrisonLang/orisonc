@@ -38,6 +38,13 @@
 
 namespace orison::lowering {
 
+inline constexpr std::size_t fixed_array_iteration_threshold = 64;
+
+auto integer_literal_array_initializer(
+    std::vector<syntax::ExpressionSyntax> const& elements,
+    LoweredType const& type
+) -> std::optional<std::string>;
+
 struct ForLoopBlockPlan {
     std::string exit_block;
     std::vector<std::string> iteration_blocks;
@@ -1604,11 +1611,10 @@ auto lower_fixed_array_for_statement(
         return StatementFlow::failed;
     }
 
-    constexpr auto runtime_iteration_threshold = std::size_t {64};
     auto const& name = statement.expression.text;
     auto const named = statement.expression.kind == syntax::ExpressionKind::name;
     auto const mutable_array = named && session.state.mutable_bindings.contains(name);
-    auto const indexed = array_type->length >= runtime_iteration_threshold &&
+    auto const indexed = array_type->length >= fixed_array_iteration_threshold &&
         (!named || mutable_array || session.state.immutable_bindings.contains(name)) &&
         element_type->type != "void" &&
         (llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type ||
@@ -1754,7 +1760,25 @@ auto lower_array_literal_for_statement(
         };
     }
 
-    auto block_plan = plan_for_loop_blocks(session.state, statement.expression.arguments.size());
+    auto const& elements = statement.expression.arguments;
+    if (elements.size() >= fixed_array_iteration_threshold) {
+        if (auto initializer = integer_literal_array_initializer(elements, *element_type)) {
+            auto index = std::to_string(session.state.next_temporary_index++);
+            auto symbol = "__orison_literal." + llvm_identifier_fragment(session.enclosing_symbol_name) + "." + index;
+            session.state.pending_generated_module_symbols.push_back({symbol, "integer array literal", statement.line});
+            session.state.pending_function_definitions.push_back(
+                "@" + symbol + " = private unnamed_addr constant " + *initializer + "\n"
+            );
+            auto source_type = (element_type->signedness == IntegerSignedness::signed_integer ? "Int" : "UInt") +
+                element_type->type.substr(1);
+            return lower_indexed_for_loop(
+                statement, session, output, "%literal.fixed_for" + index, "@" + symbol,
+                std::to_string(elements.size()), source_type, *element_type, lower_body
+            );
+        }
+    }
+
+    auto block_plan = plan_for_loop_blocks(session.state, elements.size());
     if (block_plan.iteration_blocks.empty()) {
         emit_llvm_branch(output, block_plan.exit_block);
         emit_llvm_block_label(output, block_plan.exit_block);

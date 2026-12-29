@@ -4490,6 +4490,12 @@ auto main(int argc, char** argv) -> int {
     assert(computed_output == "ones\ntwos\nones\n");
     auto literal_order = fixtures / "array_literal_iteration_order.or";
     auto literal_ir = read_successful_command_output(executable.string() + " --emit-llvm " + literal_order.string());
+    assert_excludes(literal_ir, "@__orison_literal.below_cutoff.");
+    assert_contains(literal_ir, "private unnamed_addr constant [64 x i64] [i64 1, i64 2, i64 3,");
+    assert_contains(literal_ir, "getelementptr i64, ptr @__orison_literal.main.");
+    assert_contains(literal_ir, "private unnamed_addr constant [64 x i32] [i32 255, i32 2, i32 3,");
+    assert_contains(literal_ir, "getelementptr i32, ptr @__orison_literal.unsigned_total.");
+    assert_contains(literal_ir, "add i64");
     assert_contains(literal_ir, "%sum.addr = alloca i64");
     assert_contains(literal_ir, "icmp sle i64 %limit,");
     assert_contains(literal_ir, "%narrow.addr = alloca i32");
