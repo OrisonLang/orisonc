@@ -1,0 +1,17 @@
+package tests.fixed_array_owned_iteration_escape
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function escape() -> Buffer
+    for buffer in make_buffers()
+        return buffer
+    var empty: DynamicArray<UInt32> = DynamicArray()
+    Buffer(empty)

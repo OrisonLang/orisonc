@@ -18,7 +18,46 @@ function named() -> UInt32
         break
     total + buffers[1].data[0]
 
+function exhausted() -> UInt32
+    var total = 0 as UInt32
+    for buffer in make_buffers()
+        total = total + buffer.data[0]
+    total
+
+function continued() -> UInt32
+    var total = 0 as UInt32
+    for buffer in make_buffers()
+        if buffer.data[0] == 7 as UInt32
+            continue
+        total = total + buffer.data[0]
+    total
+
+function stopped() -> UInt32
+    var total = 0 as UInt32
+    for buffer in make_buffers()
+        total = total + buffer.data[0]
+        break
+    total
+
+function early(target: UInt32) -> UInt32
+    for buffer in make_buffers()
+        if buffer.data[0] == target
+            return buffer.data[0]
+    0 as UInt32
+
 function main() -> Int32
     if named() != 18 as UInt32
         return 1
+    if exhausted() != 18 as UInt32
+        return 2
+    if continued() != 11 as UInt32
+        return 3
+    if stopped() != 7 as UInt32
+        return 4
+    if early(7 as UInt32) != 7 as UInt32
+        return 5
+    if early(11 as UInt32) != 11 as UInt32
+        return 6
+    if early(0 as UInt32) != 0 as UInt32
+        return 7
     0

@@ -11,6 +11,7 @@
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/fixed_array_bounds.hpp"
 #include "orison/lowering/function_lowering_session.hpp"
+#include "orison/lowering/function_return_lowering.hpp"
 #include "orison/lowering/llvm_cfg.hpp"
 #include "orison/lowering/llvm_names.hpp"
 #include "orison/lowering/lowered_value.hpp"
@@ -21,6 +22,7 @@
 #include "orison/lowering/returned_aggregate_cleanup.hpp"
 #include "orison/lowering/runtime_index_expression.hpp"
 #include "orison/lowering/source_type_queries.hpp"
+#include "orison/lowering/statement_emitter.hpp"
 #include "orison/lowering/type_lowering.hpp"
 #include "orison/semantics/drop_model.hpp"
 #include "orison/syntax/module_parser.hpp"
@@ -39,6 +41,12 @@
 namespace orison::lowering {
 
 inline constexpr std::size_t fixed_array_iteration_threshold = 64;
+
+auto temporary_array_item_uses_are_scalar(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringState const& state
+) -> bool;
 
 auto integer_literal_array_initializer(
     std::vector<syntax::ExpressionSyntax> const& elements,
@@ -1684,6 +1692,27 @@ auto lower_fixed_array_for_statement(
         return StatementFlow::falls_through;
     }
 
+    // Register the entire result before taking the per-iteration snapshot. Returns
+    // unwind this owner; break and exhaustion share the exit cleanup below.
+    std::optional<BranchBindingScope> temporary_scope;
+    std::string owner;
+    if (statement.expression.kind == syntax::ExpressionKind::call &&
+        context.lowering.records.contains(*element_source_type_name) &&
+        !is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)) {
+        temporary_scope.emplace(session.state);
+        owner = "fixed_for.result" + std::to_string(session.state.next_temporary_index++);
+        auto slot = "%" + owner + ".addr";
+        session.state.function_entry_allocations.push_back(
+            "  " + slot + " = alloca " + iterable_type->type + "\n"
+        );
+        output << "  store " << iterable_type->type << " " << lowered_iterable->value
+               << ", ptr " << slot << "\n";
+        session.state.addressable_bindings[owner] = AddressableBinding {*iterable_type, slot};
+        session.state.source_type_names[owner] = *source_type_name;
+        if (!seed_local_cleanup_plans(owner, statement.line, context, session, diagnostics, output)) {
+            return StatementFlow::failed;
+        }
+    }
     auto loop_scope = BranchBindingScope(session.state);
     emit_llvm_branch(output, block_plan.iteration_blocks.front());
 
@@ -1701,6 +1730,12 @@ auto lower_fixed_array_for_statement(
             .signedness = element_type->signedness,
         };
         session.state.source_type_names[statement.name] = *element_source_type_name;
+        if (temporary_scope && index == 0 &&
+            !temporary_array_item_uses_are_scalar(statement, context, session.state)) {
+            diagnostics.error(statement.line,
+                "lowering temporary fixed-array iteration requires scalar reads of the owning record item");
+            return StatementFlow::failed;
+        }
         bind_addressable_aggregate_value(
             statement.name,
             session.state.immutable_bindings.at(statement.name),
@@ -1725,6 +1760,12 @@ auto lower_fixed_array_for_statement(
 
     emit_llvm_block_label(output, block_plan.exit_block);
     session.state.current_block = block_plan.exit_block;
+    if (temporary_scope) {
+        loop_scope.reset();
+        if (!emit_owned_local_cleanups_for_names(context, session, output, {owner})) {
+            return StatementFlow::failed;
+        }
+    }
     return StatementFlow::falls_through;
 }
 

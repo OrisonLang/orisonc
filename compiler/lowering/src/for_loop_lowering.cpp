@@ -1,10 +1,55 @@
 #include "orison/lowering/for_loop_lowering.hpp"
+#include "orison/lowering/syntax_traversal.hpp"
 
 #include <llvm/ADT/APInt.h>
 #include <llvm/ADT/StringRef.h>
 #include <llvm/ADT/SmallString.h>
+#include <unordered_set>
 
 namespace orison::lowering {
+
+auto temporary_array_item_uses_are_scalar(
+    syntax::StatementSyntax const& statement,
+    LoweringEmissionContext const& context,
+    FunctionLoweringState const& state
+) -> bool {
+    using Kind = syntax::ExpressionKind;
+    // The item aliases the owner. Only a scalar projection can escape the loop.
+    for (auto const& child : statement.nested_statements) {
+        bool safe = true;
+        std::unordered_set<syntax::ExpressionSyntax const*> scalar_roots;
+        walk_statement_expressions(child, [&](syntax::ExpressionSyntax const& expression) {
+            if (expression.kind == Kind::task || expression.kind == Kind::thread ||
+                (expression.kind == Kind::call &&
+                 (expression.text == "address_of" || (expression.left && expression.left->text == "address_of")))) {
+                walk_expression_tree(expression, [&](syntax::ExpressionSyntax const& nested) {
+                    if (nested.kind == Kind::name && nested.text == statement.name) {
+                        safe = false;
+                    }
+                });
+            }
+            if (expression.kind == Kind::name && expression.text == statement.name) {
+                safe = safe && scalar_roots.contains(&expression);
+                return;
+            }
+            auto root = &expression;
+            while (root->left && (root->kind == Kind::member_access || root->kind == Kind::index_access)) {
+                root = root->left.get();
+            }
+            if (root == &expression || root->kind != Kind::name || root->text != statement.name) {
+                return;
+            }
+            auto type = source_type_name_for_expression(expression, context.lowering, state);
+            if (type && llvm_type_for(syntax::TypeSyntax {*type, {}}).has_value()) {
+                scalar_roots.insert(root);
+            }
+        });
+        if (!safe) {
+            return false;
+        }
+    }
+    return true;
+}
 
 auto integer_literal_array_initializer(
     std::vector<syntax::ExpressionSyntax> const& elements,

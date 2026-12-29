@@ -34,6 +34,15 @@ auto value_expression_for(
     syntax::StatementSyntax const& statement
 ) -> syntax::ExpressionSyntax const*;
 
+auto seed_local_cleanup_plans(
+    std::string_view owner_name,
+    std::size_t source_line,
+    LoweringEmissionContext const& context,
+    FunctionLoweringSession& session,
+    diagnostics::DiagnosticBag& diagnostics,
+    std::ostringstream& output
+) -> bool;
+
 auto lower_let_statement(
     syntax::StatementSyntax const& statement,
     std::string_view expected_llvm_type,

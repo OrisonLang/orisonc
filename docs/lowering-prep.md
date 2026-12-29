@@ -112,20 +112,19 @@ snapshot path but does not guarantee cleanup for computed iterables.
   `make_buffers()` to a local, reads the first payload, breaks, then reads
   the second. The executable checks the sum (18). The IR test checks two
   deallocation sites after loop exit, one for each original element.
-- **Computed owner (open defect):** Replace the named binding and loop header
-  with `for buffer in make_buffers()` and return only the accumulated total.
-  The helper returns two populated dynamic arrays inside records. In IR probes
-  with fallthrough, continue, break or an early scalar return, the caller
-  evaluated the helper once but emitted no cleanup for either allocation.
-  The two-element case reproduces this independently of the 64-element cutoff.
+- **Helper-returned records:** Previously, `for buffer in make_buffers()`
+  leaked both dynamic arrays. The unrolled loop now registers the call result
+  as an internal owner before binding any items. Continue retains the owner.
+  Exhaustion and break share one cleanup block; scalar returns unwind the
+  owner directly. The fixture checks both visited and unvisited elements.
 - **Loop item:** Semantic analysis clears non-scalar item types in the
   `for_statement` branch. Lowering extracts an addressable copy. Reading a field
   does not establish that moving, mutating or capturing an owning item is safe.
   A shallow snapshot can alias storage invalidated by a later replacement.
+  For helper-returned owning records, lowering requires scalar projections
+  and rejects returning the item itself. This is a conservative lowering
+  restriction, not a general borrow check or a new language rule.
 
-First give helper-returned arrays of owning records a loop-scoped owner.
-Keep it live across continue and release all live elements, including unvisited
-ones, on exhaustion, break and return. Verify those edges before optimizing.
 Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
 presence separately. Effectful literal evaluation must still skip unvisited
 expressions; it cannot use an eager snapshot.

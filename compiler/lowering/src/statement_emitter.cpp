@@ -794,6 +794,8 @@ auto seed_record_field_dynamic_array_local_cleanup_plans(
     );
 }
 
+}  // namespace
+
 auto seed_local_cleanup_plans(
     std::string_view owner_name,
     std::size_t source_line,
@@ -874,6 +876,8 @@ auto seed_local_cleanup_plans(
     }
     return true;
 }
+
+namespace {
 
 auto binary_instruction_for_assignment_operator(
     std::string const& assignment_operator,

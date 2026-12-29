@@ -4463,6 +4463,37 @@ auto main(int argc, char** argv) -> int {
     assert(named_body.find("call void @__orison_dynamic_array_deallocate", second_cleanup + 1) == std::string::npos);
     assert_contains(named_body, "call void @__orison_dynamic_array_deallocate(ptr %buffers.element0.data.");
     assert_contains(named_body, "call void @__orison_dynamic_array_deallocate(ptr %buffers.element1.data.");
+    for (std::string function : {"exhausted", "continued", "stopped", "early"}) {
+        auto start = owned_ir.find("define i32 @" + function + "(");
+        assert(start != std::string::npos);
+        auto body = owned_ir.substr(start, owned_ir.find("\n}", start) - start);
+        auto call = body.find("@make_buffers()");
+        assert(call != std::string::npos && body.find("@make_buffers()", call + 1) == std::string::npos);
+        auto exit = body.find("\nfor.exit.");
+        assert(exit != std::string::npos);
+        auto release = std::string("call void @__orison_dynamic_array_deallocate");
+        auto cursor = std::size_t {0};
+        // Two unrolled conditional returns and one shared exit in early().
+        for (int path = 0; path < (function == "early" ? 3 : 1); ++path) {
+            auto ret = body.find("  ret i32 ", cursor);
+            assert(ret != std::string::npos);
+            auto block = ret > exit ? exit : body.rfind("\nif.then.", ret);
+            assert(block != std::string::npos && block >= cursor);
+            for (int element = 0; element < 2; ++element) {
+                auto site = body.find(release, cursor);
+                assert(block < site && site < ret);
+                assert_contains(body.substr(site, body.find('\n', site) - site),
+                                ".element" + std::to_string(element) + ".data.");
+                cursor = site + 1;
+            }
+            assert(body.find(release, cursor) > ret);
+            cursor = ret + 1;
+        }
+        assert(body.find(release, cursor) == std::string::npos);
+    }
+    auto escape_ir = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_owned_iteration_escape.or").string());
+    assert_contains(escape_ir, "lowering temporary fixed-array iteration requires scalar reads of the owning record item");
     assert_run_success(executable, owned_for);
     auto choice_for = fixtures / "fixed_array_choice_runtime_for.or";
     auto choice_ir = read_successful_command_output(executable.string() + " --emit-llvm " + choice_for.string());
