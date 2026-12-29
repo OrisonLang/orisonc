@@ -27,7 +27,7 @@ An explicit indexed `while` provides a comparison, not a change to compiler beha
 | Thread | 256 | 255,886 | 2,675 | 203 | 55 |
 
 Run `build/tools/orisonc/orisonc run tests/fixtures/fixed_array_iteration_audit.or` to check
-both sums at 64 elements. For measurements, isolate each function as `sum` in package
+all three sums at 64 elements. For measurements, isolate each function as `sum` in package
 `tests.audit`, without `main`. Vary the array length and matching loop bound. The thread
 variant captures a local copy of each item in a thread and adds its joined result.
 Count `--emit-llvm` output bytes and take the median wall time of three `--emit-object`
@@ -40,6 +40,36 @@ bindings, computed iterables, literals and aggregate elements retain unrolling.
 The cutoff is provisional. The table records the baseline, not pilot timings.
 The array CLI core suite checks the boundary, mutable snapshots, deferred actions,
 loop exits and thread synchronization in `fixed_array_runtime_for.or`.
+
+### Pilot comparison (2026-12-28)
+
+Each pair shows the unrolled baseline (`b5cb9827`) then the pilot (`1e75260a`) on
+identical source. Unlike the earlier comparison, both use `for`, not an explicit `while`.
+
+| Body | Elements | IR bytes | Object ms | Run ms |
+| --- | ---: | ---: | ---: | ---: |
+| Sum | 4 | 1,097 / 1,097 | 50 / 50 | 14 / 13 |
+| Sum | 16 | 3,534 / 3,534 | 51 / 52 | 22 / 22 |
+| Sum | 63 | 13,302 / 13,302 | 63 / 69 | 41 / 41 |
+| Sum | 64 | 13,512 / 1,021 | 61 / 54 | 38 / 39 |
+| Sum | 256 | 54,559 / 1,025 | 121 / 59 | 40 / 40 |
+| Sum | 1,024 | 224,156 / 1,029 | 1,248 / 137 | 45 / 44 |
+| Thread | 4 | 4,722 / 4,722 | 54 / 54 | 60 / 60 |
+| Thread | 16 | 16,295 / 16,295 | 59 / 61 | 59 / 60 |
+| Thread | 64 | 63,473 / 2,375 | 82 / 56 | 60 / 59 |
+| Thread | 256 | 255,886 / 2,379 | 224 / 64 | 63 / 59 |
+
+IR and object measurements use the isolated functions above. For execution, add
+`main` with an array containing 1 through N. Call the function floor(16,777,216 / N)
+times for Sum or floor(1,024 / N) times for Thread. Check every result against
+N(N+1)/2. Build once per variant with `--build`; report median wall time over five
+process runs, alternating baseline and pilot. Run time includes startup and checks,
+not compilation. All checks passed.
+
+Keep 64 provisionally. IR shrank by over 90% at the boundary for both bodies.
+Execution showed no consistent slowdown, but startup and thread scheduling limit
+precision. Below 64 both compilers unroll, so these controls cannot establish
+whether a lower cutoff would help. Do not gate tests on local timings.
 
 ## Aggregate-context closure
 
