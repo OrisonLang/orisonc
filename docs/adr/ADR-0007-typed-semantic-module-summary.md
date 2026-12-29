@@ -29,6 +29,12 @@ The host entry point `main` and programmer-declared C ABI symbols retain their r
 
 ## Consequences
 
+Fixed-array loop items of record types containing dynamic arrays are recorded as
+`borrowed_iteration_item`. The item keeps its concrete type but is not a second
+cleanup owner. Semantic analysis checks scalar reads, transfers, writes, address
+requests and captures. Lowering uses the checked line, binding name and type
+when available and retains its temporary-array guard for unchecked input.
+
 Lowering can migrate from repeated syntax walking to shared checked facts incrementally. The first slices cover
 module-level declarations, visited expression facts, declared-owner facts, planned drop obligations, and checked
 aggregate paths. Semantic planned-drop reports, semantic drop authorization, and semantic drop resolution reports now

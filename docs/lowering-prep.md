@@ -117,13 +117,12 @@ snapshot path but does not guarantee cleanup for computed iterables.
   as an internal owner before binding any items. Continue retains the owner.
   Exhaustion and break share one cleanup block; scalar returns unwind the
   owner directly. The fixture checks both visited and unvisited elements.
-- **Loop item:** Semantic analysis clears non-scalar item types in the
-  `for_statement` branch. Lowering extracts an addressable copy. Reading a field
-  does not establish that moving, mutating or capturing an owning item is safe.
-  A shallow snapshot can alias storage invalidated by a later replacement.
-  For helper-returned owning records, lowering requires scalar projections
-  and rejects returning the item itself. This is a conservative lowering
-  restriction, not a general borrow check or a new language rule.
+- **Loop item:** For fixed arrays of records containing dynamic arrays, the
+  analyzer treats the item as a read-only borrow. Scalar projections are
+  allowed. Moving the record or its owned fields, writing through the item,
+  taking its address and capturing it in a task or thread are rejected.
+  Lowering retains a fallback for temporary records without a matching fact.
+  This does not yet track changes through the original named array or aliases.
 
 Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
 presence separately. Effectful literal evaluation must still skip unvisited

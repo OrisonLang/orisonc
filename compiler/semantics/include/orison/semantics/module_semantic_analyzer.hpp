@@ -110,6 +110,7 @@ struct SemanticExpressionSummary {
 };
 
 enum class SemanticOwnershipOriginKind {
+    borrowed_iteration_item,
     local_binding,
     parameter_binding,
     returned_binding,

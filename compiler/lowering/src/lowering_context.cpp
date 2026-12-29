@@ -4869,6 +4869,11 @@ auto build_lowering_context(
 ) -> LoweringContext {
     auto context = LoweringContext {};
     context.package_name = module.package_name;
+    for (auto const& fact : semantic_module.ownership_facts) {
+        if (fact.origin_kind == semantics::SemanticOwnershipOriginKind::borrowed_iteration_item) {
+            context.borrowed_iteration_items.push_back(fact);
+        }
+    }
     for (auto const& alias : module.type_aliases) {
         context.type_aliases.emplace(alias.name, render_source_type_name(alias.aliased_type));
     }

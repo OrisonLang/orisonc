@@ -14,6 +14,13 @@ auto temporary_array_item_uses_are_scalar(
     FunctionLoweringState const& state
 ) -> bool {
     using Kind = syntax::ExpressionKind;
+    // Standalone lowering and unresolved specializations may lack a checked binding.
+    for (auto const& item : context.lowering.borrowed_iteration_items) {
+        if (item.line == statement.line && item.owner_name == statement.name &&
+            item.type_name == state.source_type_names.at(statement.name)) {
+            return true;
+        }
+    }
     // The item aliases the owner. Only a scalar projection can escape the loop.
     for (auto const& child : statement.nested_statements) {
         bool safe = true;

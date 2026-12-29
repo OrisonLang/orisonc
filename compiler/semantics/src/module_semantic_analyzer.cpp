@@ -19,6 +19,7 @@ enum class ConcurrencyMarkerKind {
 
 enum class ValueOriginKind {
     none,
+    borrowed_iteration_item,
     function_call,
     task,
     thread,
@@ -7390,12 +7391,14 @@ private:
         }
 
         if (statement.kind == syntax::StatementKind::assignment_statement) {
-            analyze_expression(statement.assignment_target, in_async_function, true);
+            analyze_expression(statement.assignment_target, in_async_function, true, ItemUse::write);
 
             auto assignment_target_is_writable = true;
             if (statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 auto const* binding = find_binding(statement.assignment_target.text);
-                if (binding != nullptr && !binding->mutable_binding) {
+                if (binding && binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
+                    assignment_target_is_writable = false;
+                } else if (binding != nullptr && !binding->mutable_binding) {
                     diagnostics_.error(
                         statement.line,
                         "assignment target '" + statement.assignment_target.text +
@@ -7610,15 +7613,18 @@ private:
             analyze_expression(statement.expression, in_async_function);
             auto iterable_type = resolve_type_alias_target_name(infer_expression_type_name(statement.expression));
             auto element_type = iterable_type ? container_element_type_name(*iterable_type) : std::string {};
-            // Only scalar copies have an established iteration ownership model here.
-            if (!is_primitive_scalar_type_name(element_type)) {
+            auto const borrowed = iterable_type && fixed_array_source_type(*iterable_type) &&
+                is_source_declared_record_type_name(element_type) && contains_dynamic_array(element_type);
+            if (!borrowed && !is_primitive_scalar_type_name(element_type)) {
                 element_type.clear();
             }
             auto baseline_scope = snapshot_scope_stack();
 
             restore_scope_stack(baseline_scope);
             push_scope();
-            declare_binding(statement.name, std::move(element_type), true);
+            declare_binding(statement.name, std::move(element_type), !borrowed, false, false,
+                            borrowed ? ValueOriginKind::borrowed_iteration_item : ValueOriginKind::none,
+                            statement.line);
             ++loop_depth_;
             for (auto const& nested_statement : statement.nested_statements) {
                 analyze_statement(nested_statement, in_async_function);
@@ -7739,10 +7745,39 @@ private:
         pop_scope();
     }
 
+    auto contains_dynamic_array(std::string const& type, unsigned depth = 0) const -> bool {
+        if (depth > 16) {
+            return true;
+        }
+        auto resolved = resolve_type_alias_target_name(type).value_or(type);
+        if (source_type_base_name(resolved) == "DynamicArray") {
+            return true;
+        }
+        if (auto array = fixed_array_source_type(resolved)) {
+            return contains_dynamic_array(array->element_type_name, depth + 1);
+        }
+        auto record = parse_rendered_type_name(resolved);
+        if (!record || !is_source_declared_record_type_name(resolved)) {
+            return false;
+        }
+        for (auto const& field : record_field_signatures_) {
+            std::unordered_map<std::string, syntax::TypeSyntax> bindings;
+            if (match_generic_type_pattern(field.record_type, *record, field.generic_parameters, bindings) &&
+                contains_dynamic_array(render_type_name(substitute_generic_type_bindings(field.field_type, bindings)),
+                                       depth + 1)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    enum class ItemUse { value, scalar_read, write, address };
+
     void analyze_expression(
         syntax::ExpressionSyntax const& expression,
         bool in_async_function,
-        bool allow_thread_value_name = false
+        bool allow_thread_value_name = false,
+        ItemUse use = ItemUse::value
     ) {
         if (expression.kind == syntax::ExpressionKind::cast) {
             auto cast_target = parse_rendered_type_name(expression.text);
@@ -7805,6 +7840,18 @@ private:
                 diagnostics_.error(expression.line, "receiver 'this' is only valid inside implements or extend methods");
             }
             auto const* binding = find_binding(expression.text);
+            if (binding && binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
+                auto item = "borrowed loop item '" + expression.text + "'";
+                if (!capture_contexts_.empty() && binding->scope_depth < capture_contexts_.back().scope_depth) {
+                    diagnostics_.error(expression.line, "cannot capture " + item);
+                } else if (use == ItemUse::write) {
+                    diagnostics_.error(expression.line, "cannot modify " + item);
+                } else if (use == ItemUse::address) {
+                    diagnostics_.error(expression.line, "cannot take the address of " + item);
+                } else if (use != ItemUse::scalar_read) {
+                    diagnostics_.error(expression.line, "cannot transfer " + item + " or its owned fields");
+                }
+            }
             if (!allow_thread_value_name && binding != nullptr && binding->value_origin == ValueOriginKind::thread) {
                 diagnostics_.error(expression.line, "thread value '" + expression.text + "' must be consumed with .join()");
             }
@@ -7893,8 +7940,10 @@ private:
             return;
         }
 
+        auto const address = expression.kind == syntax::ExpressionKind::call && expression.left &&
+            expression.left->kind == syntax::ExpressionKind::name && expression.left->text == "address_of";
         for (auto const& argument : expression.arguments) {
-            analyze_expression(argument, in_async_function);
+            analyze_expression(argument, in_async_function, false, address ? ItemUse::address : ItemUse::value);
         }
 
         if (expression.kind == syntax::ExpressionKind::call && expression.left &&
@@ -7906,7 +7955,16 @@ private:
         } else if (expression.left) {
             auto left_allows_thread_value_name =
                 allow_thread_value_name || (expression.kind == syntax::ExpressionKind::unary && expression.text == "await");
-            analyze_expression(*expression.left, in_async_function, left_allows_thread_value_name);
+            // Only the projection base inherits the access. Index operands are independent reads.
+            auto base_use = ItemUse::value;
+            if (expression.kind == syntax::ExpressionKind::member_access ||
+                expression.kind == syntax::ExpressionKind::index_access) {
+                base_use = use;
+                if (use == ItemUse::value && is_primitive_scalar_type_name(infer_expression_type_name(expression))) {
+                    base_use = ItemUse::scalar_read;
+                }
+            }
+            analyze_expression(*expression.left, in_async_function, left_allows_thread_value_name, base_use);
         }
 
         if (expression.right) {
@@ -7986,7 +8044,9 @@ private:
         }
 
         auto origin_kind = SemanticOwnershipOriginKind::local_binding;
-        if (module_constant) {
+        if (value_origin == ValueOriginKind::borrowed_iteration_item) {
+            origin_kind = SemanticOwnershipOriginKind::borrowed_iteration_item;
+        } else if (module_constant) {
             origin_kind = SemanticOwnershipOriginKind::module_constant;
         } else if (receiver_binding) {
             origin_kind = SemanticOwnershipOriginKind::receiver_binding;
@@ -8003,6 +8063,7 @@ private:
             .origin_kind = origin_kind,
             .mutable_binding = mutable_binding,
             .requires_drop = !module_constant && !receiver_binding &&
+                             value_origin != ValueOriginKind::borrowed_iteration_item &&
                              value_origin != ValueOriginKind::task &&
                              value_origin != ValueOriginKind::thread &&
                              value_origin != ValueOriginKind::async_call &&
@@ -8341,6 +8402,7 @@ private:
                 fixed_array_element = fixed_array_source_type(fixed_array_element->element_type_name);
             }
             if (binding.module_constant || binding.receiver_binding ||
+                binding.value_origin == ValueOriginKind::borrowed_iteration_item ||
                 binding.value_origin == ValueOriginKind::task || binding.value_origin == ValueOriginKind::thread ||
                 binding.value_origin == ValueOriginKind::async_call ||
                 (!is_owned_drop_candidate_type_name(binding.type_name) && !fixed_array_has_owned_element)) {
@@ -8454,7 +8516,7 @@ private:
                 .capture_kind = capture_kind,
             });
         }
-        if (crossing_contexts.empty()) {
+        if (crossing_contexts.empty() || binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
             return;
         }
 

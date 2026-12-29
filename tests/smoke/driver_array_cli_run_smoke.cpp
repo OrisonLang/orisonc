@@ -4493,7 +4493,7 @@ auto main(int argc, char** argv) -> int {
     }
     auto escape_ir = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "fixed_array_owned_iteration_escape.or").string());
-    assert_contains(escape_ir, "lowering temporary fixed-array iteration requires scalar reads of the owning record item");
+    assert_contains(escape_ir, "cannot transfer borrowed loop item 'buffer' or its owned fields");
     assert_run_success(executable, owned_for);
     auto choice_for = fixtures / "fixed_array_choice_runtime_for.or";
     auto choice_ir = read_successful_command_output(executable.string() + " --emit-llvm " + choice_for.string());

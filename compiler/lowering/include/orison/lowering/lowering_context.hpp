@@ -102,6 +102,7 @@ struct LoweredModuleConstant {
 
 struct LoweringContext {
     std::string package_name;
+    std::vector<semantics::SemanticOwnershipSummary> borrowed_iteration_items;
     std::unordered_map<std::string, std::string> type_aliases;
     std::unordered_map<std::string, LoweredModuleConstant> constants;
     std::unordered_map<std::string, LoweredFunctionSignature> functions;

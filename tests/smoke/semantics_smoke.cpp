@@ -16351,6 +16351,53 @@ int main() {
     auto smoke_temp_root_text = smoke_temp_root.string();
     assert(::setenv("TMPDIR", smoke_temp_root_text.c_str(), 1) == 0);
 
+    {
+        auto path = smoke_temp_root / "borrowed_iteration.or";
+        auto const prefix = std::string {
+            "package demo.iteration\n"
+            "record Buffer\n"
+            "    data: DynamicArray<UInt32>\n"
+            "async function read(items: Array<Buffer, 2>) -> UInt32\n"
+            "    for item in items\n"
+        };
+        std::ofstream(path) << prefix << "        return item.data[0]\n    0 as UInt32\n";
+        auto result = analyze_orison_fixture(path);
+        assert(!result.has_errors());
+        bool found = false;
+        for (auto const& fact : result.semantic_module.ownership_facts) {
+            if (fact.owner_name == "item") {
+                assert(fact.origin_kind == orison::semantics::SemanticOwnershipOriginKind::borrowed_iteration_item);
+                assert(fact.line == 5 && fact.type_name == "Buffer");
+                assert(!fact.mutable_binding && !fact.requires_drop);
+                found = true;
+            }
+        }
+        assert(found);
+        for (auto const& cleanup : result.semantic_module.owned_cleanup_obligations) {
+            assert(cleanup.owner_name != "item" && !cleanup.owner_name.starts_with("item."));
+        }
+        for (auto move : {"let copy = item", "let data = item.data"}) {
+            std::ofstream(path) << prefix << "        " << move << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 6,
+                                     "cannot transfer borrowed loop item 'item' or its owned fields");
+        }
+        std::ofstream(path) << prefix << "        item.data[0] = 1 as UInt32\n    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 6, "cannot modify borrowed loop item 'item'");
+        std::ofstream(path) << prefix << "        unsafe\n            let p = address_of(item.data[0])\n"
+                                         "    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 7,
+                                 "cannot take the address of borrowed loop item 'item'");
+        std::ofstream(path) << prefix << "        let value = item.data[0]\n"
+                                         "        let worker = thread\n            value\n"
+                                         "        return worker.join()\n    0 as UInt32\n";
+        assert(!analyze_orison_fixture(path).has_errors());
+        for (auto worker : {"task", "thread"}) {
+            std::ofstream(path) << prefix << "        let worker = " << worker
+                                << "\n            item.data[0]\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 7, "cannot capture borrowed loop item 'item'");
+        }
+    }
+
     test_integer_unary_plus_type_success();
     test_valid_unary_operand_types_success();
     test_ordered_boolean_comparison_failure();
