@@ -34,13 +34,19 @@ Count `--emit-llvm` output bytes and take the median wall time of three `--emit-
 runs. These local timings measure compilation, not execution speed.
 
 The pilot now uses the sequence loop emitter at 64 elements and above for
-addressable named arrays of built-in scalars, records, choices, `Maybe<T>` values
+addressable named arrays and computed fixed arrays of built-in scalars, records, choices, `Maybe<T>` values
 or nested fixed arrays that need no cleanup.
 The loop checks the unsigned index against the constant length. Immutable bindings
 use existing storage. Mutable bindings use one array-sized stack slot per loop,
 allocated at function entry and refreshed before each traversal. Writes still
-target the original array. Smaller arrays, computed iterables, literals and
+target the original array. Smaller arrays, direct array literals and
 cleanup-bearing elements retain unrolling.
+
+Computed expressions use the same stack space as mutable snapshots. Evaluate the
+expression once per traversal and store the result before the first index check.
+For a conditional, only the selected branch runs. `fixed_array_computed_runtime_for.or`
+checks both branches across repeated traversals and a direct call followed by break.
+
 The cutoff is provisional. The table records the baseline, not pilot timings.
 The array CLI core suite checks the boundary, mutable snapshots, deferred actions,
 loop exits and thread synchronization in `fixed_array_runtime_for.or`. Two passes

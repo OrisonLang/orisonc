@@ -1,0 +1,28 @@
+package tests.fixed_array_computed_runtime_for
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function ones() -> Array<UInt32, 64>
+    printf("ones\n")
+    [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+
+function twos() -> Array<UInt32, 64>
+    printf("twos\n")
+    [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+
+function main() -> Int32
+    var total = 0 as UInt32
+    var pass = 0 as UInt32
+    while pass < 2 as UInt32
+        for item in pass == 0 as UInt32 ? ones() : twos()
+            total = total + item
+        pass = pass + 1 as UInt32
+    if total != 192 as UInt32
+        return 1
+    for item in ones()
+        total = total + item
+        break
+    if total != 193 as UInt32
+        return 2
+    0

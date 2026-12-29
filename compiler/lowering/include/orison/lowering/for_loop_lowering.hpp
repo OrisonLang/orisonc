@@ -1606,61 +1606,68 @@ auto lower_fixed_array_for_statement(
 
     constexpr auto runtime_iteration_threshold = std::size_t {64};
     auto const& name = statement.expression.text;
-    auto const mutable_array = session.state.mutable_bindings.contains(name);
-    if (array_type->length >= runtime_iteration_threshold &&
-        statement.expression.kind == syntax::ExpressionKind::name &&
-        (mutable_array || session.state.immutable_bindings.contains(name)) &&
+    auto const named = statement.expression.kind == syntax::ExpressionKind::name;
+    auto const mutable_array = named && session.state.mutable_bindings.contains(name);
+    auto const indexed = array_type->length >= runtime_iteration_threshold &&
+        (!named || mutable_array || session.state.immutable_bindings.contains(name)) &&
         element_type->type != "void" &&
         (llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type ||
          ((context.lowering.records.contains(*element_source_type_name) ||
            context.lowering.choices.contains(*element_source_type_name) ||
            array_element_source_type_name(*element_source_type_name).has_value() ||
            maybe_payload_source_type_name(*element_source_type_name).has_value()) &&
-          is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)))) {
-        if (auto storage = aggregate_storage_for_name(name, session.state)) {
-            auto prefix = "%" + name + ".fixed_for" + std::to_string(session.state.next_temporary_index++);
-            if (mutable_array) {
-                // Reuse the slot, but capture the current array on every entry to this loop.
-                auto snapshot = prefix + ".snapshot";
-                session.state.function_entry_allocations.push_back(
-                    "  " + snapshot + " = alloca " + iterable_type->type + "\n"
-                );
-                output << "  " << prefix << ".initial = load " << iterable_type->type << ", ptr " << *storage << "\n";
-                output << "  store " << iterable_type->type << " " << prefix << ".initial, ptr " << snapshot << "\n";
-                storage = std::move(snapshot);
-            }
-            auto item_storage = std::optional<std::string> {};
-            if (is_aggregate_llvm_type(element_type->type)) {
-                // Preserve the by-value item without allocating on every backedge.
-                item_storage = prefix + ".item.addr";
-                session.state.function_entry_allocations.push_back(
-                    "  " + *item_storage + " = alloca " + element_type->type + "\n"
-                );
-            }
-            return lower_indexed_for_loop(
-                statement, session, output, prefix, *storage, std::to_string(array_type->length),
-                *element_source_type_name, *element_type, lower_body, std::move(item_storage)
+          is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)));
+    auto storage = indexed && named ? aggregate_storage_for_name(name, session.state) : std::nullopt;
+    auto lowered_iterable = std::optional<LoweredExpression> {};
+    if (!storage) {
+        lowered_iterable = lower_expression(
+            statement.expression,
+            iterable_type->type,
+            IntegerSignedness::not_integer,
+            context,
+            session,
+            output
+        );
+        if (!lowered_iterable.has_value()) {
+            diagnostics.error(
+                statement.expression.line,
+                append_expression_lowering_failure(
+                    "lowering for statements currently requires a fixed-size array iterable",
+                    session.failures.expression
+                )
             );
+            return StatementFlow::failed;
         }
     }
 
-    auto lowered_iterable = lower_expression(
-        statement.expression,
-        iterable_type->type,
-        IntegerSignedness::not_integer,
-        context,
-        session,
-        output
-    );
-    if (!lowered_iterable.has_value()) {
-        diagnostics.error(
-            statement.expression.line,
-            append_expression_lowering_failure(
-                "lowering for statements currently requires a fixed-size array iterable",
-                session.failures.expression
-            )
+    if (indexed && (storage || !named)) {
+        auto prefix = "%" + (named ? name : "computed") + ".fixed_for" +
+            std::to_string(session.state.next_temporary_index++);
+        if (mutable_array || !named) {
+            // Reuse the slot, but capture the current array on every entry to this loop.
+            auto snapshot = prefix + ".snapshot";
+            session.state.function_entry_allocations.push_back(
+                "  " + snapshot + " = alloca " + iterable_type->type + "\n"
+            );
+            auto initial = mutable_array ? prefix + ".initial" : lowered_iterable->value;
+            if (mutable_array) {
+                output << "  " << initial << " = load " << iterable_type->type << ", ptr " << *storage << "\n";
+            }
+            output << "  store " << iterable_type->type << " " << initial << ", ptr " << snapshot << "\n";
+            storage = std::move(snapshot);
+        }
+        auto item_storage = std::optional<std::string> {};
+        if (is_aggregate_llvm_type(element_type->type)) {
+            // Preserve the by-value item without allocating on every backedge.
+            item_storage = prefix + ".item.addr";
+            session.state.function_entry_allocations.push_back(
+                "  " + *item_storage + " = alloca " + element_type->type + "\n"
+            );
+        }
+        return lower_indexed_for_loop(
+            statement, session, output, prefix, *storage, std::to_string(array_type->length),
+            *element_source_type_name, *element_type, lower_body, std::move(item_storage)
         );
-        return StatementFlow::failed;
     }
 
     auto block_plan = plan_for_loop_blocks(session.state, array_type->length);

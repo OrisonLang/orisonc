@@ -4480,6 +4480,14 @@ auto main(int argc, char** argv) -> int {
     assert_contains(nested_ir, "extractvalue [64 x [2 x { ptr, i64, i64 }]] %buffers, 63");
     assert_excludes(nested_ir, "%buffers.fixed_for");
     assert_run_success(executable, nested_for);
+    auto computed_for = fixtures / "fixed_array_computed_runtime_for.or";
+    auto computed_ir = read_successful_command_output(executable.string() + " --emit-llvm " + computed_for.string());
+    assert_contains(computed_ir, "phi i64 [ 0, %ternary.merge.");
+    assert_contains(computed_ir, "getelementptr i32, ptr %computed.fixed_for");
+    assert_contains(computed_ir, ".snapshot, i64 %computed.fixed_for");
+    assert_excludes(computed_ir, "extractvalue [64 x i32]");
+    auto computed_output = read_successful_command_output(executable.string() + " run " + computed_for.string());
+    assert(computed_output == "ones\ntwos\nones\n");
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,
