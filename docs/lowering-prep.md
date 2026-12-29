@@ -122,7 +122,11 @@ snapshot path but does not guarantee cleanup for computed iterables.
   allowed. Moving the record or its owned fields, writing through the item,
   taking its address and capturing it in a task or thread are rejected.
   Lowering retains a fallback for temporary records without a matching fact.
-  This does not yet track changes through the original named array or aliases.
+- **Named source:** While the item is borrowed, the original array binding
+  permits scalar reads and nested iteration, but not writes, transfers,
+  address-taking or captures. Shadowed locals are independent. The restriction
+  ends at loop exit. Separate aliases and projected iterable roots such as
+  `holder.items` are not covered by this check.
 
 Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
 presence separately. Effectful literal evaluation must still skip unvisited

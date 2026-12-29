@@ -34,6 +34,10 @@ Fixed-array loop items of record types containing dynamic arrays are recorded as
 cleanup owner. Semantic analysis checks scalar reads, transfers, writes, address
 requests and captures. Lowering uses the checked line, binding name and type
 when available and retains its temporary-array guard for unchecked input.
+For a named source, the analyzer marks the resolved array binding read-only
+in the loop body. The entry snapshot restores the prior borrow state at exit,
+so nested iteration cannot end an outer borrow. This temporary restriction
+does not change the array's ownership or cleanup facts.
 
 Lowering can migrate from repeated syntax walking to shared checked facts incrementally. The first slices cover
 module-level declarations, visited expression facts, declared-owner facts, planned drop obligations, and checked

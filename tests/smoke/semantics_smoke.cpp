@@ -16395,7 +16395,42 @@ int main() {
             std::ofstream(path) << prefix << "        let worker = " << worker
                                 << "\n            item.data[0]\n    0 as UInt32\n";
             assert_single_diagnostic(analyze_orison_fixture(path), 7, "cannot capture borrowed loop item 'item'");
+            std::ofstream(path) << prefix << "        let worker = " << worker
+                                << "\n            items[0].data[0]\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 7, "cannot capture borrowed loop source 'items'");
         }
+        for (auto move : {"let copy = items", "let copy = items[0]", "let data = items[0].data"}) {
+            std::ofstream(path) << prefix << "        " << move << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 6,
+                                     "cannot transfer borrowed loop source 'items' or its owned fields");
+        }
+        std::ofstream(path) << prefix << "        unsafe\n            let p = address_of(items[0].data[0])\n"
+                                         "    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 7,
+                                 "cannot take the address of borrowed loop source 'items'");
+        auto const local = std::string {
+            "package demo.iteration\n"
+            "record Buffer\n"
+            "    data: DynamicArray<UInt32>\n"
+            "function read(input: Array<Buffer, 2>, other: Array<Buffer, 2>) -> UInt32\n"
+            "    var items = input\n"
+            "    for item in items\n"
+        };
+        for (auto write : {"items = other", "items[0] = other[0]", "items[1].data[0] = 1 as UInt32"}) {
+            std::ofstream(path) << local << "        " << write << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 7, "cannot modify borrowed loop source 'items'");
+        }
+        std::ofstream(path) << local << "        for inner in items\n            break\n"
+                                        "        items = other\n    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 9, "cannot modify borrowed loop source 'items'");
+        std::ofstream(path) << local << "        for inner in items\n"
+                                        "            let value = inner.data[0] + items[1].data[0]\n"
+                                        "        var items = 0 as UInt32\n"
+                                        "        items = item.data[0]\n"
+                                        "    items = other\n"
+                                        "    let moved = items\n"
+                                        "    moved[0].data[0]\n";
+        assert(!analyze_orison_fixture(path).has_errors());
     }
 
     test_integer_unary_plus_type_success();

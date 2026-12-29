@@ -174,6 +174,7 @@ private:
         bool receiver_binding = false;
         bool parameter_binding = false;
         bool module_constant = false;
+        bool borrowed_iteration_source = false;
         std::size_t scope_depth = 0;
         std::size_t declaration_line = 0;
     };
@@ -7396,7 +7397,8 @@ private:
             auto assignment_target_is_writable = true;
             if (statement.assignment_target.kind == syntax::ExpressionKind::name) {
                 auto const* binding = find_binding(statement.assignment_target.text);
-                if (binding && binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
+                if (binding && (binding->borrowed_iteration_source ||
+                                binding->value_origin == ValueOriginKind::borrowed_iteration_item)) {
                     assignment_target_is_writable = false;
                 } else if (binding != nullptr && !binding->mutable_binding) {
                     diagnostics_.error(
@@ -7610,7 +7612,9 @@ private:
         }
 
         if (statement.kind == syntax::StatementKind::for_statement) {
-            analyze_expression(statement.expression, in_async_function);
+            auto const named = statement.expression.kind == syntax::ExpressionKind::name;
+            analyze_expression(statement.expression, in_async_function, false,
+                               named ? ItemUse::iteration : ItemUse::value);
             auto iterable_type = resolve_type_alias_target_name(infer_expression_type_name(statement.expression));
             auto element_type = iterable_type ? container_element_type_name(*iterable_type) : std::string {};
             auto const borrowed = iterable_type && fixed_array_source_type(*iterable_type) &&
@@ -7620,7 +7624,12 @@ private:
             }
             auto baseline_scope = snapshot_scope_stack();
 
-            restore_scope_stack(baseline_scope);
+            // The baseline preserves any outer borrow and restores it at the loop merge.
+            if (borrowed && named) {
+                if (auto* source = find_scoped_binding(statement.expression.text)) {
+                    source->borrowed_iteration_source = true;
+                }
+            }
             push_scope();
             declare_binding(statement.name, std::move(element_type), !borrowed, false, false,
                             borrowed ? ValueOriginKind::borrowed_iteration_item : ValueOriginKind::none,
@@ -7771,7 +7780,7 @@ private:
         return false;
     }
 
-    enum class ItemUse { value, scalar_read, write, address };
+    enum class ItemUse { value, scalar_read, write, address, iteration };
 
     void analyze_expression(
         syntax::ExpressionSyntax const& expression,
@@ -7840,15 +7849,18 @@ private:
                 diagnostics_.error(expression.line, "receiver 'this' is only valid inside implements or extend methods");
             }
             auto const* binding = find_binding(expression.text);
-            if (binding && binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
-                auto item = "borrowed loop item '" + expression.text + "'";
+            if (binding && (binding->borrowed_iteration_source ||
+                            binding->value_origin == ValueOriginKind::borrowed_iteration_item)) {
+                auto item = (binding->borrowed_iteration_source ? "borrowed loop source '" : "borrowed loop item '") +
+                            expression.text + "'";
                 if (!capture_contexts_.empty() && binding->scope_depth < capture_contexts_.back().scope_depth) {
                     diagnostics_.error(expression.line, "cannot capture " + item);
                 } else if (use == ItemUse::write) {
                     diagnostics_.error(expression.line, "cannot modify " + item);
                 } else if (use == ItemUse::address) {
                     diagnostics_.error(expression.line, "cannot take the address of " + item);
-                } else if (use != ItemUse::scalar_read) {
+                } else if (use != ItemUse::scalar_read &&
+                           !(binding->borrowed_iteration_source && use == ItemUse::iteration)) {
                     diagnostics_.error(expression.line, "cannot transfer " + item + " or its owned fields");
                 }
             }
@@ -8464,21 +8476,27 @@ private:
         return nullptr;
     }
 
+    auto find_scoped_binding(std::string const& name) -> Binding* {
+        for (auto scope_index = scope_stack_.rbegin(); scope_index != scope_stack_.rend(); ++scope_index) {
+            for (auto binding = scope_index->rbegin(); binding != scope_index->rend(); ++binding) {
+                if (binding->name == name) {
+                    return &*binding;
+                }
+            }
+        }
+        return nullptr;
+    }
+
     void update_binding(
         std::string const& name,
         std::string type_name,
         ValueOriginKind value_origin
     ) {
-        for (auto scope_index = scope_stack_.rbegin(); scope_index != scope_stack_.rend(); ++scope_index) {
-            for (auto binding = scope_index->rbegin(); binding != scope_index->rend(); ++binding) {
-                if (binding->name == name) {
-                    if (!type_name.empty()) {
-                        binding->type_name = std::move(type_name);
-                    }
-                    binding->value_origin = value_origin;
-                    return;
-                }
+        if (auto* binding = find_scoped_binding(name)) {
+            if (!type_name.empty()) {
+                binding->type_name = std::move(type_name);
             }
+            binding->value_origin = value_origin;
         }
     }
 
@@ -8516,7 +8534,8 @@ private:
                 .capture_kind = capture_kind,
             });
         }
-        if (crossing_contexts.empty() || binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
+        if (crossing_contexts.empty() || binding->borrowed_iteration_source ||
+            binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
             return;
         }
 
