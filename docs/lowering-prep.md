@@ -76,6 +76,27 @@ loop reads that copy, not the source array. `fixed_array_nested_runtime_for.or`
 checks both loops at 64 elements, the original first-column sum after a write
 to a later row, and the unrolled fallback for rows containing owned dynamic arrays.
 
+### Direct literal audit (2026-12-29)
+
+The grammar permits an array literal as the iterable. The spec and tour do not
+state when each element expression runs relative to the body. The following
+describes current lowering, not a new language rule.
+
+- `lower_array_literal_for_statement` infers the common type up front but emits
+  each element in its own iteration block. A continue advances to the next
+  expression. A break or return skips all remaining expressions.
+- `array_literal_iteration_order.or` checks that a later read observes a body
+  write, unvisited calls produce no output, and the integers 1 through 64 sum
+  to 2,080. An eager snapshot of the mixed literal would fail these checks.
+- Keep direct literals unrolled for now. A first indexed implementation could
+  use constant storage for 64 or more uniform integer literals after checking
+  their type, signedness and range. Leave calls, variable reads, potentially
+  trapping expressions and cleanup-bearing elements on the existing path.
+
+The integer control uses an explicit Int64 accumulator. With `var sum = 0`
+the assignment reported an i64 value where i32 was expected. Resolve this
+inference mismatch before relying on the default integer type for indexing.
+
 ### Pilot comparison (2026-12-28)
 
 Each pair shows the unrolled baseline (`b5cb9827`) then the pilot (`1e75260a`) on

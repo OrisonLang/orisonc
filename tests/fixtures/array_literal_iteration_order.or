@@ -1,0 +1,38 @@
+package tests.array_literal_iteration_order
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+function first() -> UInt32
+    printf("first\n")
+    1 as UInt32
+
+function skipped() -> UInt32
+    printf("unexpected\n")
+    99 as UInt32
+
+function stop_early() -> UInt32
+    for item in [first(), skipped()]
+        return item
+    0 as UInt32
+
+function main() -> Int32
+    var next = 2 as UInt32
+    var total = 0 as UInt32
+    for item in [first(), next, skipped(), next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next, next]
+        total = total + item
+        if item == 1 as UInt32
+            printf("body\n")
+            next = 7 as UInt32
+            continue
+        break
+    if total != 8 as UInt32
+        return 1
+    if stop_early() != 1 as UInt32
+        return 2
+    var sum = 0 as Int64
+    for value in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]
+        sum = sum + value
+    if sum != 2080
+        return 3
+    0

@@ -4488,6 +4488,9 @@ auto main(int argc, char** argv) -> int {
     assert_excludes(computed_ir, "extractvalue [64 x i32]");
     auto computed_output = read_successful_command_output(executable.string() + " run " + computed_for.string());
     assert(computed_output == "ones\ntwos\nones\n");
+    auto literal_order = fixtures / "array_literal_iteration_order.or";
+    auto literal_output = read_successful_command_output(executable.string() + " run " + literal_order.string());
+    assert(literal_output == "first\nbody\nfirst\n");
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,
