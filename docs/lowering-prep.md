@@ -71,6 +71,29 @@ Execution showed no consistent slowdown, but startup and thread scheduling limit
 precision. Below 64 both compilers unroll, so these controls cannot establish
 whether a lower cutoff would help. Do not gate tests on local timings.
 
+### Below-cutoff comparison (2026-12-28)
+
+Each pair shows unrolled / indexed. Compare the production CLI at `ad84a5a3`
+with a separate build changing only `runtime_iteration_threshold` from 64 to 16.
+Use the pilot workloads above, alternating which variant runs first. Report
+medians of seven object emissions and nine process runs. IR checks found N
+element extractions versus one loop index PHI in each pair. All sums passed.
+
+| Body | Elements | IR bytes | Object ms | Run ms |
+| --- | ---: | ---: | ---: | ---: |
+| Sum | 16 | 3,534 / 1,021 | 48 / 47 | 22 / 23 |
+| Sum | 32 | 6,798 / 1,021 | 51 / 49 | 38 / 29 |
+| Sum | 48 | 10,152 / 1,021 | 53 / 47 | 35 / 38 |
+| Thread | 16 | 16,295 / 2,375 | 54 / 49 | 59 / 60 |
+| Thread | 32 | 32,017 / 2,375 | 61 / 49 | 58 / 59 |
+| Thread | 48 | 47,745 / 2,375 | 67 / 47 | 57 / 57 |
+
+Repeating the scalar runs with eight times as many calls gave 178 / 190 ms
+at 16, 294 / 211 ms at 32 and 260 / 285 ms at 48. Keep 64 for now.
+Indexing consistently reduced IR size, but lowering the cutoff to 32 would
+also include the slower 48-element case. The thread compilation savings
+justify measuring other large loop bodies separately before changing policy.
+
 ## Aggregate-context closure
 
 The aggregate expected-context smoke matrix is now broad enough to stop expanding it by default. Current semantic and CLI coverage pins expected-type propagation through:
