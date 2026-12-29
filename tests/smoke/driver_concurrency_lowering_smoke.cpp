@@ -1073,6 +1073,23 @@ auto main(int argc, char** argv) -> int {
         assert(ir.find("call void @__orison_task_await(ptr %pending)", loop) != std::string::npos);
         assert(ir.find("call void @__orison_thread_join(ptr %worker)", loop) != std::string::npos);
         if (fixed) {
+            for (auto const* prefix : {"%pending.task", "%worker.thread"}) {
+                auto const site = std::string {prefix};
+                assert(ir.find(site + ".env.") == std::string::npos);
+                assert(ir.find(site + ".result.") == std::string::npos);
+                auto const buffers = "ptr " + site + ".env, ptr " + site + ".result, i64 4";
+                for (auto index = 0; index < 3; ++index) {
+                    auto iteration = ir.find("for.iteration.0." + std::to_string(index) + ":");
+                    assert(iteration != std::string::npos);
+                    auto next = ir.find("\nfor.", iteration);
+                    assert(next != std::string::npos);
+                    auto capture = ir.find("ptr " + site + ".env, i32 0, i32 0", iteration);
+                    auto write = ir.find("store i32 %snapshot", capture);
+                    auto spawn = ir.find(buffers, write);
+                    assert(capture < write && write < spawn && spawn < next);
+                    assert(ir.find("load i32, ptr " + site + ".result", spawn) < next);
+                }
+            }
             assert(ir.find("  call void @__orison_concurrency_handle_destroy(ptr %worker.1)\n"
                            "  call void @__orison_concurrency_handle_destroy(ptr %pending.1)\n"
                            "  br label %for.iteration.0.2") != std::string::npos);

@@ -961,23 +961,27 @@ auto lower_thread_let_statement(
     auto cleanup_definition = emit_concurrency_cleanup_thunk(*plan);
 
     auto const binding_prefix = statement.name + "." + std::string(expression_name);
-    auto environment_storage = next_llvm_local_value_name(
-        binding_prefix + ".env",
-        session.state.local_name_counts
-    );
-    // Loop cleanup finishes this worker before the next execution of its spawn site.
+    // Unrolled iterations revisit the same statement after the previous worker has finished.
     auto const reuse_storage = session.state.loop_cleanup_statement == &statement;
-    auto allocate_storage = [&](std::string const& storage, std::string const& type) {
+    auto& state = session.state;
+    auto local_storage = LoopWorkerStorage {};
+    auto& storage = reuse_storage ? state.loop_worker_storage[&statement] : local_storage;
+    auto allocate_storage = [&](std::string const& suffix, std::string const& type) {
+        auto name = next_llvm_local_value_name(binding_prefix + suffix, state.local_name_counts);
+        auto allocation = "  " + name + " = alloca " + type + "\n";
         if (reuse_storage) {
-            session.state.function_entry_allocations.push_back("  " + storage + " = alloca " + type + "\n");
+            state.function_entry_allocations.push_back(std::move(allocation));
         } else {
-            output << "  " << storage << " = alloca " << type << "\n";
+            output << allocation;
         }
+        return name;
     };
-    allocate_storage(environment_storage, plan->environment_layout.llvm_type);
+    if (storage.environment.empty()) {
+        storage.environment = allocate_storage(".env", plan->environment_layout.llvm_type);
+    }
     auto capture_store_result = emit_concurrency_capture_environment_stores(
         *plan,
-        environment_storage,
+        storage.environment,
         session.state,
         output
     );
@@ -996,17 +1000,11 @@ auto lower_thread_let_statement(
         return false;
     }
 
-    auto result_storage = std::string {"null"};
-    if (plan->result_type.type != "void") {
-        result_storage = next_llvm_local_value_name(
-            binding_prefix + ".result",
-            session.state.local_name_counts
-        );
-        allocate_storage(result_storage, plan->result_storage.llvm_type);
+    if (plan->result_type.type != "void" && storage.result == "null") {
+        storage.result = allocate_storage(".result", plan->result_storage.llvm_type);
     }
-
     auto handle_name = next_llvm_local_value_name(statement.name, session.state.local_name_counts);
-    emit_concurrency_spawn(*plan, handle_name, environment_storage, result_storage, output);
+    emit_concurrency_spawn(*plan, handle_name, storage.environment, storage.result, output);
 
     auto const spawn_block_index = next_llvm_block_index(session.state.next_block_index);
     auto const spawn_failed_block = llvm_block_name(binding_prefix + ".spawn_failed", spawn_block_index);
@@ -1024,7 +1022,7 @@ auto lower_thread_let_statement(
         expected_kind,
         statement.name,
         std::move(handle_name),
-        std::move(result_storage),
+        storage.result,
         plan->result_type,
         plan->result_source_type_name,
         statement.line,

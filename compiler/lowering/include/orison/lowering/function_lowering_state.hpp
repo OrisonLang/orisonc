@@ -81,6 +81,11 @@ struct ActiveOwnedLocal {
     std::string storage;
 };
 
+struct LoopWorkerStorage {
+    std::string environment;
+    std::string result = "null";
+};
+
 struct FunctionLoweringState {
     std::unordered_map<std::string, LoweredExpression> immutable_bindings;
     std::unordered_map<std::string, std::string> immutable_integer_constant_values;
@@ -111,6 +116,7 @@ struct FunctionLoweringState {
     OwnershipTransferState ownership_transfers;
     std::vector<syntax::StatementSyntax const*> sibling_statements_after_current;
     syntax::StatementSyntax const* loop_cleanup_statement = nullptr;
+    std::unordered_map<syntax::StatementSyntax const*, LoopWorkerStorage> loop_worker_storage;
     std::vector<syntax::StatementSyntax const*> function_statements_after_current;
     std::vector<std::string> function_entry_allocations;
     std::unordered_map<std::string, std::size_t> local_name_counts;

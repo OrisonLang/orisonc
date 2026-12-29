@@ -115,8 +115,9 @@ drop/cleanup decisions.
 - Unannotated task and thread bindings in `while` and `repeat` use the same semantic result lookup as spawn
   planning. The expression kind and source line identify the result. `Unit` lowers to `void`, not a result buffer.
 - For scalar container elements, an immutable snapshot of a `for` item retains its element type for task and
-  thread capture. Direct capture of the mutable iteration binding remains invalid. Fixed arrays use distinct
-  entry buffers per unrolled spawn; dynamic arrays reuse each spawn's buffers across runtime iterations.
+  thread capture. Direct capture of the mutable iteration binding remains invalid. Fixed-array unrolling reuses
+  entry buffers by spawn statement within each function. Each iteration writes fresh captures and creates a
+  distinct handle. Different statements never share buffers, even when their worker types match.
 - Each spawn statement covered by loop-local worker cleanup gets its own entry-block capture and result storage.
   An explicit await or join, or automatic cleanup, completes the worker before its storage is reused. Capture
   stores and spawning still run each iteration. Unit results still use null storage. Statements outside this
