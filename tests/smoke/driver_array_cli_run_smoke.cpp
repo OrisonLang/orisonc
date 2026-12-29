@@ -4453,6 +4453,16 @@ auto main(int argc, char** argv) -> int {
     assert_contains(choice_ir, "extractvalue [64 x { i32, { ptr, i64, i64 } }] %buffers, 63");
     assert_excludes(choice_ir, "%buffers.fixed_for");
     assert_run_success(executable, choice_for);
+    auto maybe_for = fixtures / "fixed_array_maybe_runtime_for.or";
+    auto maybe_ir = read_successful_command_output(executable.string() + " --emit-llvm " + maybe_for.string());
+    assert_contains(maybe_ir, "getelementptr { i1, i32 }, ptr %readings.addr, i64 %readings.fixed_for");
+    assert_contains(maybe_ir, "call i32 @score({ i1, i32 } %readings.fixed_for");
+    assert_excludes(maybe_ir, "extractvalue [64 x { i1, i32 }]");
+    assert_contains(maybe_ir, "getelementptr i1, ptr %signals.addr, i64 %signals.fixed_for");
+    assert_contains(maybe_ir, "switch i1 %signals.fixed_for");
+    assert_contains(maybe_ir, "extractvalue [64 x { i1, { ptr, i64, i64 } }] %buffers, 63");
+    assert_excludes(maybe_ir, "%buffers.fixed_for");
+    assert_run_success(executable, maybe_for);
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,

@@ -34,7 +34,8 @@ Count `--emit-llvm` output bytes and take the median wall time of three `--emit-
 runs. These local timings measure compilation, not execution speed.
 
 The pilot now uses the sequence loop emitter at 64 elements and above for immutable,
-addressable named arrays of built-in scalars, records or choices that need no cleanup.
+addressable named arrays of built-in scalars, records, choices or `Maybe<T>` values
+that need no cleanup.
 The loop reads existing storage with an unsigned index check against the constant
 length. Smaller arrays, mutable bindings, computed iterables, literals and other
 element types retain unrolling.
@@ -53,6 +54,11 @@ Tag-only choices use the scalar path. Payload choices load the complete tagged
 value and reuse one function-entry slot per loop. `fixed_array_choice_runtime_for.or`
 checks a tag switch with continue, a payload passed to a function and the unrolled
 fallback when one variant owns a DynamicArray.
+
+For `Maybe<T>`, the finalization query checks T recursively, independent of the
+current presence bit. `fixed_array_maybe_runtime_for.or` distinguishes `Some(0)`
+from `Empty`, checks presence-only `Maybe<Unit>` iteration and verifies that
+`Maybe<DynamicArray<UInt32>>` retains unrolling.
 
 ### Pilot comparison (2026-12-28)
 

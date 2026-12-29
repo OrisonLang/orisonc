@@ -744,6 +744,10 @@ int main() {
     assert(orison::lowering::is_trivially_finalizable_source_type("UInt32", context));
     assert(orison::lowering::is_trivially_finalizable_source_type("Bucket", context));
     assert(orison::lowering::is_trivially_finalizable_source_type("Wrapper", context));
+    assert(orison::lowering::is_trivially_finalizable_source_type("Maybe<Unit>", context));
+    assert(orison::lowering::is_trivially_finalizable_source_type("Maybe<Wrapper>", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("Maybe<Holder>", context));
+    assert(!orison::lowering::is_trivially_finalizable_source_type("Maybe<Unknown>", context));
     assert(!orison::lowering::is_trivially_finalizable_source_type("IndexedBucket", context));
     auto byte_buffer = context.records.at("IndexedBucket");
     byte_buffer.name = "ByteBuffer";

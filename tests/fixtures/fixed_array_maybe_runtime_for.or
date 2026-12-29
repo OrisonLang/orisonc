@@ -1,0 +1,40 @@
+package tests.fixed_array_maybe_runtime_for
+
+function count_buffers(buffers: Array<Maybe<DynamicArray<UInt32>>, 64>) -> UInt32
+    var count = 0 as UInt32
+    for buffer in buffers
+        count = count + 1 as UInt32
+    count
+
+function score(reading: Maybe<UInt32>) -> UInt32
+    switch reading
+        Some(value) => value
+        Empty => 1 as UInt32
+
+function sum(readings: Array<Maybe<UInt32>, 64>) -> UInt32
+    var total = 0 as UInt32
+    for reading in readings
+        total = total + score(reading)
+    total
+
+function count_present(signals: Array<Maybe<Unit>, 64>) -> UInt32
+    var count = 0 as UInt32
+    for signal in signals
+        switch signal
+            Some(_) => count = count + 1 as UInt32
+            Empty => continue
+    count
+
+function main() -> Int32
+    let zero: Maybe<UInt32> = Some(0 as UInt32)
+    let high: Maybe<UInt32> = Some(7 as UInt32)
+    let gap: Maybe<UInt32> = Empty
+    let readings: Array<Maybe<UInt32>, 64> = [zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap, zero, gap, high, gap]
+    if sum(readings) != 144 as UInt32
+        return 1
+    let yes: Maybe<Unit> = Some(unit)
+    let no: Maybe<Unit> = Empty
+    let signals: Array<Maybe<Unit>, 64> = [yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes, yes, no, yes, yes]
+    if count_present(signals) != 48 as UInt32
+        return 2
+    0

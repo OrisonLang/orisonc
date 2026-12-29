@@ -45,6 +45,9 @@ auto is_trivially_finalizable_source_type_impl(
     if (auto element_source_type = array_element_source_type_name(source_type_name)) {
         return is_trivially_finalizable_source_type_impl(*element_source_type, context, visiting);
     }
+    if (auto payload = maybe_payload_source_type_name(source_type_name)) {
+        return is_trivially_finalizable_source_type_impl(*payload, context, visiting);
+    }
 
     if (!visiting.insert(source_type).second) {
         return false;

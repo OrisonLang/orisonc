@@ -1613,7 +1613,8 @@ auto lower_fixed_array_for_statement(
         element_type->type != "void" &&
         (llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type ||
          ((context.lowering.records.contains(*element_source_type_name) ||
-           context.lowering.choices.contains(*element_source_type_name)) &&
+           context.lowering.choices.contains(*element_source_type_name) ||
+           maybe_payload_source_type_name(*element_source_type_name).has_value()) &&
           is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)))) {
         if (auto storage = aggregate_storage_for_name(name, session.state)) {
             auto prefix = "%" + name + ".fixed_for" + std::to_string(session.state.next_temporary_index++);
