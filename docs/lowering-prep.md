@@ -10,7 +10,7 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 
 ## Fixed-array iteration audit (2026-12-28)
 
-Named fixed-array `for` loops repeat the body in LLVM IR for each element. Sharing worker
+Before the pilot, named fixed-array `for` loops repeated the body in LLVM IR for each element. Sharing worker
 definitions does not remove repeated capture writes, launches, joins, or cleanup sites.
 An explicit indexed `while` provides a comparison, not a change to compiler behavior.
 
@@ -33,11 +33,13 @@ variant captures a local copy of each item in a thread and adds its joined resul
 Count `--emit-llvm` output bytes and take the median wall time of three `--emit-object`
 runs. These local timings measure compilation, not execution speed.
 
-Pilot runtime iteration at 64 elements and above for immutable, addressable named
-primitive arrays. At 64, even the simple sum emits over ten times the indexed IR.
-This is a trial cutoff, not an optimum. Reuse existing storage and verify loop exits,
-deferred actions and worker cleanup. Keep mutable and computed arrays, literals and
-aggregates on the existing path until snapshot and evaluation order are verified.
+The pilot now uses the sequence loop emitter at 64 elements and above for immutable,
+addressable named arrays of built-in scalar values. The loop reads existing storage
+with an unsigned index check against the constant length. Smaller arrays, mutable
+bindings, computed iterables, literals and aggregate elements retain unrolling.
+The cutoff is provisional. The table records the baseline, not pilot timings.
+The array CLI core suite checks the boundary, mutable snapshots, deferred actions,
+loop exits and thread synchronization in `fixed_array_runtime_for.or`.
 
 ## Aggregate-context closure
 

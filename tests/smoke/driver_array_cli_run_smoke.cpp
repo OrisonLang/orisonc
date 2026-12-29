@@ -4418,6 +4418,20 @@ auto main(int argc, char** argv) -> int {
     auto dynamic_array_owned_element_assignment_rhs_reuse_path =
         fixtures / "dynamic_array_owned_element_assignment_rhs_reuse_rejected.or";
     if (runs_mode("core")) {
+    auto runtime_for = fixtures / "fixed_array_runtime_for.or";
+    auto runtime_ir = read_successful_command_output(executable.string() + " --emit-llvm " + runtime_for.string());
+    assert_contains(runtime_ir, "extractvalue [63 x i32] %items, 62");
+    assert_contains(runtime_ir, "extractvalue [64 x i32]");
+    assert_excludes(runtime_ir, "%buffer.fixed_for");
+    assert_excludes(runtime_ir, "extractvalue [1024 x i32]");
+    assert_contains(runtime_ir, "getelementptr i32, ptr %values.addr, i64 %values.fixed_for");
+    assert_contains(runtime_ir, "getelementptr i32, ptr %items.addr, i64 %items.fixed_for");
+    assert_contains(runtime_ir, "call void @__orison_thread_join(ptr %worker)");
+    assert_contains(runtime_ir, "call void @__orison_concurrency_handle_destroy(ptr %worker)\n  br label %for.continue.");
+    assert_contains(runtime_ir, "call void @__orison_concurrency_handle_destroy(ptr %worker)\n  br label %for.exit.");
+    auto runtime_output = read_successful_command_output(executable.string() + " run " + runtime_for.string());
+    assert(runtime_output == "return\niteration\niteration\niteration\niteration\n");
+    assert_run_success(executable, fixtures / "fixed_array_iteration_audit.or");
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,

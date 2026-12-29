@@ -941,6 +941,82 @@ inline auto emit_computed_dynamic_array_element_owned_cleanup_walk(
 }
 
 template <typename LowerBody>
+auto lower_indexed_for_loop(
+    syntax::StatementSyntax const& statement,
+    FunctionLoweringSession& session,
+    std::ostringstream& output,
+    std::string const& prefix,
+    std::string const& data,
+    std::string const& length,
+    std::string const& element_source_type_name,
+    LoweredType const& element_type,
+    LowerBody& lower_body
+) -> StatementFlow {
+    auto incoming_block = session.state.current_block;
+    auto block_index = next_llvm_block_index(session.state.next_block_index);
+    auto condition_block = llvm_block_name("for.condition", block_index);
+    auto body_block = llvm_block_name("for.body", block_index);
+    auto continue_block = llvm_block_name("for.continue", block_index);
+    auto exit_block = llvm_block_name("for.exit", block_index);
+    emit_llvm_branch(output, condition_block);
+
+    emit_llvm_block_label(output, condition_block);
+    session.state.current_block = condition_block;
+    output << "  " << prefix << ".index = phi i64 [ 0, %" << incoming_block << " ], [ "
+           << prefix << ".next.index, %" << continue_block << " ]\n";
+    output << emit_dynamic_array_bounds_check(
+        prefix + ".more",
+        prefix + ".index",
+        length,
+        DynamicArrayBoundsCheckKind::index_within_length
+    );
+    emit_llvm_conditional_branch(output, prefix + ".more", body_block, exit_block);
+
+    auto loop_scope = BranchBindingScope(session.state);
+    emit_llvm_block_label(output, body_block);
+    session.state.current_block = body_block;
+    output << "  " << prefix << ".element.addr = getelementptr " << element_type.type;
+    output << ", ptr " << data << ", i64 " << prefix << ".index\n";
+    output << "  " << prefix << ".value = load " << element_type.type;
+    output << ", ptr " << prefix << ".element.addr\n";
+    session.state.immutable_bindings[statement.name] = LoweredExpression {
+        .type = element_type.type,
+        .value = prefix + ".value",
+        .signedness = element_type.signedness,
+    };
+    session.state.source_type_names[statement.name] = element_source_type_name;
+    bind_addressable_aggregate_value(
+        statement.name,
+        session.state.immutable_bindings.at(statement.name),
+        session,
+        output
+    );
+
+    auto loop_targets = LoopTargets {
+        .break_target = exit_block,
+        .continue_target = continue_block,
+        .defer_cleanup_depth = session.state.defer_cleanup_scopes.size(),
+    };
+    [[maybe_unused]] auto target_scope = LoopTargetScope {session.state, std::move(loop_targets)};
+    auto body_flow = lower_body();
+    if (body_flow == StatementFlow::failed) {
+        return StatementFlow::failed;
+    }
+    if (body_flow == StatementFlow::falls_through) {
+        emit_llvm_branch(output, continue_block);
+    }
+
+    emit_llvm_block_label(output, continue_block);
+    session.state.current_block = continue_block;
+    output << "  " << prefix << ".next.index = add i64 " << prefix << ".index, 1\n";
+    emit_llvm_branch(output, condition_block);
+
+    emit_llvm_block_label(output, exit_block);
+    session.state.current_block = exit_block;
+    return StatementFlow::falls_through;
+}
+
+template <typename LowerBody>
 auto lower_sequence_for_statement(
     syntax::StatementSyntax const& statement,
     LoweringEmissionContext const& context,
@@ -1420,12 +1496,6 @@ auto lower_sequence_for_statement(
     auto prefix_owner = named_iterable.value_or("computed");
     auto prefix = "%" + prefix_owner + ".sequence_for" +
         std::to_string(session.state.next_temporary_index++);
-    auto incoming_block = session.state.current_block;
-    auto block_index = next_llvm_block_index(session.state.next_block_index);
-    auto condition_block = llvm_block_name("for.condition", block_index);
-    auto body_block = llvm_block_name("for.body", block_index);
-    auto continue_block = llvm_block_name("for.continue", block_index);
-    auto exit_block = llvm_block_name("for.exit", block_index);
 
     if (sequence->kind == DynamicSequenceKind::dynamic_array) {
         output << emit_dynamic_array_descriptor_load(prefix + ".descriptor", *storage);
@@ -1464,62 +1534,10 @@ auto lower_sequence_for_statement(
         output << emit_view_descriptor_field_projection(prefix + ".data", lowered_descriptor->value, 0);
         output << emit_view_descriptor_field_projection(prefix + ".length", lowered_descriptor->value, 1);
     }
-    emit_llvm_branch(output, condition_block);
-
-    emit_llvm_block_label(output, condition_block);
-    session.state.current_block = condition_block;
-    output << "  " << prefix << ".index = phi i64 [ 0, %" << incoming_block << " ], [ "
-           << prefix << ".next.index, %" << continue_block << " ]\n";
-    output << emit_dynamic_array_bounds_check(
-        prefix + ".more",
-        prefix + ".index",
-        prefix + ".length",
-        DynamicArrayBoundsCheckKind::index_within_length
+    return lower_indexed_for_loop(
+        statement, session, output, prefix, prefix + ".data", prefix + ".length",
+        sequence->element_source_type_name, *element_type, lower_body
     );
-    emit_llvm_conditional_branch(output, prefix + ".more", body_block, exit_block);
-
-    auto loop_scope = BranchBindingScope(session.state);
-    emit_llvm_block_label(output, body_block);
-    session.state.current_block = body_block;
-    output << "  " << prefix << ".element.addr = getelementptr " << *element_llvm_type;
-    output << ", ptr " << prefix << ".data, i64 " << prefix << ".index\n";
-    output << "  " << prefix << ".value = load " << *element_llvm_type;
-    output << ", ptr " << prefix << ".element.addr\n";
-    session.state.immutable_bindings[statement.name] = LoweredExpression {
-        .type = element_type->type,
-        .value = prefix + ".value",
-        .signedness = element_type->signedness,
-    };
-    session.state.source_type_names[statement.name] = sequence->element_source_type_name;
-    bind_addressable_aggregate_value(
-        statement.name,
-        session.state.immutable_bindings.at(statement.name),
-        session,
-        output
-    );
-
-    auto loop_targets = LoopTargets {
-        .break_target = exit_block,
-        .continue_target = continue_block,
-        .defer_cleanup_depth = session.state.defer_cleanup_scopes.size(),
-    };
-    [[maybe_unused]] auto target_scope = LoopTargetScope {session.state, std::move(loop_targets)};
-    auto body_flow = lower_body();
-    if (body_flow == StatementFlow::failed) {
-        return StatementFlow::failed;
-    }
-    if (body_flow == StatementFlow::falls_through) {
-        emit_llvm_branch(output, continue_block);
-    }
-
-    emit_llvm_block_label(output, continue_block);
-    session.state.current_block = continue_block;
-    output << "  " << prefix << ".next.index = add i64 " << prefix << ".index, 1\n";
-    emit_llvm_branch(output, condition_block);
-
-    emit_llvm_block_label(output, exit_block);
-    session.state.current_block = exit_block;
-    return StatementFlow::falls_through;
 }
 
 template <typename LowerBody>
@@ -1575,6 +1593,23 @@ auto lower_fixed_array_for_statement(
             "lowering for statements currently requires a fixed-size array iterable"
         );
         return StatementFlow::failed;
+    }
+
+    // Mutable arrays need the original value snapshot, not live reads from their storage.
+    constexpr auto runtime_iteration_threshold = std::size_t {64};
+    auto const& name = statement.expression.text;
+    if (array_type->length >= runtime_iteration_threshold &&
+        statement.expression.kind == syntax::ExpressionKind::name &&
+        session.state.immutable_bindings.contains(name) && !session.state.mutable_bindings.contains(name) &&
+        element_type->type != "void" &&
+        llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type) {
+        if (auto storage = aggregate_storage_for_name(name, session.state)) {
+            auto prefix = "%" + name + ".fixed_for" + std::to_string(session.state.next_temporary_index++);
+            return lower_indexed_for_loop(
+                statement, session, output, prefix, *storage, std::to_string(array_type->length),
+                *element_source_type_name, *element_type, lower_body
+            );
+        }
     }
 
     auto lowered_iterable = lower_expression(
