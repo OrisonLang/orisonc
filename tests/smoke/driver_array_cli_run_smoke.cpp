@@ -4463,6 +4463,15 @@ auto main(int argc, char** argv) -> int {
     assert_contains(maybe_ir, "extractvalue [64 x { i1, { ptr, i64, i64 } }] %buffers, 63");
     assert_excludes(maybe_ir, "%buffers.fixed_for");
     assert_run_success(executable, maybe_for);
+    auto nested_for = fixtures / "fixed_array_nested_runtime_for.or";
+    auto nested_ir = read_successful_command_output(executable.string() + " --emit-llvm " + nested_for.string());
+    assert_contains(nested_ir, "getelementptr [64 x i32], ptr %rows.addr, i64 %rows.fixed_for");
+    assert_contains(nested_ir, "store [64 x i32] %rows.fixed_for");
+    assert_contains(nested_ir, ".item.addr, i64 %row.fixed_for");
+    assert_excludes(nested_ir, "extractvalue [64 x [64 x i32]]");
+    assert_contains(nested_ir, "extractvalue [64 x [2 x { ptr, i64, i64 }]] %buffers, 63");
+    assert_excludes(nested_ir, "%buffers.fixed_for");
+    assert_run_success(executable, nested_for);
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,

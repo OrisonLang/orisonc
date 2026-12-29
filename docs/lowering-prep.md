@@ -34,8 +34,8 @@ Count `--emit-llvm` output bytes and take the median wall time of three `--emit-
 runs. These local timings measure compilation, not execution speed.
 
 The pilot now uses the sequence loop emitter at 64 elements and above for immutable,
-addressable named arrays of built-in scalars, records, choices or `Maybe<T>` values
-that need no cleanup.
+addressable named arrays of built-in scalars, records, choices, `Maybe<T>` values
+or nested fixed arrays that need no cleanup.
 The loop reads existing storage with an unsigned index check against the constant
 length. Smaller arrays, mutable bindings, computed iterables, literals and other
 element types retain unrolling.
@@ -59,6 +59,12 @@ For `Maybe<T>`, the finalization query checks T recursively, independent of the
 current presence bit. `fixed_array_maybe_runtime_for.or` distinguishes `Some(0)`
 from `Empty`, checks presence-only `Maybe<Unit>` iteration and verifies that
 `Maybe<DynamicArray<UInt32>>` retains unrolling.
+
+For nested fixed arrays, each loop applies the cutoff to its own dimension.
+The outer loop copies each row into a reusable function-entry slot. The inner
+loop reads that copy, not the source array. `fixed_array_nested_runtime_for.or`
+checks both loops at 64 elements and the unrolled fallback for rows containing
+owned dynamic arrays.
 
 ### Pilot comparison (2026-12-28)
 

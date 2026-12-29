@@ -1,0 +1,22 @@
+package tests.fixed_array_nested_runtime_for
+
+function count_rows(buffers: Array<Array<DynamicArray<UInt32>, 2>, 64>) -> UInt32
+    var count = 0 as UInt32
+    for pair in buffers
+        count = count + 1 as UInt32
+    count
+
+function sum(rows: Array<Array<UInt32, 64>, 64>) -> UInt32
+    var total = 0 as UInt32
+    for row in rows
+        for value in row
+            total = total + value
+    total
+
+function main() -> Int32
+    let ascending: Array<UInt32, 64> = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64]
+    let twos: Array<UInt32, 64> = [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
+    let rows: Array<Array<UInt32, 64>, 64> = [ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos, ascending, twos]
+    if sum(rows) != 70656 as UInt32
+        return 1
+    0
