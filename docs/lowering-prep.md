@@ -8,6 +8,37 @@ fixed-width integer comparisons returning `Bool`, boolean literals and operators
 parameters, ternary expressions, final value-producing `if ... else` statements, and diagnostics for unsupported
 shapes. Final scalar value-pattern `switch` statements now lower through LLVM case blocks and merge values too.
 
+## Fixed-array iteration audit (2026-12-28)
+
+Named fixed-array `for` loops repeat the body in LLVM IR for each element. Sharing worker
+definitions does not remove repeated capture writes, launches, joins, or cleanup sites.
+An explicit indexed `while` provides a comparison, not a change to compiler behavior.
+
+| Body | Elements | for IR bytes | while IR bytes | for object ms | while object ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Sum | 4 | 1,097 | 1,299 | 55 | 47 |
+| Sum | 16 | 3,534 | 1,305 | 52 | 47 |
+| Sum | 64 | 13,512 | 1,305 | 60 | 48 |
+| Sum | 256 | 54,559 | 1,311 | 117 | 55 |
+| Sum | 1,024 | 224,156 | 1,317 | 1,185 | 128 |
+| Thread | 4 | 4,722 | 2,663 | 56 | 49 |
+| Thread | 16 | 16,295 | 2,669 | 58 | 48 |
+| Thread | 64 | 63,473 | 2,669 | 81 | 53 |
+| Thread | 256 | 255,886 | 2,675 | 203 | 55 |
+
+Run `build/tools/orisonc/orisonc run tests/fixtures/fixed_array_iteration_audit.or` to check
+both sums at 64 elements. For measurements, isolate each function as `sum` in package
+`tests.audit`, without `main`. Vary the array length and matching loop bound. The thread
+variant captures a local copy of each item in a thread and adds its joined result.
+Count `--emit-llvm` output bytes and take the median wall time of three `--emit-object`
+runs. These local timings measure compilation, not execution speed.
+
+Pilot runtime iteration at 64 elements and above for immutable, addressable named
+primitive arrays. At 64, even the simple sum emits over ten times the indexed IR.
+This is a trial cutoff, not an optimum. Reuse existing storage and verify loop exits,
+deferred actions and worker cleanup. Keep mutable and computed arrays, literals and
+aggregates on the existing path until snapshot and evaluation order are verified.
+
 ## Aggregate-context closure
 
 The aggregate expected-context smoke matrix is now broad enough to stop expanding it by default. Current semantic and CLI coverage pins expected-type propagation through:
