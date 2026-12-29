@@ -1316,6 +1316,14 @@ auto inferred_expression_type(
 
         auto left = inferred_expression_type(*expression.left, context, state);
         auto right = inferred_expression_type(*expression.right, context, state);
+        // A bare literal takes its width and signedness from the other integer operand.
+        if (!left && expression.left->kind == syntax::ExpressionKind::integer_literal &&
+            right && right->signedness != IntegerSignedness::not_integer) {
+            left = right;
+        } else if (!right && expression.right->kind == syntax::ExpressionKind::integer_literal &&
+                   left && left->signedness != IntegerSignedness::not_integer) {
+            right = left;
+        }
         if (!left.has_value() || !right.has_value() || left->type != right->type ||
             left->signedness != right->signedness) {
             return std::nullopt;

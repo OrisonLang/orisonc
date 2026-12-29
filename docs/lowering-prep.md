@@ -96,8 +96,10 @@ describes current lowering, not a new language rule.
 The integer control now uses `var sum = 0` in an Int32 function. Lowering
 matches semantic analysis: a bare integer initializer for an unannotated
 `let` or `var` binds as Int64, independent of the function result. The
-fixture checks signed comparison and an explicit UInt32 binding as well.
-Direct literal iteration remains unrolled.
+fixture also checks arithmetic inside comparisons. A bare integer on either
+side of a binary operation adopts the other integer operand's width and
+signedness. `limit - 2082 >= 0` uses signed i64 and `4 < 2 + narrow` uses
+unsigned i32. Direct literal iteration remains unrolled.
 
 ### Pilot comparison (2026-12-28)
 

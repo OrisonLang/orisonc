@@ -4493,6 +4493,10 @@ auto main(int argc, char** argv) -> int {
     assert_contains(literal_ir, "%sum.addr = alloca i64");
     assert_contains(literal_ir, "icmp sle i64 %limit,");
     assert_contains(literal_ir, "%narrow.addr = alloca i32");
+    assert_contains(literal_ir, "sub i64 %limit, 2082");
+    assert_contains(literal_ir, "icmp sge i64");
+    assert_contains(literal_ir, "add i32 2,");
+    assert_contains(literal_ir, "icmp ult i32 4,");
     auto literal_output = read_successful_command_output(executable.string() + " run " + literal_order.string());
     assert(literal_output == "first\nbody\nfirst\n");
     assert_emit_llvm_success(executable, generic_record_literal_path);

@@ -41,4 +41,8 @@ function main() -> Int32
     var narrow: UInt32 = 1
     if narrow != 1
         return 5
+    if limit - 2082 >= 0
+        return 6
+    if 4 < 2 + narrow
+        return 7
     0
