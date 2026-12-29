@@ -103,6 +103,33 @@ signedness. `limit - 2082 >= 0` uses signed i64 and `4 < 2 + narrow` uses
 unsigned i32. The fixture also checks the 63-element fallback, binary and
 hexadecimal constants, and continue and break in the indexed unsigned loop.
 
+### Fixed-array ownership audit (2026-12-29)
+
+Keep cleanup-bearing elements off the indexed path. Unrolling avoids the new
+snapshot path but does not guarantee cleanup for computed iterables.
+
+- **Named owner:** `fixed_array_owned_iteration.or` binds the result of
+  `make_buffers()` to a local, reads the first payload, breaks, then reads
+  the second. The executable checks the sum (18). The IR test checks two
+  deallocation sites after loop exit, one for each original element.
+- **Computed owner (open defect):** Replace the named binding and loop header
+  with `for buffer in make_buffers()` and return only the accumulated total.
+  The helper returns two populated dynamic arrays inside records. In IR probes
+  with fallthrough, continue, break or an early scalar return, the caller
+  evaluated the helper once but emitted no cleanup for either allocation.
+  The two-element case reproduces this independently of the 64-element cutoff.
+- **Loop item:** Semantic analysis clears non-scalar item types in the
+  `for_statement` branch. Lowering extracts an addressable copy. Reading a field
+  does not establish that moving, mutating or capturing an owning item is safe.
+  A shallow snapshot can alias storage invalidated by a later replacement.
+
+First give helper-returned arrays of owning records a loop-scoped owner.
+Keep it live across continue and release all live elements, including unvisited
+ones, on exhaustion, break and return. Verify those edges before optimizing.
+Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
+presence separately. Effectful literal evaluation must still skip unvisited
+expressions; it cannot use an eager snapshot.
+
 ### Pilot comparison (2026-12-28)
 
 Each pair shows the unrolled baseline (`b5cb9827`) then the pilot (`1e75260a`) on

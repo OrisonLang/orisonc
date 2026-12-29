@@ -1,0 +1,24 @@
+package tests.fixed_array_owned_iteration
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function named() -> UInt32
+    let buffers: Array<Buffer, 2> = make_buffers()
+    var total = 0 as UInt32
+    for buffer in buffers
+        total = total + buffer.data[0]
+        break
+    total + buffers[1].data[0]
+
+function main() -> Int32
+    if named() != 18 as UInt32
+        return 1
+    0
