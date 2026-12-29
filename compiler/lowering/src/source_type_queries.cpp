@@ -33,7 +33,10 @@ auto is_trivially_finalizable_source_type_impl(
     LoweringContext const& context,
     std::unordered_set<std::string>& visiting
 ) -> bool {
-    if (is_scalar_or_nonowning_source_type(source_type_name)) {
+    // A declared aggregate such as ByteBuffer can start with a scalar name.
+    auto source_type = std::string {source_type_name};
+    if (!context.records.contains(source_type) && !context.choices.contains(source_type) &&
+        is_scalar_or_nonowning_source_type(source_type_name)) {
         return true;
     }
     if (dynamic_array_element_source_type_name(source_type_name).has_value()) {
@@ -43,7 +46,6 @@ auto is_trivially_finalizable_source_type_impl(
         return is_trivially_finalizable_source_type_impl(*element_source_type, context, visiting);
     }
 
-    auto source_type = std::string {source_type_name};
     if (!visiting.insert(source_type).second) {
         return false;
     }

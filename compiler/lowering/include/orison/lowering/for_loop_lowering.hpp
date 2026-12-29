@@ -950,7 +950,8 @@ auto lower_indexed_for_loop(
     std::string const& length,
     std::string const& element_source_type_name,
     LoweredType const& element_type,
-    LowerBody& lower_body
+    LowerBody& lower_body,
+    std::optional<std::string> item_storage = std::nullopt
 ) -> StatementFlow {
     auto incoming_block = session.state.current_block;
     auto block_index = next_llvm_block_index(session.state.next_block_index);
@@ -985,12 +986,20 @@ auto lower_indexed_for_loop(
         .signedness = element_type.signedness,
     };
     session.state.source_type_names[statement.name] = element_source_type_name;
-    bind_addressable_aggregate_value(
-        statement.name,
-        session.state.immutable_bindings.at(statement.name),
-        session,
-        output
-    );
+    if (item_storage) {
+        output << "  store " << element_type.type << " " << prefix << ".value, ptr " << *item_storage << "\n";
+        session.state.addressable_bindings[statement.name] = AddressableBinding {
+            .type = element_type,
+            .storage = std::move(*item_storage),
+        };
+    } else {
+        bind_addressable_aggregate_value(
+            statement.name,
+            session.state.immutable_bindings.at(statement.name),
+            session,
+            output
+        );
+    }
 
     auto loop_targets = LoopTargets {
         .break_target = exit_block,
@@ -1602,12 +1611,22 @@ auto lower_fixed_array_for_statement(
         statement.expression.kind == syntax::ExpressionKind::name &&
         session.state.immutable_bindings.contains(name) && !session.state.mutable_bindings.contains(name) &&
         element_type->type != "void" &&
-        llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type) {
+        (llvm_type_for(syntax::TypeSyntax {*element_source_type_name, {}}) == element_type->type ||
+         (context.lowering.records.contains(*element_source_type_name) &&
+          is_trivially_finalizable_source_type(*element_source_type_name, context.lowering)))) {
         if (auto storage = aggregate_storage_for_name(name, session.state)) {
             auto prefix = "%" + name + ".fixed_for" + std::to_string(session.state.next_temporary_index++);
+            auto item_storage = std::optional<std::string> {};
+            if (is_aggregate_llvm_type(element_type->type)) {
+                // Preserve the by-value item without allocating on every backedge.
+                item_storage = prefix + ".item.addr";
+                session.state.function_entry_allocations.push_back(
+                    "  " + *item_storage + " = alloca " + element_type->type + "\n"
+                );
+            }
             return lower_indexed_for_loop(
                 statement, session, output, prefix, *storage, std::to_string(array_type->length),
-                *element_source_type_name, *element_type, lower_body
+                *element_source_type_name, *element_type, lower_body, std::move(item_storage)
             );
         }
     }

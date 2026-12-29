@@ -745,6 +745,11 @@ int main() {
     assert(orison::lowering::is_trivially_finalizable_source_type("Bucket", context));
     assert(orison::lowering::is_trivially_finalizable_source_type("Wrapper", context));
     assert(!orison::lowering::is_trivially_finalizable_source_type("IndexedBucket", context));
+    auto byte_buffer = context.records.at("IndexedBucket");
+    byte_buffer.name = "ByteBuffer";
+    byte_buffer.llvm_type_name = "%record.ByteBuffer";
+    context.records.emplace("ByteBuffer", byte_buffer);
+    assert(!orison::lowering::is_trivially_finalizable_source_type("ByteBuffer", context));
     assert(!orison::lowering::is_trivially_finalizable_source_type("Holder", context));
     assert(!orison::lowering::is_trivially_finalizable_source_type("Unknown", context));
     context.records.emplace("IndexConfig", orison::lowering::LoweredRecordLayout {

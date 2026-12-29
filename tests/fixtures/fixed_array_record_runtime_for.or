@@ -1,0 +1,37 @@
+package tests.fixed_array_record_runtime_for
+
+record Point
+    x: UInt32
+    y: UInt32
+
+record Sample
+    point: Point
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function read_buffers(buffers: Array<Buffer, 64>) -> UInt32
+    var count = 0 as UInt32
+    for buffer in buffers
+        count = count + 1 as UInt32
+    count
+
+function sum(samples: Array<Sample, 64>) -> UInt32
+    var total = 0 as UInt32
+    for sample in samples
+        if sample.point.x == 0 as UInt32
+            continue
+        if sample.point.x == 3 as UInt32
+            break
+        total = total + sample.point.y
+    total
+
+function main() -> Int32
+    let a = Sample(Point(1, 2))
+    let b = Sample(Point(2, 5))
+    let skip = Sample(Point(0, 99))
+    let stop = Sample(Point(3, 99))
+    let samples: Array<Sample, 64> = [a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, skip, a, a, b, stop, a]
+    if sum(samples) != 142 as UInt32
+        return 1
+    0

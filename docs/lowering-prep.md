@@ -34,12 +34,19 @@ Count `--emit-llvm` output bytes and take the median wall time of three `--emit-
 runs. These local timings measure compilation, not execution speed.
 
 The pilot now uses the sequence loop emitter at 64 elements and above for immutable,
-addressable named arrays of built-in scalar values. The loop reads existing storage
-with an unsigned index check against the constant length. Smaller arrays, mutable
-bindings, computed iterables, literals and aggregate elements retain unrolling.
+addressable named arrays of built-in scalars or records that need no cleanup.
+The loop reads existing storage with an unsigned index check against the constant
+length. Smaller arrays, mutable bindings, computed iterables, literals and other
+element types retain unrolling.
 The cutoff is provisional. The table records the baseline, not pilot timings.
 The array CLI core suite checks the boundary, mutable snapshots, deferred actions,
 loop exits and thread synchronization in `fixed_array_runtime_for.or`.
+
+For records, the finalization query checks declared layouts recursively before
+accepting scalar-like names. Each iteration copies the loaded value into one
+function-entry slot per loop. Field access uses that copy, not the array element.
+`fixed_array_record_runtime_for.or` checks nested fields, continue, break and
+the unrolled fallback for records containing an owned DynamicArray.
 
 ### Pilot comparison (2026-12-28)
 

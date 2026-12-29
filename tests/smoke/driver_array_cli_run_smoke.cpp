@@ -4432,6 +4432,17 @@ auto main(int argc, char** argv) -> int {
     auto runtime_output = read_successful_command_output(executable.string() + " run " + runtime_for.string());
     assert(runtime_output == "return\niteration\niteration\niteration\niteration\n");
     assert_run_success(executable, fixtures / "fixed_array_iteration_audit.or");
+    auto record_for = fixtures / "fixed_array_record_runtime_for.or";
+    auto record_ir = read_successful_command_output(executable.string() + " --emit-llvm " + record_for.string());
+    assert_contains(record_ir, "getelementptr %record.Sample, ptr %samples.addr, i64 %samples.fixed_for");
+    assert_excludes(record_ir, "extractvalue [64 x %record.Sample]");
+    assert_contains(record_ir, "extractvalue [64 x %record.Buffer] %buffers, 63");
+    assert_excludes(record_ir, "%buffers.fixed_for");
+    auto item_slot = record_ir.find(".item.addr = alloca %record.Sample");
+    auto condition = record_ir.find("for.condition.");
+    assert(condition != std::string::npos && item_slot < condition);
+    assert_contains(record_ir, "store %record.Sample %samples.fixed_for");
+    assert_run_success(executable, record_for);
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,
