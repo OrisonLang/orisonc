@@ -34,7 +34,7 @@ Count `--emit-llvm` output bytes and take the median wall time of three `--emit-
 runs. These local timings measure compilation, not execution speed.
 
 The pilot now uses the sequence loop emitter at 64 elements and above for immutable,
-addressable named arrays of built-in scalars or records that need no cleanup.
+addressable named arrays of built-in scalars, records or choices that need no cleanup.
 The loop reads existing storage with an unsigned index check against the constant
 length. Smaller arrays, mutable bindings, computed iterables, literals and other
 element types retain unrolling.
@@ -47,6 +47,12 @@ accepting scalar-like names. Each iteration copies the loaded value into one
 function-entry slot per loop. Field access uses that copy, not the array element.
 `fixed_array_record_runtime_for.or` checks nested fields, continue, break and
 the unrolled fallback for records containing an owned DynamicArray.
+
+For choices, every variant payload must pass the recursive finalization check.
+Tag-only choices use the scalar path. Payload choices load the complete tagged
+value and reuse one function-entry slot per loop. `fixed_array_choice_runtime_for.or`
+checks a tag switch with continue, a payload passed to a function and the unrolled
+fallback when one variant owns a DynamicArray.
 
 ### Pilot comparison (2026-12-28)
 

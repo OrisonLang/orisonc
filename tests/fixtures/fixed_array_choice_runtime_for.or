@@ -1,0 +1,50 @@
+package tests.fixed_array_choice_runtime_for
+
+choice Reading
+    Missing
+    Measured(value: UInt32)
+
+choice Signal
+    Off
+    On
+
+choice Buffered
+    Vacant
+    Filled(values: DynamicArray<UInt32>)
+
+function count_buffers(buffers: Array<Buffered, 64>) -> UInt32
+    var count = 0 as UInt32
+    for buffer in buffers
+        count = count + 1 as UInt32
+    count
+
+function score(reading: Reading) -> UInt32
+    switch reading
+        Missing => 1 as UInt32
+        Measured(value) => value
+
+function sum(readings: Array<Reading, 64>) -> UInt32
+    var total = 0 as UInt32
+    for reading in readings
+        total = total + score(reading)
+    total
+
+function count_on(signals: Array<Signal, 64>) -> UInt32
+    var count = 0 as UInt32
+    for signal in signals
+        switch signal
+            Off => continue
+            On => count = count + 1 as UInt32
+    count
+
+function main() -> Int32
+    let low: Reading = Measured(2 as UInt32)
+    let high: Reading = Measured(7 as UInt32)
+    let gap: Reading = Missing
+    let readings: Array<Reading, 64> = [low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap, low, gap, high, gap]
+    if sum(readings) != 176 as UInt32
+        return 1
+    let signals: Array<Signal, 64> = [On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On, On, Off, On, On]
+    if count_on(signals) != 48 as UInt32
+        return 2
+    0

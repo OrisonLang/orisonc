@@ -4443,6 +4443,16 @@ auto main(int argc, char** argv) -> int {
     assert(condition != std::string::npos && item_slot < condition);
     assert_contains(record_ir, "store %record.Sample %samples.fixed_for");
     assert_run_success(executable, record_for);
+    auto choice_for = fixtures / "fixed_array_choice_runtime_for.or";
+    auto choice_ir = read_successful_command_output(executable.string() + " --emit-llvm " + choice_for.string());
+    assert_contains(choice_ir, "getelementptr { i32, i32 }, ptr %readings.addr, i64 %readings.fixed_for");
+    assert_contains(choice_ir, "call i32 @score({ i32, i32 } %readings.fixed_for");
+    assert_excludes(choice_ir, "extractvalue [64 x { i32, i32 }]");
+    assert_contains(choice_ir, "getelementptr i32, ptr %signals.addr, i64 %signals.fixed_for");
+    assert_contains(choice_ir, "switch i32 %signals.fixed_for");
+    assert_contains(choice_ir, "extractvalue [64 x { i32, { ptr, i64, i64 } }] %buffers, 63");
+    assert_excludes(choice_ir, "%buffers.fixed_for");
+    assert_run_success(executable, choice_for);
     assert_emit_llvm_success(executable, generic_record_literal_path);
     assert_emit_object_success(
         executable,
