@@ -1,0 +1,8 @@
+package tests.fixed_array_literal_write
+
+record Header
+    magic: Array<UInt32, 2>
+
+function update(input: Header) -> Unit
+    var header = input
+    header.magic[2 as UInt64] = 7 as UInt32

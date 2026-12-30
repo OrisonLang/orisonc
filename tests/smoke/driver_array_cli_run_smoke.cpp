@@ -4608,7 +4608,17 @@ auto main(int argc, char** argv) -> int {
     assert_contains(constant_view_ir, "store i32 7, ptr %frames.element.window.data.view_assign");
     auto invalid_frame = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_view_out_of_bounds.or").string());
-    assert_contains(invalid_frame, ":10: error: fixed-array index out of bounds in view field assignment");
+    assert_contains(invalid_frame, ":10: error: fixed-array index out of bounds for length 2");
+    auto invalid_read = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_literal_read.or").string());
+    assert_contains(invalid_read, ":4: error: fixed-array index out of bounds for length 2");
+    auto invalid_write = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_literal_write.or").string());
+    assert_contains(invalid_write, ":8: error: fixed-array index out of bounds for length 2");
+    auto invalid_compound = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_literal_compound.or").string());
+    assert_contains(invalid_compound, ":5: error: fixed-array index out of bounds for length 2");
+    assert_run_success(executable, fixtures / "fixed_array_literal_valid.or");
     auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_shared_view_write.or").string());
     assert_contains(indexed_shared_field, ":10: error: indexed assignment through a view field requires exclusive View<T>");

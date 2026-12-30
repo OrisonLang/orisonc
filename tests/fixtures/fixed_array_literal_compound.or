@@ -1,0 +1,6 @@
+package tests.fixed_array_literal_compound
+
+function main() -> Int32
+    var matrix: Array<Array<Int32, 2>, 1> = [[1, 2]]
+    matrix[0][2] += 3
+    matrix[0][1] - 5

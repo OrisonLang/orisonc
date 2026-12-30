@@ -1,0 +1,4 @@
+package tests.fixed_array_literal_read
+
+function read(items: Array<UInt32, 2>) -> UInt32
+    items[2]

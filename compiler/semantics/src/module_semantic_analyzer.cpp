@@ -2890,6 +2890,7 @@ private:
             return;
         }
 
+        auto const& index = expression.arguments.front();
         if (expression.left) {
             auto base_type_name = infer_expression_type_name(*expression.left);
             auto resolved_base_type_name = resolve_type_alias_target_name(base_type_name);
@@ -2902,9 +2903,29 @@ private:
                 );
                 return;
             }
+            if (resolved_base_type_name && resolved_base_type_name->starts_with("Array<")) {
+                using Kind = syntax::ExpressionKind;
+                auto const* literal = &index;
+                if (index.kind == Kind::cast && index.left && index_limit(index.text)) {
+                    literal = index.left.get();
+                }
+                auto const negative = literal->kind == Kind::unary && literal->text == "-" && literal->left;
+                if (negative) {
+                    literal = literal->left.get();
+                }
+                if (literal->kind == Kind::integer_literal) {
+                    auto array = fixed_array_source_type(*resolved_base_type_name);
+                    auto value = literal_index(*literal);
+                    if (array && (!value || (negative && *value != 0) || *value >= array->length)) {
+                        diagnostics_.error(index.line, "fixed-array index out of bounds for length " +
+                            std::to_string(array->length));
+                        return;
+                    }
+                }
+            }
         }
 
-        auto index_type_name = infer_expression_type_name(expression.arguments.front());
+        auto index_type_name = infer_expression_type_name(index);
         auto resolved_index_type_name = resolve_type_alias_target_name(index_type_name);
         if (!index_type_name.empty() &&
             (!resolved_index_type_name.has_value() ||

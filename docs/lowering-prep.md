@@ -194,6 +194,12 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   are checked at compile time on this path. Shared fields and shared receivers
   remain read-only. Intermediate dynamic-array indices and pointer dereferences
   are outside this write path.
+- **Fixed-array literal bounds (2026-12-30):** Semantic analysis checks integer
+  literal indices against each resolved fixed extent before lowering. CLI
+  fixtures cover direct reads, record-field writes, nested compound updates,
+  indexed view fields, and a valid last-element update. Runtime indices still
+  use the existing emitted checks. This audit does not establish coverage for
+  unresolved base types or arbitrary constant expressions.
 
 ### Pilot comparison (2026-12-28)
 
