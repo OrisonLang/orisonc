@@ -4519,6 +4519,16 @@ auto main(int argc, char** argv) -> int {
         }
     }
     assert_run_success(executable, shadow_fixture);
+    auto loop_bounds_fixture = fixtures / "fixed_array_owned_loop_bounds.or";
+    auto loop_bounds_ir = read_successful_command_output(
+        executable.string() + " --emit-llvm " + loop_bounds_fixture.string()
+    );
+    auto bounds_declaration = loop_bounds_ir.find("declare void @__orison_dynamic_array_bounds_failed()");
+    assert(bounds_declaration != std::string::npos);
+    assert(loop_bounds_ir.find("declare void @__orison_dynamic_array_bounds_failed()", bounds_declaration + 1) ==
+        std::string::npos);
+    assert_contains(loop_bounds_ir, "call void @__orison_dynamic_array_bounds_failed()");
+    assert_run_success(executable, loop_bounds_fixture);
     auto parameter_ir = read_successful_command_output(
         executable.string() + " --emit-llvm " + (fixtures / "fixed_array_owned_parameter.or").string()
     );

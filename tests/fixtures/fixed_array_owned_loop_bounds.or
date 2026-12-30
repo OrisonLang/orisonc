@@ -1,0 +1,25 @@
+package tests.fixed_array_owned_loop_bounds
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function transferred() -> UInt32
+    let original: Array<Buffer, 2> = make_buffers()
+    let moved: Array<Buffer, 2> = original
+    var total = 0 as UInt32
+    for item in moved
+        total = total + item.data[0]
+    let offsets: Array<UInt32, 2> = [1 as UInt32, 2 as UInt32]
+    for item in offsets
+        total = total + item
+    total
+
+function main() -> Int32
+    (transferred() as Int32) - 21

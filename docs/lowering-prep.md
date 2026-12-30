@@ -167,10 +167,10 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   releases both fields of its own `first` and leaves the outer array intact.
   Returning inside the loop releases both arrays. The hidden owner's cleanup
   plans use its storage identity until the branch restores the outer bindings.
-- **Open: standalone bounds declaration.** Isolating `transferred()` with
-  `make_buffers()` and the record declaration produced an undefined
-  `@__orison_dynamic_array_bounds_failed` reference. Other functions in the
-  combined fixture request the declaration and mask this gap.
+- **Standalone bounds declaration:** `fixed_array_owned_loop_bounds.or`
+  checks that indexing a loop item's dynamic-array field requests exactly one
+  bounds failure declaration. A later scalar loop reuses the item name. No
+  other function in the fixture performs an indexed access.
 
 ### Pilot comparison (2026-12-28)
 

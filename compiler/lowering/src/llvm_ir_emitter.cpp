@@ -3105,14 +3105,16 @@ void collect_source_type_names(
     syntax::ExpressionSyntax const& expression,
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
-    std::unordered_map<std::string, std::string>& source_type_names
+    std::unordered_map<std::string, std::string>& source_type_names,
+    bool* has_dynamic_index
 );
 
 void collect_source_type_names(
     syntax::StatementSyntax const& statement,
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
-    std::unordered_map<std::string, std::string>& source_type_names
+    std::unordered_map<std::string, std::string>& source_type_names,
+    bool* has_dynamic_index = nullptr
 ) {
     if ((statement.kind == syntax::StatementKind::let_binding ||
          statement.kind == syntax::StatementKind::var_binding) &&
@@ -3130,13 +3132,29 @@ void collect_source_type_names(
             source_type_names[statement.name] = std::move(*inferred_type);
         }
     }
-    collect_source_type_names(statement.expression, choices, context, source_type_names);
-    collect_source_type_names(statement.assignment_target, choices, context, source_type_names);
-    for (auto const& nested_statement : statement.nested_statements) {
-        collect_source_type_names(nested_statement, choices, context, source_type_names);
+    collect_source_type_names(statement.expression, choices, context, source_type_names, has_dynamic_index);
+    collect_source_type_names(statement.assignment_target, choices, context, source_type_names, has_dynamic_index);
+    // Inspect the body before a later loop can reuse the same item name.
+    if (has_dynamic_index && statement.kind == syntax::StatementKind::for_statement) {
+        auto state = FunctionLoweringState {};
+        state.source_type_names = source_type_names;
+        if (auto iterable = source_type_name_for_expression(statement.expression, context, state)) {
+            if (auto element = array_element_source_type_name(*iterable)) {
+                state.source_type_names[statement.name] = *element;
+            } else if (auto sequence = dynamic_sequence_source_type(*iterable)) {
+                state.source_type_names[statement.name] = sequence->element_source_type_name;
+            }
+        }
+        for (auto const& nested : statement.nested_statements) {
+            collect_source_type_names(nested, choices, context, state.source_type_names, has_dynamic_index);
+        }
+    } else {
+        for (auto const& nested : statement.nested_statements) {
+            collect_source_type_names(nested, choices, context, source_type_names, has_dynamic_index);
+        }
     }
     for (auto const& alternate_statement : statement.alternate_statements) {
-        collect_source_type_names(alternate_statement, choices, context, source_type_names);
+        collect_source_type_names(alternate_statement, choices, context, source_type_names, has_dynamic_index);
     }
     for (auto const& switch_case : statement.switch_cases) {
         if (switch_case.pattern.kind == syntax::ExpressionKind::call &&
@@ -3160,7 +3178,7 @@ void collect_source_type_names(
         }
         for (auto const& case_statement : switch_case.statements) {
             if (case_statement != nullptr) {
-                collect_source_type_names(*case_statement, choices, context, source_type_names);
+                collect_source_type_names(*case_statement, choices, context, source_type_names, has_dynamic_index);
             }
         }
     }
@@ -3170,24 +3188,30 @@ void collect_source_type_names(
     syntax::ExpressionSyntax const& expression,
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
-    std::unordered_map<std::string, std::string>& source_type_names
+    std::unordered_map<std::string, std::string>& source_type_names,
+    bool* has_dynamic_index
 ) {
+    if (has_dynamic_index && !*has_dynamic_index &&
+        expression.kind == syntax::ExpressionKind::index_access && expression.left) {
+        auto base = source_type_for_member_path(*expression.left, context, source_type_names);
+        *has_dynamic_index = base && dynamic_array_element_source_type_name(*base).has_value();
+    }
     for (auto const& argument : expression.arguments) {
-        collect_source_type_names(argument, choices, context, source_type_names);
+        collect_source_type_names(argument, choices, context, source_type_names, has_dynamic_index);
     }
     for (auto const& nested_statement : expression.nested_statements) {
         if (nested_statement != nullptr) {
-            collect_source_type_names(*nested_statement, choices, context, source_type_names);
+            collect_source_type_names(*nested_statement, choices, context, source_type_names, has_dynamic_index);
         }
     }
     if (expression.left != nullptr) {
-        collect_source_type_names(*expression.left, choices, context, source_type_names);
+        collect_source_type_names(*expression.left, choices, context, source_type_names, has_dynamic_index);
     }
     if (expression.right != nullptr) {
-        collect_source_type_names(*expression.right, choices, context, source_type_names);
+        collect_source_type_names(*expression.right, choices, context, source_type_names, has_dynamic_index);
     }
     if (expression.alternate != nullptr) {
-        collect_source_type_names(*expression.alternate, choices, context, source_type_names);
+        collect_source_type_names(*expression.alternate, choices, context, source_type_names, has_dynamic_index);
     }
 }
 
@@ -3323,11 +3347,14 @@ auto has_dynamic_array_index_read(
             owner_names.insert(parameter.name);
         }
     }
+    auto found = false;
     for (auto const& statement : function.body_statements) {
         collect_dynamic_array_owner_names(statement, choices, owner_names);
-        collect_source_type_names(statement, choices, context, state.source_type_names);
+        collect_source_type_names(statement, choices, context, state.source_type_names, &found);
+        if (found) {
+            return true;
+        }
     }
-    auto found = false;
     walk_function_expressions(function, [&owner_names, &state, &found, &context](syntax::ExpressionSyntax const& expression) {
         if (found ||
             expression.kind != syntax::ExpressionKind::index_access ||
