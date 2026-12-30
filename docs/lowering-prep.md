@@ -163,10 +163,10 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   only the final callee releases each field once. A standalone parameter fixture
   also checks cleanup after a loop exits via `break`. Final `recur` functions
   retain their separate parameter cleanup path.
-- **Open: shadowed cleanup.** Declaring a fresh mutable `first = make_buffers()`
-  inside each iteration over outer `first` and writing its first payload
-  emitted three construction calls but only two releases. Renaming the inner
-  binding to `other` emitted six releases. This is distinct from source aliasing.
+- **Shadowed cleanup:** `fixed_array_owned_shadow.or` checks that each iteration
+  releases both fields of its own `first` and leaves the outer array intact.
+  Returning inside the loop releases both arrays. The hidden owner's cleanup
+  plans use its storage identity until the branch restores the outer bindings.
 - **Open: standalone bounds declaration.** Isolating `transferred()` with
   `make_buffers()` and the record declaration produced an undefined
   `@__orison_dynamic_array_bounds_failed` reference. Other functions in the

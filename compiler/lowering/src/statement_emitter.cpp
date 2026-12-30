@@ -32,6 +32,7 @@
 #include "orison/semantics/drop_model.hpp"
 
 #include <algorithm>
+#include <ranges>
 #include <cctype>
 #include <limits>
 #include <optional>
@@ -780,6 +781,24 @@ auto seed_record_field_dynamic_array_local_cleanup_plans(
     auto storage = aggregate_storage_for_name(owner_name, session.state);
     if (!storage.has_value()) {
         return true;
+    }
+
+    // BranchBindingScope restores the outer plans on fallthrough. Keep them
+    // distinct here so a return inside the shadowing scope still releases both.
+    if (fixed_array_parameter_owns_record_storage(source_type->second, context)) {
+        for (auto const& local : session.state.active_owned_locals | std::views::reverse) {
+            if (local.owner_name != owner_name || local.storage == *storage) {
+                continue;
+            }
+            auto const prefix = local.owner_name + ".";
+            auto const hidden_owner = ".shadow." + local.storage.substr(1);
+            for (auto& plan : session.state.dynamic_array_local_cleanup_plans) {
+                if (plan.owner_name.starts_with(prefix)) {
+                    plan.owner_name = hidden_owner + plan.owner_name.substr(owner_name.size());
+                }
+            }
+            break;
+        }
     }
 
     return seed_record_type_dynamic_array_local_cleanup_plans(

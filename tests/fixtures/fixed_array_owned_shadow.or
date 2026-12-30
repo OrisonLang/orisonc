@@ -1,0 +1,25 @@
+package tests.fixed_array_owned_shadow
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function early() -> Int32
+    var first = make_buffers()
+    for item in first
+        var first = make_buffers()
+        return first[0].data[0] as Int32
+    0
+
+function main() -> Int32
+    var first = make_buffers()
+    for item in first
+        var first = make_buffers()
+        first[0].data[0] = 42 as UInt32
+    (first[0].data[0] as Int32) + early() - 14

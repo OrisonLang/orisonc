@@ -4496,6 +4496,29 @@ auto main(int argc, char** argv) -> int {
         }
     }
     assert_run_success(executable, arguments_fixture);
+    auto shadow_fixture = fixtures / "fixed_array_owned_shadow.or";
+    auto shadow_ir = read_successful_command_output(executable.string() + " --emit-llvm " + shadow_fixture.string());
+    for (std::string function : {"main", "early"}) {
+        auto start = shadow_ir.find("define i32 @" + function + "(");
+        assert(start != std::string::npos);
+        auto body = shadow_ir.substr(start, shadow_ir.find("\n}", start) - start);
+        auto first = body.find("\nfor.iteration.");
+        auto second = body.find("\nfor.iteration.", first + 1);
+        auto exit = body.find("\nfor.exit.");
+        assert(first < second && second < exit && exit != std::string::npos);
+        for (auto begin : {first, second, exit}) {
+            auto end = begin == first ? second : begin == second ? exit : body.size();
+            auto expected = function == "early" && begin != exit ? 4 : 2;
+            auto releases = 0;
+            auto pos = begin;
+            while ((pos = body.find("call void @__orison_dynamic_array_deallocate", pos)) < end) {
+                ++releases;
+                ++pos;
+            }
+            assert(releases == expected);
+        }
+    }
+    assert_run_success(executable, shadow_fixture);
     auto parameter_ir = read_successful_command_output(
         executable.string() + " --emit-llvm " + (fixtures / "fixed_array_owned_parameter.or").string()
     );
