@@ -1,6 +1,8 @@
 #include "orison/semantics/module_semantic_analyzer.hpp"
 
 #include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <limits>
 #include <optional>
 #include <string>
@@ -166,6 +168,8 @@ public:
     }
 
 private:
+    using IterationPath = std::vector<SemanticAggregatePathSegment>;
+
     struct Binding {
         std::string name;
         std::string type_name;
@@ -174,7 +178,7 @@ private:
         bool receiver_binding = false;
         bool parameter_binding = false;
         bool module_constant = false;
-        std::vector<std::string> borrowed_iteration_sources;
+        std::vector<IterationPath> borrowed_iteration_sources;
         std::size_t scope_depth = 0;
         std::size_t declaration_line = 0;
     };
@@ -7613,7 +7617,8 @@ private:
 
         if (statement.kind == syntax::StatementKind::for_statement) {
             auto const* root = &statement.expression;
-            while (root->kind == syntax::ExpressionKind::member_access && root->left) {
+            while ((root->kind == syntax::ExpressionKind::member_access ||
+                    root->kind == syntax::ExpressionKind::index_access) && root->left) {
                 root = root->left.get();
             }
             auto const named = root->kind == syntax::ExpressionKind::name;
@@ -7786,19 +7791,65 @@ private:
 
     enum class ItemUse { value, scalar_read, write, address, iteration };
 
-    // An index selects storage within the array, not a disjoint record field.
-    static auto iteration_path(syntax::ExpressionSyntax const& expression) -> std::string {
+    auto iteration_index(syntax::ExpressionSyntax const& index) const -> std::string {
+        if (index.kind != syntax::ExpressionKind::integer_literal) {
+            return {};
+        }
+        auto text = normalized_integer_literal_text(index.text);
+        auto digits = std::string_view {text};
+        auto base = 10;
+        if (digits.starts_with("0x") || digits.starts_with("0X")) {
+            base = 16;
+            digits.remove_prefix(2);
+        } else if (digits.starts_with("0b") || digits.starts_with("0B")) {
+            base = 2;
+            digits.remove_prefix(2);
+        }
+        std::uint64_t value = 0;
+        auto end = digits.data() + digits.size();
+        auto result = std::from_chars(digits.data(), end, value, base);
+        return result.ec == std::errc {} && result.ptr == end ? std::to_string(value) : std::string {};
+    }
+
+    auto iteration_path(syntax::ExpressionSyntax const& expression) const -> IterationPath {
         auto* node = &expression;
-        std::string suffix;
+        IterationPath path;
         while (node->left) {
             if (node->kind == syntax::ExpressionKind::member_access) {
-                suffix = "." + node->text + suffix;
+                path.push_back({SemanticAggregatePathSegmentKind::member, node->text});
+            } else if (node->kind == syntax::ExpressionKind::index_access && node->arguments.size() == 1) {
+                path.push_back({SemanticAggregatePathSegmentKind::index, iteration_index(node->arguments.front())});
             } else {
-                suffix.clear();
+                break;
             }
             node = node->left.get();
         }
-        return node->text + suffix;
+        std::ranges::reverse(path);
+        return path;
+    }
+
+    static auto iteration_paths_overlap(IterationPath const& left, IterationPath const& right) -> bool {
+        // Compare only the shared prefix. An unknown index may match any element.
+        for (std::size_t i = 0; i < std::min(left.size(), right.size()); ++i) {
+            if (left[i].kind != right[i].kind) {
+                return true;
+            }
+            if (!left[i].name.empty() && !right[i].name.empty() && left[i].name != right[i].name) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    static auto iteration_source_name(std::string root, IterationPath const& path) -> std::string {
+        for (auto const& segment : path) {
+            if (segment.kind == SemanticAggregatePathSegmentKind::member) {
+                root += "." + segment.name;
+            } else {
+                root += segment.name.empty() ? "[...]" : "[" + segment.name + "]";
+            }
+        }
+        return root;
     }
 
     void analyze_expression(
@@ -7873,15 +7924,15 @@ private:
                             binding->value_origin == ValueOriginKind::borrowed_iteration_item)) {
                 auto const capture = !capture_contexts_.empty() &&
                     binding->scope_depth < capture_contexts_.back().scope_depth;
-                auto const path = projection ? iteration_path(*projection) : expression.text;
+                auto const path = projection ? iteration_path(*projection) : IterationPath {};
                 auto const& sources = binding->borrowed_iteration_sources;
                 auto source = std::ranges::find_if(sources, [&](auto const& active) {
-                    return capture || active == path || active.starts_with(path + ".") ||
-                           path.starts_with(active + ".");
+                    return capture || iteration_paths_overlap(active, path);
                 });
                 if (source != sources.end() || binding->value_origin == ValueOriginKind::borrowed_iteration_item) {
-                    auto item = source != sources.end() ? "borrowed loop source '" + *source + "'" :
-                                                          "borrowed loop item '" + expression.text + "'";
+                    auto item = source != sources.end()
+                        ? "borrowed loop source '" + iteration_source_name(expression.text, *source) + "'"
+                        : "borrowed loop item '" + expression.text + "'";
                     if (capture) {
                         diagnostics_.error(expression.line, "cannot capture " + item);
                     } else if (use == ItemUse::write) {
@@ -7889,7 +7940,7 @@ private:
                     } else if (use == ItemUse::address) {
                         diagnostics_.error(expression.line, "cannot take the address of " + item);
                     } else if (use != ItemUse::scalar_read &&
-                               !(use == ItemUse::iteration && source != sources.end() && path == *source)) {
+                               !(use == ItemUse::iteration && source != sources.end() && path.size() == source->size())) {
                         diagnostics_.error(expression.line, "cannot transfer " + item + " or its owned fields");
                     }
                 }

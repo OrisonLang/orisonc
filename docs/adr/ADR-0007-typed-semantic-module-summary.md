@@ -35,8 +35,11 @@ cleanup owner. Semantic analysis checks scalar reads, transfers, writes, address
 requests and captures. Lowering uses the checked line, binding name and type
 when available and retains its temporary-array guard for unchecked input.
 For a named array or a record field such as `holder.items`, the analyzer tracks
-active field paths on the resolved root binding. The source, its ancestors
+active member and index paths on the resolved root binding. The source, its ancestors
 and its elements are protected; disjoint sibling fields remain available.
+Unequal integer literal indices select disjoint elements. An unknown index
+may match any element, so comparison continues through later path segments.
+No index expression is evaluated again to check a borrow.
 Concurrency captures still use the entire root binding.
 The entry snapshot restores the prior borrow state at exit,
 so nested iteration cannot end an outer borrow. This temporary restriction

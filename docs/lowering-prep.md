@@ -122,13 +122,16 @@ snapshot path but does not guarantee cleanup for computed iterables.
   allowed. Moving the record or its owned fields, writing through the item,
   taking its address and capturing it in a task or thread are rejected.
   Lowering retains a fallback for temporary records without a matching fact.
-- **Named or field source:** While the item is borrowed, the original array
+- **Named or projected source:** While the item is borrowed, the original array
   permits scalar reads and nested iteration, but not writes, transfers,
   address-taking or captures. Shadowed locals are independent. The restriction
   ends at loop exit. For `holder.first.items`, replacing `holder.first` or
-  `holder` is also rejected. Sibling fields remain writable. Separate aliases
-  and iterable paths with an intermediate index such as `groups[i].items`
-  are not covered by this check.
+  `holder` is also rejected. Sibling fields remain writable.
+- **Indexed source:** During iteration over `groups[i].items`, a write to
+  `groups[j].items` is rejected unless the indices are provably distinct.
+  The analyzer compares decimal, hexadecimal and binary integer literals by
+  value. Other expressions are treated as unknown. A write to `groups[j].count`
+  remains independent. Separate aliases are not tracked.
 
 Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
 presence separately. Effectful literal evaluation must still skip unvisited

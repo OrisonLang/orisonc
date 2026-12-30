@@ -16481,6 +16481,43 @@ int main() {
         assert(!analyze_orison_fixture(path).has_errors());
     }
 
+    {
+        auto path = smoke_temp_root / "borrowed_indexed_source.or";
+        auto const prefix = std::string {
+            "package demo.indexed\n"
+            "record Buffer\n"
+            "    data: DynamicArray<UInt32>\n"
+            "record Group\n"
+            "    items: Array<Buffer, 2>\n"
+            "    count: UInt32\n"
+            "function read(input: Array<Group, 2>, other: Array<Group, 2>, i: Int64, j: Int64) -> UInt32\n"
+            "    var groups = input\n"
+        };
+        auto literal = prefix + "    for item in groups[0x1].items\n";
+        for (auto write : {"groups = other", "groups[1] = other[0]", "groups[0b1].items = other[0].items",
+                           "groups[i].items[0].data[0] = 1 as UInt32"}) {
+            std::ofstream(path) << literal << "        " << write << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 10,
+                                     "cannot modify borrowed loop source 'groups[1].items'");
+        }
+        std::ofstream(path) << literal << "        groups[0] = other[0]\n"
+                                          "        groups[1].count = item.data[0]\n"
+                                          "        let moved = groups[0].items\n"
+                                          "    groups[1] = other[1]\n    0 as UInt32\n";
+        assert(!analyze_orison_fixture(path).has_errors());
+        auto runtime = prefix + "    for item in groups[i].items\n";
+        for (auto move : {"groups", "groups[i]", "groups[j].items", "groups[0].items[1].data"}) {
+            std::ofstream(path) << runtime << "        let moved = " << move << "\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 10,
+                                     "cannot transfer borrowed loop source 'groups[...].items' or its owned fields");
+        }
+        std::ofstream(path) << runtime << "        for inner in groups[j].items\n"
+                                          "            groups[j].count = inner.data[0]\n"
+                                          "        groups[0].items = other[1].items\n    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path), 12,
+                                 "cannot modify borrowed loop source 'groups[...].items'");
+    }
+
     test_integer_unary_plus_type_success();
     test_valid_unary_operand_types_success();
     test_ordered_boolean_comparison_failure();
