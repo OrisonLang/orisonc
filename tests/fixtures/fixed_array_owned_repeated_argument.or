@@ -1,0 +1,10 @@
+package tests.fixed_array_owned_repeated_argument
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function read(left: Array<Buffer, 2>, right: Array<Buffer, 2>) -> UInt32
+    0 as UInt32
+
+function repeat_owner(first: Array<Buffer, 2>) -> UInt32
+    read(first, first)

@@ -796,6 +796,21 @@ auto seed_record_field_dynamic_array_local_cleanup_plans(
 
 }  // namespace
 
+auto fixed_array_parameter_owns_record_storage(
+    std::string_view source_type,
+    LoweringEmissionContext const& context
+) -> bool {
+    auto element = array_element_source_type_name(source_type);
+    if (!element) {
+        return false;
+    }
+    while (auto nested = array_element_source_type_name(*element)) {
+        element = std::move(nested);
+    }
+    return context.lowering.records.contains(*element) &&
+        source_type_has_dynamic_array_cleanup_descendant(source_type, context);
+}
+
 auto seed_local_cleanup_plans(
     std::string_view owner_name,
     std::size_t source_line,

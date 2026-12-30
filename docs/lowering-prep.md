@@ -157,11 +157,12 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   writes through that element. A complete replacement of `first` restores
   access without changing the transferred array (ADR-0005). These checks
   do not establish aliasing between different runtime index expressions.
-- **Open: repeated arguments.** Calling a helper with two by-value fixed-array
-  parameters as `read(first, first)` passes the same SSA value twice. With a
-  break-only loop over the first parameter, neither function emitted a release.
-  A direct indexed write through the second parameter was rejected as nonmutable.
-  Audit argument transfer and parameter cleanup separately.
+- **By-value arguments:** For fixed arrays of records with owned dynamic arrays,
+  lowering transfers cleanup before evaluating the next argument. This rejects
+  `read(first, first)` as use after move. The forwarding fixture checks that
+  only the final callee releases each field once. A standalone parameter fixture
+  also checks cleanup after a loop exits via `break`. Final `recur` functions
+  retain their separate parameter cleanup path.
 - **Open: shadowed cleanup.** Declaring a fresh mutable `first = make_buffers()`
   inside each iteration over outer `first` and writing its first payload
   emitted three construction calls but only two releases. Renaming the inner

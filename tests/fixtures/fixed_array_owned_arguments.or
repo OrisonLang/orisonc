@@ -1,0 +1,24 @@
+package tests.fixed_array_owned_arguments
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function read(left: Array<Buffer, 2>, right: Array<Buffer, 2>) -> UInt32
+    left[0].data[0] + right[1].data[0]
+
+function forward(first: Array<Buffer, 2>, second: Array<Buffer, 2>) -> UInt32
+    read(first, second)
+
+function main() -> Int32
+    let a = make_buffers()
+    let b = make_buffers()
+    if forward(a, b) != 18 as UInt32
+        return 1
+    0

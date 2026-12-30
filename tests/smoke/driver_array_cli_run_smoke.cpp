@@ -4473,6 +4473,35 @@ auto main(int argc, char** argv) -> int {
         executable, fixtures / "fixed_array_owned_moved_element_write.or", "first.element0"
     );
     assert_run_success(executable, fixtures / "fixed_array_owned_reinitialized.or");
+    assert_dynamic_array_use_after_move_emit_llvm_failure(
+        executable, fixtures / "fixed_array_owned_repeated_argument.or", "first"
+    );
+    auto arguments_fixture = fixtures / "fixed_array_owned_arguments.or";
+    auto arguments_ir = read_successful_command_output(executable.string() + " --emit-llvm " + arguments_fixture.string());
+    for (std::string function : {"read", "forward", "main"}) {
+        auto start = arguments_ir.find("define i32 @" + function + "(");
+        assert(start != std::string::npos);
+        auto body = arguments_ir.substr(start, arguments_ir.find("\n}", start) - start);
+        auto release = std::string {"call void @__orison_dynamic_array_deallocate"};
+        if (function != "read") {
+            assert_excludes(body, release);
+            continue;
+        }
+        for (std::string owner : {"left", "right"}) {
+            for (int element = 0; element < 2; ++element) {
+                auto field = release + "(ptr %" + owner + ".element" + std::to_string(element) + ".data.";
+                auto site = body.find(field);
+                assert(site != std::string::npos && body.find(field, site + 1) == std::string::npos);
+            }
+        }
+    }
+    assert_run_success(executable, arguments_fixture);
+    auto parameter_ir = read_successful_command_output(
+        executable.string() + " --emit-llvm " + (fixtures / "fixed_array_owned_parameter.or").string()
+    );
+    assert_contains(parameter_ir, "declare void @__orison_dynamic_array_deallocate(ptr, i64, i64)");
+    assert_contains(parameter_ir, "call void @__orison_dynamic_array_deallocate(ptr %items.element0.data.");
+    assert_contains(parameter_ir, "call void @__orison_dynamic_array_deallocate(ptr %items.element1.data.");
     for (std::string function : {"transferred", "exhausted", "continued", "stopped", "early"}) {
         auto start = owned_ir.find("define i32 @" + function + "(");
         assert(start != std::string::npos);

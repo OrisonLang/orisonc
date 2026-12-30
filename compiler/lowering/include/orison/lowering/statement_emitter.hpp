@@ -34,6 +34,11 @@ auto value_expression_for(
     syntax::StatementSyntax const& statement
 ) -> syntax::ExpressionSyntax const*;
 
+auto fixed_array_parameter_owns_record_storage(
+    std::string_view source_type,
+    LoweringEmissionContext const& context
+) -> bool;
+
 auto seed_local_cleanup_plans(
     std::string_view owner_name,
     std::size_t source_line,

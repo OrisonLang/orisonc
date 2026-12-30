@@ -3756,6 +3756,12 @@ void emit_function_body(
                 output
             );
         }
+        auto const& parameter = function.parameters[index];
+        if (!has_final_recur &&
+            fixed_array_parameter_owns_record_storage(state.source_type_names.at(parameter.name), context) &&
+            !seed_local_cleanup_plans(parameter.name, function.line, context, session, diagnostics, output)) {
+            return;
+        }
         seed_bound_dynamic_array_parameter_cleanup_owner(
             function.parameters[index].name,
             state.source_type_names.at(function.parameters[index].name),

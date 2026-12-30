@@ -1,0 +1,9 @@
+package tests.fixed_array_owned_parameter
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function consume(items: Array<Buffer, 2>) -> UInt32
+    for item in items
+        break
+    0 as UInt32

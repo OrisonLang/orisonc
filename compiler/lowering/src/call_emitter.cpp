@@ -3,12 +3,14 @@
 #include "orison/lowering/addressable_binding.hpp"
 #include "orison/lowering/aggregate_path.hpp"
 #include "orison/lowering/c_abi_adapter.hpp"
+#include "orison/lowering/cleanup_plan_owner.hpp"
 #include "orison/lowering/expression_emitter.hpp"
 #include "orison/lowering/llvm_names.hpp"
 #include "orison/lowering/lowering_failure_lifecycle.hpp"
 #include "orison/lowering/ownership_transfer.hpp"
 #include "orison/lowering/runtime_index_expression.hpp"
 #include "orison/lowering/source_type_queries.hpp"
+#include "orison/lowering/statement_emitter.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -502,6 +504,10 @@ auto lower_call_arguments_impl(
                 .value = std::move(temporary_name),
                 .signedness = IntegerSignedness::not_integer,
             };
+        }
+        // Transfer before lowering the next argument, not after assembling the call.
+        if (expected_source_type && fixed_array_parameter_owns_record_storage(*expected_source_type, context)) {
+            release_moved_owned_cleanup_expression(arguments[index], context.lowering, session.state);
         }
         if (auto consumed_name = consumed_owned_dynamic_array_argument_name(
                 arguments[index],
