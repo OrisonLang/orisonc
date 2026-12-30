@@ -4466,6 +4466,13 @@ auto main(int argc, char** argv) -> int {
     assert_dynamic_array_use_after_move_emit_llvm_failure(
         executable, fixtures / "fixed_array_owned_iteration_moved_source.or", "first"
     );
+    assert_dynamic_array_use_after_move_emit_llvm_failure(
+        executable, fixtures / "fixed_array_owned_moved_write.or", "first"
+    );
+    assert_dynamic_array_use_after_move_emit_llvm_failure(
+        executable, fixtures / "fixed_array_owned_moved_element_write.or", "first.element0"
+    );
+    assert_run_success(executable, fixtures / "fixed_array_owned_reinitialized.or");
     for (std::string function : {"transferred", "exhausted", "continued", "stopped", "early"}) {
         auto start = owned_ir.find("define i32 @" + function + "(");
         assert(start != std::string::npos);

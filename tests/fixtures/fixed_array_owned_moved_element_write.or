@@ -1,0 +1,17 @@
+package tests.fixed_array_owned_moved_element_write
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function update_after_move() -> UInt32
+    var first: Array<Buffer, 2> = make_buffers()
+    let moved: Buffer = first[0]
+    first[0].data[0] += 1 as UInt32
+    moved.data[0]

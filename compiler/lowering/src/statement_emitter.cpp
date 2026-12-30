@@ -1308,6 +1308,12 @@ auto lower_aggregate_assignment_target_path(
     }
 
     for (auto step_index = std::size_t {0}; step_index < path.steps.size(); ++step_index) {
+        // Descending requires live storage. Leave the final target unchecked here
+        // so a complete assignment can reinitialize a moved owner.
+        if (is_owned_binding_consumed(session.state.ownership_transfers, ownership_owner_name)) {
+            diagnostics.error(target_line, "use after move: " + ownership_owner_name);
+            return std::nullopt;
+        }
         auto const& step = path.steps[step_index];
         auto const is_final_step = step_index + 1 == path.steps.size();
         if (step.kind == AggregatePathStepKind::member) {

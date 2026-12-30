@@ -1,0 +1,22 @@
+package tests.fixed_array_owned_reinitialized
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function make_buffers() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function main() -> Int32
+    var first: Array<Buffer, 2> = make_buffers()
+    let second: Array<Buffer, 2> = first
+    first = make_buffers()
+    first[0].data[0] = 8 as UInt32
+    if second[0].data[0] != 7 as UInt32
+        return 1
+    if first[0].data[0] != 8 as UInt32
+        return 2
+    0

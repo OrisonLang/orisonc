@@ -151,11 +151,12 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   per element under the destination, and rejection of iteration over the old
   source. Moving `first[0]` also blocks iteration over the parent. A direct
   binding from the array to `View<Buffer>` is rejected as a type mismatch.
-- **Open: stale writes.** With mutable `first`, iterating `second` and writing
-  `first[0].data[0] = 8 as UInt32` emits a store through the old descriptor.
-  Reading the same path reports use after move. The write also compiles outside
-  the loop. Check consumed ancestors for scalar assignment targets, preserving
-  complete replacement of moved storage (ADR-0005).
+- **Moved parents:** Assignment lowering now checks each parent before
+  projecting a field or indexing storage. After moving `first`, a write to
+  `first[index].data[0]` is rejected. Moving `first[0]` also blocks compound
+  writes through that element. A complete replacement of `first` restores
+  access without changing the transferred array (ADR-0005). These checks
+  do not establish aliasing between different runtime index expressions.
 - **Open: repeated arguments.** Calling a helper with two by-value fixed-array
   parameters as `read(first, first)` passes the same SSA value twice. With a
   break-only loop over the first parameter, neither function emitted a release.
