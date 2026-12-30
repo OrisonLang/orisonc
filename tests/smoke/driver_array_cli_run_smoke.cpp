@@ -4529,6 +4529,19 @@ auto main(int argc, char** argv) -> int {
         std::string::npos);
     assert_contains(loop_bounds_ir, "call void @__orison_dynamic_array_bounds_failed()");
     assert_run_success(executable, loop_bounds_fixture);
+    auto view_loop_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_loop_view_bounds.or").string());
+    assert_contains(view_loop_ir, "declare void @__orison_dynamic_array_bounds_failed()");
+    assert_contains(view_loop_ir, "call void @__orison_dynamic_array_bounds_failed()");
+    assert_excludes(view_loop_ir, "@__orison_dynamic_array_grow");
+    auto parameter_growth_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "dynamic_array_parameter_growth.or").string());
+    assert_contains(parameter_growth_ir, "declare void @__orison_dynamic_array_grow(");
+    assert_contains(parameter_growth_ir, "call void @__orison_dynamic_array_grow(");
+    assert_excludes(parameter_growth_ir, "@__orison_dynamic_array_allocate");
+    auto borrowed_growth = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_loop_growth_rejected.or").string());
+    assert_contains(borrowed_growth, "cannot transfer borrowed loop item 'item' or its owned fields");
     auto parameter_ir = read_successful_command_output(
         executable.string() + " --emit-llvm " + (fixtures / "fixed_array_owned_parameter.or").string()
     );

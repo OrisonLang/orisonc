@@ -1,0 +1,7 @@
+package tests.fixed_array_loop_view_bounds
+
+function sum(items: Array<View<UInt32>, 2>) -> UInt32
+    var total = 0 as UInt32
+    for item in items
+        total = total + item[0]
+    total

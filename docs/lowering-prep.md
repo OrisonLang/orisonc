@@ -171,6 +171,13 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   checks that indexing a loop item's dynamic-array field requests exactly one
   bounds failure declaration. A later scalar loop reuses the item name. No
   other function in the fixture performs an indexed access.
+- **View indexing and growth:** Iterating `Array<View<UInt32>, 2>` and reading
+  `item[0]` requests the bounds helper. Appending to a mutable local moved
+  from a dynamic-array parameter requests growth without local construction.
+  Appending through a borrowed loop item's owned field remains rejected.
+- **Open: view field layout.** A fixed-array parameter of records containing
+  `data: View<UInt32>` produced an unsized record at the parameter allocation.
+  Direct arrays of views do not exercise that layout path.
 
 ### Pilot comparison (2026-12-28)
 

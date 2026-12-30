@@ -1,0 +1,9 @@
+package tests.fixed_array_loop_growth_rejected
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+function fill(items: Array<Buffer, 2>) -> UInt32
+    for item in items
+        item.data.push(1 as UInt32)
+    0 as UInt32

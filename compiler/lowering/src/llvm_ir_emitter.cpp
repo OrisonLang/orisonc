@@ -3101,12 +3101,17 @@ auto source_type_for_member_path(
     );
 }
 
+struct IndexedSequenceUse {
+    bool views;
+    bool found = false;
+};
+
 void collect_source_type_names(
     syntax::ExpressionSyntax const& expression,
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
     std::unordered_map<std::string, std::string>& source_type_names,
-    bool* has_dynamic_index
+    IndexedSequenceUse* indexed_use
 );
 
 void collect_source_type_names(
@@ -3114,7 +3119,7 @@ void collect_source_type_names(
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
     std::unordered_map<std::string, std::string>& source_type_names,
-    bool* has_dynamic_index = nullptr
+    IndexedSequenceUse* indexed_use = nullptr
 ) {
     if ((statement.kind == syntax::StatementKind::let_binding ||
          statement.kind == syntax::StatementKind::var_binding) &&
@@ -3132,10 +3137,10 @@ void collect_source_type_names(
             source_type_names[statement.name] = std::move(*inferred_type);
         }
     }
-    collect_source_type_names(statement.expression, choices, context, source_type_names, has_dynamic_index);
-    collect_source_type_names(statement.assignment_target, choices, context, source_type_names, has_dynamic_index);
+    collect_source_type_names(statement.expression, choices, context, source_type_names, indexed_use);
+    collect_source_type_names(statement.assignment_target, choices, context, source_type_names, indexed_use);
     // Inspect the body before a later loop can reuse the same item name.
-    if (has_dynamic_index && statement.kind == syntax::StatementKind::for_statement) {
+    if (indexed_use && statement.kind == syntax::StatementKind::for_statement) {
         auto state = FunctionLoweringState {};
         state.source_type_names = source_type_names;
         if (auto iterable = source_type_name_for_expression(statement.expression, context, state)) {
@@ -3146,15 +3151,15 @@ void collect_source_type_names(
             }
         }
         for (auto const& nested : statement.nested_statements) {
-            collect_source_type_names(nested, choices, context, state.source_type_names, has_dynamic_index);
+            collect_source_type_names(nested, choices, context, state.source_type_names, indexed_use);
         }
     } else {
         for (auto const& nested : statement.nested_statements) {
-            collect_source_type_names(nested, choices, context, source_type_names, has_dynamic_index);
+            collect_source_type_names(nested, choices, context, source_type_names, indexed_use);
         }
     }
     for (auto const& alternate_statement : statement.alternate_statements) {
-        collect_source_type_names(alternate_statement, choices, context, source_type_names, has_dynamic_index);
+        collect_source_type_names(alternate_statement, choices, context, source_type_names, indexed_use);
     }
     for (auto const& switch_case : statement.switch_cases) {
         if (switch_case.pattern.kind == syntax::ExpressionKind::call &&
@@ -3178,7 +3183,7 @@ void collect_source_type_names(
         }
         for (auto const& case_statement : switch_case.statements) {
             if (case_statement != nullptr) {
-                collect_source_type_names(*case_statement, choices, context, source_type_names, has_dynamic_index);
+                collect_source_type_names(*case_statement, choices, context, source_type_names, indexed_use);
             }
         }
     }
@@ -3189,29 +3194,31 @@ void collect_source_type_names(
     std::vector<syntax::ChoiceSyntax> const& choices,
     LoweringContext const& context,
     std::unordered_map<std::string, std::string>& source_type_names,
-    bool* has_dynamic_index
+    IndexedSequenceUse* indexed_use
 ) {
-    if (has_dynamic_index && !*has_dynamic_index &&
+    if (indexed_use && !indexed_use->found &&
         expression.kind == syntax::ExpressionKind::index_access && expression.left) {
         auto base = source_type_for_member_path(*expression.left, context, source_type_names);
-        *has_dynamic_index = base && dynamic_array_element_source_type_name(*base).has_value();
+        indexed_use->found = base && (indexed_use->views
+            ? view_element_source_type_name(*base).has_value()
+            : dynamic_array_element_source_type_name(*base).has_value());
     }
     for (auto const& argument : expression.arguments) {
-        collect_source_type_names(argument, choices, context, source_type_names, has_dynamic_index);
+        collect_source_type_names(argument, choices, context, source_type_names, indexed_use);
     }
     for (auto const& nested_statement : expression.nested_statements) {
         if (nested_statement != nullptr) {
-            collect_source_type_names(*nested_statement, choices, context, source_type_names, has_dynamic_index);
+            collect_source_type_names(*nested_statement, choices, context, source_type_names, indexed_use);
         }
     }
     if (expression.left != nullptr) {
-        collect_source_type_names(*expression.left, choices, context, source_type_names, has_dynamic_index);
+        collect_source_type_names(*expression.left, choices, context, source_type_names, indexed_use);
     }
     if (expression.right != nullptr) {
-        collect_source_type_names(*expression.right, choices, context, source_type_names, has_dynamic_index);
+        collect_source_type_names(*expression.right, choices, context, source_type_names, indexed_use);
     }
     if (expression.alternate != nullptr) {
-        collect_source_type_names(*expression.alternate, choices, context, source_type_names, has_dynamic_index);
+        collect_source_type_names(*expression.alternate, choices, context, source_type_names, indexed_use);
     }
 }
 
@@ -3347,14 +3354,15 @@ auto has_dynamic_array_index_read(
             owner_names.insert(parameter.name);
         }
     }
-    auto found = false;
+    auto indexed_use = IndexedSequenceUse {.views = false};
     for (auto const& statement : function.body_statements) {
         collect_dynamic_array_owner_names(statement, choices, owner_names);
-        collect_source_type_names(statement, choices, context, state.source_type_names, &found);
-        if (found) {
+        collect_source_type_names(statement, choices, context, state.source_type_names, &indexed_use);
+        if (indexed_use.found) {
             return true;
         }
     }
+    auto found = false;
     walk_function_expressions(function, [&owner_names, &state, &found, &context](syntax::ExpressionSyntax const& expression) {
         if (found ||
             expression.kind != syntax::ExpressionKind::index_access ||
@@ -3471,9 +3479,13 @@ auto has_view_index_read(
             state.source_type_names[parameter.name] = render_source_type_name(parameter.type);
         }
     }
+    auto indexed_use = IndexedSequenceUse {.views = true};
     for (auto const& statement : function.body_statements) {
         collect_view_owner_names(statement, owner_names);
-        collect_source_type_names(statement, choices, context, state.source_type_names);
+        collect_source_type_names(statement, choices, context, state.source_type_names, &indexed_use);
+        if (indexed_use.found) {
+            return true;
+        }
     }
 
     auto found = false;
@@ -4665,8 +4677,8 @@ auto collect_dynamic_array_runtime_operations(
     std::vector<DynamicArrayConstructionPlan>& plans
 ) -> std::vector<DynamicArrayRuntimeOperation> {
     auto operations = std::vector<DynamicArrayRuntimeOperation> {};
+    auto const source_plan_offset = plans.size();
     if (options.enable_dynamic_array_construction_lowering) {
-        auto source_plan_offset = plans.size();
         collect_source_dynamic_array_construction_plans(module, context, diagnostics, plans);
         for (auto index = source_plan_offset; index < plans.size(); ++index) {
             operations.push_back(plans[index].operation);
@@ -4676,18 +4688,13 @@ auto collect_dynamic_array_runtime_operations(
             has_dynamic_array_index_read(module, context)) {
             push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::bounds_failed);
         }
-        if (options.enable_dynamic_array_append_lowering &&
-            source_plan_offset < plans.size() &&
-            has_dynamic_array_append_call(module, context)) {
-            push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::grow);
-        }
-        if (dynamic_array_cleanup_emission_enabled(options) && source_plan_offset < plans.size()) {
-            push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
-        }
-        if (runtime_indexed_member_cleanup_rewrite_enabled(options) &&
-            source_plan_offset < plans.size()) {
-            push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
-        }
+    }
+    if (options.enable_dynamic_array_append_lowering && has_dynamic_array_append_call(module, context)) {
+        push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::grow);
+    }
+    if (source_plan_offset < plans.size() &&
+        (dynamic_array_cleanup_emission_enabled(options) || runtime_indexed_member_cleanup_rewrite_enabled(options))) {
+        push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::deallocate);
     }
     if (options.enable_dynamic_array_index_lowering && has_dynamic_array_index_read(module, context)) {
         push_dynamic_array_runtime_operation_once(operations, DynamicArrayRuntimeOperation::bounds_failed);

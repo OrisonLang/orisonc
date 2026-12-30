@@ -1,0 +1,6 @@
+package tests.dynamic_array_parameter_growth
+
+function fill(input: DynamicArray<UInt32>) -> UInt32
+    var items: DynamicArray<UInt32> = input
+    items.push(1 as UInt32)
+    0 as UInt32
