@@ -187,8 +187,13 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
 - **Nested view fields:** Named record member chains preserve the final view
   qualifier. An exclusive receiver can update an exclusive view; a shared
   receiver can read but not write it. Standalone methods request bounds checks
-  using the concrete receiver type. Intermediate indices and pointer
-  dereferences are outside this write path.
+  using the concrete receiver type.
+- **Indexed view fields:** For `frames[i].window.data[j]`, lowering checks a
+  runtime fixed-array index before loading the descriptor, then checks the
+  view index before a store or compound update. Decimal fixed-array literals
+  are checked at compile time on this path. Shared fields and shared receivers
+  remain read-only. Intermediate dynamic-array indices and pointer dereferences
+  are outside this write path.
 
 ### Pilot comparison (2026-12-28)
 

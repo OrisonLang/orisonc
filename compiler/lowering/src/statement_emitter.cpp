@@ -520,7 +520,7 @@ auto seed_dynamic_array_local_cleanup_plan(
     return true;
 }
 
-auto parse_size_literal(std::string const& text) -> std::optional<std::size_t> {
+auto parse_size_literal(std::string_view text) -> std::optional<std::size_t> {
     if (text.empty()) {
         return std::nullopt;
     }
@@ -1106,6 +1106,7 @@ auto lower_exclusive_view_index_assignment_target(
     auto const field = base.kind == syntax::ExpressionKind::member_access;
     auto owner_name = base.text;
     auto source_type = std::optional<std::string> {};
+    auto invalid_index = std::optional<std::size_t> {};
     if (field) {
         auto path = collect_named_aggregate_path(base);
         if (!path) {
@@ -1119,8 +1120,24 @@ auto lower_exclusive_view_index_assignment_target(
         }
         source_type = root->second;
         for (auto const& step : path->steps) {
+            if (step.kind == AggregatePathStepKind::index) {
+                auto array = fixed_array_source_type(*source_type);
+                if (!array || !step.index_expression) {
+                    return std::nullopt;
+                }
+                // Descriptor lowering checks runtime indices but skips decimal literals.
+                if (auto literal = decimal_integer_literal_text(*step.index_expression)) {
+                    auto index = parse_size_literal(*literal);
+                    if (!index || *index >= array->length) {
+                        invalid_index = step.index_expression->line;
+                    }
+                }
+                source_type = std::move(array->element_source_type_name);
+                owner_name += ".element";
+                continue;
+            }
             auto record = context.lowering.records.find(*source_type);
-            if (step.kind != AggregatePathStepKind::member || record == context.lowering.records.end()) {
+            if (record == context.lowering.records.end()) {
                 return std::nullopt;
             }
             auto const* member = find_record_field(record->second, step.field_name);
@@ -1146,6 +1163,10 @@ auto lower_exclusive_view_index_assignment_target(
         return std::nullopt;
     }
 
+    if (invalid_index) {
+        diagnostics.error(*invalid_index, "fixed-array index out of bounds in view field assignment");
+        return std::nullopt;
+    }
     auto element_type = lowered_type_for_source_type_name(
         sequence->element_source_type_name,
         context.lowering

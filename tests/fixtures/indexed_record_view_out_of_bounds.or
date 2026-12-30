@@ -1,0 +1,10 @@
+package tests.indexed_record_view_out_of_bounds
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+function update(frames: Array<Frame, 2>, j: UInt64) -> Unit
+    frames[2].window.data[j] = 7 as UInt32

@@ -4586,6 +4586,35 @@ auto main(int argc, char** argv) -> int {
     auto shared_field_write = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "nested_shared_view_write.or").string());
     assert_contains(shared_field_write, ":10: error: indexed assignment through a view field requires exclusive View<T>");
+    auto indexed_view_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "indexed_record_view_write.or").string());
+    auto frame_check = indexed_view_ir.find("icmp ult i64 %i, 2");
+    auto frame_address = indexed_view_ir.find("getelementptr [2 x %record.Frame]");
+    auto view_check = indexed_view_ir.find("icmp ult i64 %j, %frames.element.window.data.view_assign");
+    auto element_load = indexed_view_ir.find("load i32, ptr %frames.element.window.data.view_assign");
+    auto element_store = indexed_view_ir.find("store i32 %", element_load);
+    assert(frame_check < frame_address && frame_address < view_check && view_check < element_load);
+    assert(element_load < element_store && element_store < indexed_view_ir.find("define void @replace("));
+    assert_contains(indexed_view_ir.substr(element_load, element_store - element_load), "add i32 ");
+    auto call_i = indexed_view_ir.find("call i64 @position(i64 %i)");
+    auto call_j = indexed_view_ir.find("call i64 @position(i64 %j)");
+    assert(call_i < indexed_view_ir.find("icmp ult i64 ", call_i));
+    assert(indexed_view_ir.find("icmp ult i64 ", call_i) < call_j && call_j != std::string::npos);
+    assert(indexed_view_ir.find("call i64 @position(", call_i + 1) == call_j);
+    assert(indexed_view_ir.find("call i64 @position(", call_j + 1) == std::string::npos);
+    auto constant_view_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "indexed_record_view_constant.or").string());
+    assert_contains(constant_view_ir, "icmp ult i64 %j, %frames.element.window.data.view_assign");
+    assert_contains(constant_view_ir, "store i32 7, ptr %frames.element.window.data.view_assign");
+    auto invalid_frame = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "indexed_record_view_out_of_bounds.or").string());
+    assert_contains(invalid_frame, ":10: error: fixed-array index out of bounds in view field assignment");
+    auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "indexed_record_shared_view_write.or").string());
+    assert_contains(indexed_shared_field, ":10: error: indexed assignment through a view field requires exclusive View<T>");
+    auto indexed_shared_receiver = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "indexed_record_shared_receiver_write.or").string());
+    assert_contains(indexed_shared_receiver, ":14: error: assignment target root 'this' has read-only shared access");
     auto parameter_growth_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "dynamic_array_parameter_growth.or").string());
     assert_contains(parameter_growth_ir, "declare void @__orison_dynamic_array_grow(");

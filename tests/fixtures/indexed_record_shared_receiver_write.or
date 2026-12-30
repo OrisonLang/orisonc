@@ -1,0 +1,14 @@
+package tests.indexed_record_shared_receiver_write
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+record Panel
+    frames: Array<Frame, 2>
+
+extend Panel
+    function update(this: shared This, i: UInt64, j: UInt64) -> Unit
+        this.frames[i].window.data[j] = 7 as UInt32

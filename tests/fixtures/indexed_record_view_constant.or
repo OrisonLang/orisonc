@@ -1,0 +1,10 @@
+package tests.indexed_record_view_constant
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+function update(frames: Array<Frame, 2>, j: UInt64) -> Unit
+    frames[1].window.data[j] = 7 as UInt32

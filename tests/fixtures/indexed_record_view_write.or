@@ -1,0 +1,16 @@
+package tests.indexed_record_view_write
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+function update(frames: Array<Frame, 2>, i: UInt64, j: UInt64) -> Unit
+    frames[i].window.data[j] += 3 as UInt32
+
+function position(value: UInt64) -> UInt64
+    value
+
+function replace(frames: Array<Frame, 2>, i: UInt64, j: UInt64) -> Unit
+    frames[position(i)].window.data[position(j)] = 7 as UInt32
