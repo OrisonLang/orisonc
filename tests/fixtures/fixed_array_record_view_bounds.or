@@ -1,0 +1,14 @@
+package tests.fixed_array_record_view_bounds
+
+record Window
+    data: View<UInt32>
+
+record AccessPair
+    input: shared View<UInt32>
+    output: exclusive View<UInt32>
+
+function sum(items: Array<Window, 2>) -> UInt32
+    var total = 0 as UInt32
+    for item in items
+        total = total + item.data[0]
+    total

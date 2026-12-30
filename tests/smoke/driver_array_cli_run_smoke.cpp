@@ -4534,6 +4534,17 @@ auto main(int argc, char** argv) -> int {
     assert_contains(view_loop_ir, "declare void @__orison_dynamic_array_bounds_failed()");
     assert_contains(view_loop_ir, "call void @__orison_dynamic_array_bounds_failed()");
     assert_excludes(view_loop_ir, "@__orison_dynamic_array_grow");
+    auto record_view_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_record_view_bounds.or").string());
+    assert_contains(record_view_ir, "%record.Window = type { { ptr, i64 } }");
+    assert_contains(record_view_ir, "%record.AccessPair = type { { ptr, i64 }, { ptr, i64 } }");
+    assert_contains(record_view_ir, "define i32 @sum([2 x %record.Window] %items)");
+    assert_contains(record_view_ir, "declare void @__orison_dynamic_array_bounds_failed()");
+    auto bounds_call = std::string {"call void @__orison_dynamic_array_bounds_failed()"};
+    auto first_check = record_view_ir.find(bounds_call);
+    assert(first_check != std::string::npos);
+    assert(record_view_ir.find(bounds_call, first_check + 1) != std::string::npos);
+    assert_excludes(record_view_ir, "@__orison_dynamic_array_deallocate");
     auto parameter_growth_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "dynamic_array_parameter_growth.or").string());
     assert_contains(parameter_growth_ir, "declare void @__orison_dynamic_array_grow(");

@@ -4499,6 +4499,9 @@ auto llvm_field_type_for(
     if (type.name == "DynamicArray" && type.generic_arguments.size() == 1) {
         return std::string {dynamic_array_descriptor_llvm_type()};
     }
+    if (type.generic_arguments.size() == 1 && view_element_source_type_name(render_source_type_name(type))) {
+        return std::string {view_descriptor_llvm_type()};
+    }
     auto source_type_name = render_record_type_name(type);
     if (record_names.contains(source_type_name)) {
         return lowered_record_type_name(source_type_name);

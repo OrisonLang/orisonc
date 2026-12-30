@@ -175,9 +175,10 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   `item[0]` requests the bounds helper. Appending to a mutable local moved
   from a dynamic-array parameter requests growth without local construction.
   Appending through a borrowed loop item's owned field remains rejected.
-- **Open: view field layout.** A fixed-array parameter of records containing
-  `data: View<UInt32>` produced an unsized record at the parameter allocation.
-  Direct arrays of views do not exercise that layout path.
+- **View field layout:** Plain, shared, and exclusive view fields use the
+  non-owning `{ ptr, i64 }` descriptor (ADR-0006). The standalone
+  `fixed_array_record_view_bounds.or` fixture verifies a sized record array,
+  checked field indexing in both iterations, and no deallocation.
 
 ### Pilot comparison (2026-12-28)
 
