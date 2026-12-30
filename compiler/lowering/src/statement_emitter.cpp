@@ -1098,20 +1098,36 @@ auto lower_exclusive_view_index_assignment_target(
 ) -> std::optional<LoweredAssignmentTarget> {
     if (target.kind != syntax::ExpressionKind::index_access ||
         target.left == nullptr ||
-        target.left->kind != syntax::ExpressionKind::name ||
         target.arguments.size() != 1) {
         return std::nullopt;
     }
 
-    auto const& owner_name = target.left->text;
-    auto source_type = session.state.source_type_names.find(owner_name);
-    if (source_type == session.state.source_type_names.end()) {
+    auto const& base = *target.left;
+    auto const field = base.kind == syntax::ExpressionKind::member_access;
+    if (field) {
+        if (!base.left || base.left->kind != syntax::ExpressionKind::name) {
+            return std::nullopt;
+        }
+        auto record = session.state.source_type_names.find(base.left->text);
+        if (record == session.state.source_type_names.end() || !context.lowering.records.contains(record->second) ||
+            (base.left->text == "this" && !session.state.exclusive_receiver_bindings.contains("this"))) {
+            return std::nullopt;
+        }
+    } else if (base.kind != syntax::ExpressionKind::name) {
         return std::nullopt;
     }
-    auto sequence = dynamic_sequence_source_type(source_type->second);
+    auto source_type = source_type_name_for_expression(base, context.lowering, session.state);
+    if (!source_type) {
+        return std::nullopt;
+    }
+    auto sequence = dynamic_sequence_source_type(*source_type);
     if (!sequence.has_value() || sequence->kind != DynamicSequenceKind::exclusive_view) {
+        if (field && sequence && !sequence->owns_storage) {
+            diagnostics.error(target.line, "indexed assignment through a view field requires exclusive View<T>");
+        }
         return std::nullopt;
     }
+    auto owner_name = field ? base.left->text + "." + base.text : base.text;
 
     auto element_type = lowered_type_for_source_type_name(
         sequence->element_source_type_name,
@@ -1670,6 +1686,9 @@ auto lower_assignment_target(
             output
         )) {
         return view_target;
+    }
+    if (diagnostics.has_errors()) {
+        return std::nullopt;
     }
 
     if (auto dynamic_array_target = lower_dynamic_array_index_assignment_target(

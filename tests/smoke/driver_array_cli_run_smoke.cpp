@@ -4545,6 +4545,25 @@ auto main(int argc, char** argv) -> int {
     assert(first_check != std::string::npos);
     assert(record_view_ir.find(bounds_call, first_check + 1) != std::string::npos);
     assert_excludes(record_view_ir, "@__orison_dynamic_array_deallocate");
+    auto view_write_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "record_exclusive_view_write.or").string());
+    auto first_store = view_write_ir.find("store i32 7, ptr %window.data.view_assign");
+    auto update_load = view_write_ir.find("load i32, ptr %window.data.view_assign", first_store);
+    auto update_add = view_write_ir.find("add i32 ", update_load);
+    auto update_store = view_write_ir.find("store i32 %", update_add);
+    assert(view_write_ir.find("icmp ult i64 %index, %window.data.view_assign") < first_store);
+    assert(view_write_ir.find("icmp ult i64 %index, %window.data.view_assign", first_store) < update_load);
+    assert(update_store != std::string::npos);
+    assert_contains(view_write_ir.substr(update_store), "ret i32 %view_index");
+    assert_excludes(view_write_ir, "@__orison_dynamic_array_deallocate");
+    for (auto fixture : {"record_plain_view_write.or", "record_shared_view_write.or"}) {
+        auto failure = read_failing_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / fixture).string());
+        assert_contains(failure, ":7: error: indexed assignment through a view field requires exclusive View<T>");
+    }
+    auto borrowed_write = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "record_borrowed_view_write.or").string());
+    assert_contains(borrowed_write, ":9: error: cannot modify borrowed loop item 'window'");
     auto parameter_growth_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "dynamic_array_parameter_growth.or").string());
     assert_contains(parameter_growth_ir, "declare void @__orison_dynamic_array_grow(");

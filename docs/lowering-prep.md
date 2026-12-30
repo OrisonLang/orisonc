@@ -179,6 +179,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   non-owning `{ ptr, i64 }` descriptor (ADR-0006). The standalone
   `fixed_array_record_view_bounds.or` fixture verifies a sized record array,
   checked field indexing in both iterations, and no deallocation.
+- **View field access:** Direct `exclusive View<T>` fields on by-value records
+  support checked element stores and compound updates without replacing the
+  descriptor. Plain and shared view fields reject indexed writes. A record
+  containing owned dynamic storage remains borrowed during fixed-array
+  iteration, even when the targeted field is an exclusive view.
 
 ### Pilot comparison (2026-12-28)
 

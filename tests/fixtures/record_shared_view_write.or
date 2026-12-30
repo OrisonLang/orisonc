@@ -1,0 +1,9 @@
+package tests.record_shared_view_write
+
+record Window
+    data: shared View<UInt32>
+
+function update(window: Window, index: UInt64) -> UInt32
+    window.data[index] = 7 as UInt32
+    window.data[index] += 3 as UInt32
+    window.data[index]

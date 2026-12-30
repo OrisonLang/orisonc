@@ -1,0 +1,10 @@
+package tests.record_borrowed_view_write
+
+record Window
+    storage: DynamicArray<UInt32>
+    data: exclusive View<UInt32>
+
+function update(windows: Array<Window, 2>) -> UInt32
+    for window in windows
+        window.data[0] = 7 as UInt32
+    0 as UInt32
