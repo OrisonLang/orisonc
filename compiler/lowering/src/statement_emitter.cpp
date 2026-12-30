@@ -1104,19 +1104,37 @@ auto lower_exclusive_view_index_assignment_target(
 
     auto const& base = *target.left;
     auto const field = base.kind == syntax::ExpressionKind::member_access;
+    auto owner_name = base.text;
+    auto source_type = std::optional<std::string> {};
     if (field) {
-        if (!base.left || base.left->kind != syntax::ExpressionKind::name) {
+        auto path = collect_named_aggregate_path(base);
+        if (!path) {
             return std::nullopt;
         }
-        auto record = session.state.source_type_names.find(base.left->text);
-        if (record == session.state.source_type_names.end() || !context.lowering.records.contains(record->second) ||
-            (base.left->text == "this" && !session.state.exclusive_receiver_bindings.contains("this"))) {
+        owner_name = path->base_expression->text;
+        auto root = session.state.source_type_names.find(owner_name);
+        if (root == session.state.source_type_names.end() ||
+            (owner_name == "this" && !session.state.exclusive_receiver_bindings.contains("this"))) {
             return std::nullopt;
         }
-    } else if (base.kind != syntax::ExpressionKind::name) {
+        source_type = root->second;
+        for (auto const& step : path->steps) {
+            auto record = context.lowering.records.find(*source_type);
+            if (step.kind != AggregatePathStepKind::member || record == context.lowering.records.end()) {
+                return std::nullopt;
+            }
+            auto const* member = find_record_field(record->second, step.field_name);
+            if (!member) {
+                return std::nullopt;
+            }
+            source_type = member->source_type_name;
+            owner_name += "." + step.field_name;
+        }
+    } else if (base.kind == syntax::ExpressionKind::name) {
+        source_type = source_type_name_for_expression(base, context.lowering, session.state);
+    } else {
         return std::nullopt;
     }
-    auto source_type = source_type_name_for_expression(base, context.lowering, session.state);
     if (!source_type) {
         return std::nullopt;
     }
@@ -1127,7 +1145,6 @@ auto lower_exclusive_view_index_assignment_target(
         }
         return std::nullopt;
     }
-    auto owner_name = field ? base.left->text + "." + base.text : base.text;
 
     auto element_type = lowered_type_for_source_type_name(
         sequence->element_source_type_name,

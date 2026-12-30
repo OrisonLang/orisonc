@@ -4564,6 +4564,28 @@ auto main(int argc, char** argv) -> int {
     auto borrowed_write = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "record_borrowed_view_write.or").string());
     assert_contains(borrowed_write, ":9: error: cannot modify borrowed loop item 'window'");
+    auto nested_write_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "nested_view_write.or").string());
+    assert_contains(nested_write_ir, "icmp ult i64 %index, %frame.window.data.view_assign");
+    assert_contains(nested_write_ir, "store i32 7, ptr %frame.window.data.view_assign");
+    auto receiver_write_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "exclusive_receiver_view_write.or").string());
+    assert_contains(receiver_write_ir, "declare void @__orison_dynamic_array_bounds_failed()");
+    assert_contains(receiver_write_ir, "icmp ult i64 %index, %this.window.data.view_assign");
+    assert_contains(receiver_write_ir, "load i32, ptr %this.window.data.view_assign");
+    assert_contains(receiver_write_ir, "add i32 ");
+    assert_contains(receiver_write_ir, "store i32 %");
+    auto receiver_read_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "shared_receiver_view_read.or").string());
+    assert_contains(receiver_read_ir, "icmp ult i64 %index, %view_index");
+    assert_contains(receiver_read_ir, "ret i32 %view_index");
+    assert_excludes(receiver_read_ir, "store i32");
+    auto shared_receiver_write = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "shared_receiver_view_write.or").string());
+    assert_contains(shared_receiver_write, ":11: error: assignment target root 'this' has read-only shared access");
+    auto shared_field_write = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "nested_shared_view_write.or").string());
+    assert_contains(shared_field_write, ":10: error: indexed assignment through a view field requires exclusive View<T>");
     auto parameter_growth_ir = read_successful_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "dynamic_array_parameter_growth.or").string());
     assert_contains(parameter_growth_ir, "declare void @__orison_dynamic_array_grow(");

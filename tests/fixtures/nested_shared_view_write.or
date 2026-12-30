@@ -1,0 +1,10 @@
+package tests.nested_shared_view_write
+
+record Window
+    data: shared View<UInt32>
+
+record Frame
+    window: Window
+
+function update(frame: Frame, index: UInt64) -> Unit
+    frame.window.data[index] = 7 as UInt32

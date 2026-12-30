@@ -1,0 +1,11 @@
+package tests.shared_receiver_view_read
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+extend Frame
+    function read(this: shared This, index: UInt64) -> UInt32
+        this.window.data[index]

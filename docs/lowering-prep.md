@@ -184,6 +184,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   descriptor. Plain and shared view fields reject indexed writes. A record
   containing owned dynamic storage remains borrowed during fixed-array
   iteration, even when the targeted field is an exclusive view.
+- **Nested view fields:** Named record member chains preserve the final view
+  qualifier. An exclusive receiver can update an exclusive view; a shared
+  receiver can read but not write it. Standalone methods request bounds checks
+  using the concrete receiver type. Intermediate indices and pointer
+  dereferences are outside this write path.
 
 ### Pilot comparison (2026-12-28)
 

@@ -1,0 +1,11 @@
+package tests.shared_receiver_view_write
+
+record Window
+    data: exclusive View<UInt32>
+
+record Frame
+    window: Window
+
+extend Frame
+    function update(this: shared This, index: UInt64) -> Unit
+        this.window.data[index] += 3 as UInt32

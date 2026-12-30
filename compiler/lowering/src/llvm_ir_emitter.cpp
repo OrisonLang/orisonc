@@ -3467,7 +3467,8 @@ auto has_dynamic_array_append_call(
 auto has_view_index_read(
     syntax::FunctionSyntax const& function,
     std::vector<syntax::ChoiceSyntax> const& choices,
-    LoweringContext const& context
+    LoweringContext const& context,
+    syntax::TypeSyntax const* receiver_type = nullptr
 ) -> bool {
     auto owner_names = std::unordered_set<std::string> {};
     auto state = FunctionLoweringState {};
@@ -3476,7 +3477,9 @@ auto has_view_index_read(
             owner_names.insert(parameter.name);
         }
         if (!parameter.name.empty() && !parameter.type.name.empty()) {
-            state.source_type_names[parameter.name] = render_source_type_name(parameter.type);
+            state.source_type_names[parameter.name] = render_source_type_name(
+                receiver_type && parameter.name == "this" ? *receiver_type : parameter.type
+            );
         }
     }
     auto indexed_use = IndexedSequenceUse {.views = true};
@@ -3652,14 +3655,14 @@ auto has_view_index_read(
     }
     for (auto const& implementation : module.implementations) {
         for (auto const& method : implementation.methods) {
-            if (has_view_index_read(method, module.choices, context)) {
+            if (has_view_index_read(method, module.choices, context, &implementation.receiver_type)) {
                 return true;
             }
         }
     }
     for (auto const& extension : module.extensions) {
         for (auto const& method : extension.methods) {
-            if (has_view_index_read(method, module.choices, context)) {
+            if (has_view_index_read(method, module.choices, context, &extension.receiver_type)) {
                 return true;
             }
         }
