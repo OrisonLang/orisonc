@@ -18,6 +18,14 @@ function named() -> UInt32
         break
     total + buffers[1].data[0]
 
+function transferred() -> UInt32
+    let original: Array<Buffer, 2> = make_buffers()
+    let moved: Array<Buffer, 2> = original
+    var total = 0 as UInt32
+    for item in moved
+        total = total + item.data[0]
+    total
+
 function exhausted() -> UInt32
     var total = 0 as UInt32
     for buffer in make_buffers()
@@ -60,4 +68,6 @@ function main() -> Int32
         return 6
     if early(0 as UInt32) != 0 as UInt32
         return 7
+    if transferred() != 18 as UInt32
+        return 8
     0

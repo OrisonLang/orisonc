@@ -4463,10 +4463,17 @@ auto main(int argc, char** argv) -> int {
     assert(named_body.find("call void @__orison_dynamic_array_deallocate", second_cleanup + 1) == std::string::npos);
     assert_contains(named_body, "call void @__orison_dynamic_array_deallocate(ptr %buffers.element0.data.");
     assert_contains(named_body, "call void @__orison_dynamic_array_deallocate(ptr %buffers.element1.data.");
-    for (std::string function : {"exhausted", "continued", "stopped", "early"}) {
+    assert_dynamic_array_use_after_move_emit_llvm_failure(
+        executable, fixtures / "fixed_array_owned_iteration_moved_source.or", "first"
+    );
+    for (std::string function : {"transferred", "exhausted", "continued", "stopped", "early"}) {
         auto start = owned_ir.find("define i32 @" + function + "(");
         assert(start != std::string::npos);
         auto body = owned_ir.substr(start, owned_ir.find("\n}", start) - start);
+        if (function == "transferred") {
+            assert_contains(body, "call void @__orison_dynamic_array_deallocate(ptr %moved.element0.data.");
+            assert_contains(body, "call void @__orison_dynamic_array_deallocate(ptr %moved.element1.data.");
+        }
         auto call = body.find("@make_buffers()");
         assert(call != std::string::npos && body.find("@make_buffers()", call + 1) == std::string::npos);
         auto exit = body.find("\nfor.exit.");

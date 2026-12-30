@@ -141,6 +141,35 @@ Audit direct dynamic-array elements, nested arrays, choice tags and Maybe
 presence separately. Effectful literal evaluation must still skip unvisited
 expressions; it cannot use an eager snapshot.
 
+### Fixed-array storage alias audit
+
+Keep cleanup-bearing records on the unrolled path. The following probes used
+`make_buffers()` from `fixed_array_owned_iteration.or` and inspected emitted IR.
+
+- **Transfer control:** `let second = first` transfers ownership, not a second
+  independent allocation. The CLI tests check the sum (18), exactly one release
+  per element under the destination, and rejection of iteration over the old
+  source. Moving `first[0]` also blocks iteration over the parent. A direct
+  binding from the array to `View<Buffer>` is rejected as a type mismatch.
+- **Open: stale writes.** With mutable `first`, iterating `second` and writing
+  `first[0].data[0] = 8 as UInt32` emits a store through the old descriptor.
+  Reading the same path reports use after move. The write also compiles outside
+  the loop. Check consumed ancestors for scalar assignment targets, preserving
+  complete replacement of moved storage (ADR-0005).
+- **Open: repeated arguments.** Calling a helper with two by-value fixed-array
+  parameters as `read(first, first)` passes the same SSA value twice. With a
+  break-only loop over the first parameter, neither function emitted a release.
+  A direct indexed write through the second parameter was rejected as nonmutable.
+  Audit argument transfer and parameter cleanup separately.
+- **Open: shadowed cleanup.** Declaring a fresh mutable `first = make_buffers()`
+  inside each iteration over outer `first` and writing its first payload
+  emitted three construction calls but only two releases. Renaming the inner
+  binding to `other` emitted six releases. This is distinct from source aliasing.
+- **Open: standalone bounds declaration.** Isolating `transferred()` with
+  `make_buffers()` and the record declaration produced an undefined
+  `@__orison_dynamic_array_bounds_failed` reference. Other functions in the
+  combined fixture request the declaration and mask this gap.
+
 ### Pilot comparison (2026-12-28)
 
 Each pair shows the unrolled baseline (`b5cb9827`) then the pilot (`1e75260a`) on
