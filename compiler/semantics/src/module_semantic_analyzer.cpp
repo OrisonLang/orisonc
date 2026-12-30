@@ -5861,10 +5861,23 @@ private:
                 );
                 continue;
             }
+            auto type_name = render_type_name(constant.type);
+            std::optional<std::uint64_t> known_index;
+            if (index_limit(type_name)) {
+                if (auto imported = materialize_imported_constant(constant)) {
+                    // Exports expand producer constants. Never bind a remaining name in the consumer.
+                    std::vector<ConstantReference> references;
+                    collect_constant_initializer_references(imported->initializer, references);
+                    if (references.empty()) {
+                        known_index = known_index_value(imported->initializer, type_name);
+                    }
+                }
+            }
             module_constant_bindings_.push_back(Binding {
                 .name = constant.local_name,
-                .type_name = render_type_name(constant.type),
+                .type_name = std::move(type_name),
                 .module_constant = true,
+                .known_index = known_index,
             });
         }
 

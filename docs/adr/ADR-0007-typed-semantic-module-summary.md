@@ -40,6 +40,9 @@ and its elements are protected; disjoint sibling fields remain available.
 Unequal known integer indices select disjoint elements. Semantic analysis
 resolves module constants in dependency order and records immutable local
 values at declaration, before a new binding can shadow its initializer.
+Imported integers use the same materialized package initializer as lowering.
+Only self-contained initializers supply known values. Unresolved producer
+names must not bind to consumer declarations when proving disjointness.
 Only nonnegative, representable values participate in the proof. An unknown index
 may match any element, so comparison continues through later path segments.
 No index expression is evaluated again to check a borrow.

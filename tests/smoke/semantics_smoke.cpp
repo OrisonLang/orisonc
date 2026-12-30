@@ -16506,6 +16506,43 @@ int main() {
                                           "    groups[1] = other[1]\n    0 as UInt32\n";
         assert(!analyze_orison_fixture(path).has_errors());
         auto runtime = prefix + "    for item in groups[i].items\n";
+        std::ofstream(path) << "package demo.slots\n"
+                               "const BASE: Int64 = 0x0\n"
+                               "public const LEFT: Int64 = BASE\n"
+                               "public const RIGHT: Int64 = BASE + 1\n";
+        auto producer = orison::syntax::ModuleParser {}.parse(*orison::source::SourceFile::read(path));
+        assert(!producer.diagnostics.has_errors());
+        auto package = orison::semantics::parse_package_interface(orison::semantics::serialize_package_interface(
+            orison::semantics::build_package_interface(producer.module)));
+        assert(package.package_interface.has_value());
+        auto imported = prefix;
+        imported.insert(imported.find("record Buffer"),
+                        "import\n    LEFT as First from demo.slots\n    RIGHT as Last from demo.slots\n"
+                        "const LOCAL: Int64 = Last\n");
+        imported += "    let saved = LOCAL\n    for item in groups[saved].items\n";
+        std::ofstream(path) << imported << "        groups[First] = other[0]\n"
+                                           "        let Last = First\n"
+                                           "        groups[Last] = other[1]\n    0 as UInt32\n";
+        auto consumer = orison::syntax::ModuleParser {}.parse(*orison::source::SourceFile::read(path));
+        assert(!consumer.diagnostics.has_errors());
+        auto options = orison::semantics::SemanticAnalysisOptions {};
+        options.imported_constant_declarations = orison::semantics::resolve_imported_constant_declarations(
+            consumer.module, {*package.package_interface});
+        assert(options.imported_constant_declarations.size() == 2);
+        assert(!analyze_orison_fixture(path, options).has_errors());
+        std::ofstream(path) << imported << "        groups[Last] = other[0]\n    0 as UInt32\n";
+        assert_single_diagnostic(analyze_orison_fixture(path, options), 15,
+                                 "cannot modify borrowed loop source 'groups[1].items'");
+        std::ofstream(path) << imported << "        groups[First] = other[0]\n    0 as UInt32\n";
+        for (auto& declaration : options.imported_constant_declarations) {
+            if (declaration.local_name == "Last") {
+                for (auto initializer : {"First + 1", "256 as UInt8", "1 - 2"}) {
+                    declaration.initializer_text = initializer;
+                    assert_single_diagnostic(analyze_orison_fixture(path, options), 15,
+                                             "cannot modify borrowed loop source 'groups[...].items'");
+                }
+            }
+        }
         auto constants = prefix;
         constants.insert(constants.find("record Buffer"),
                          "const SECOND: Int64 = FIRST + 1\nconst FIRST: Int64 = 0x0\n");

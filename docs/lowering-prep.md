@@ -129,10 +129,11 @@ snapshot path but does not guarantee cleanup for computed iterables.
   `holder` is also rejected. Sibling fields remain writable.
 - **Indexed source:** During iteration over `groups[i].items`, a write to
   `groups[j].items` is rejected unless the indices are provably distinct.
-  The analyzer compares integer literals, local module constants and immutable
-  `let` bindings by value. It recognizes value-preserving integer casts and
+  The analyzer compares integer literals, local and imported constants and
+  immutable `let` bindings by value. Imported integer initializers must be
+  self-contained after package expansion. It recognizes value-preserving integer casts and
   checked `+`, `-` and `*` within the nonnegative 64-bit index range.
-  Mutable bindings, imported constants, runtime inputs and unproven arithmetic
+  Mutable bindings, unresolved imports, runtime inputs and unproven arithmetic
   remain unknown. No runtime comparison is emitted. A write to `groups[j].count`
   remains independent. Separate aliases are not tracked.
 
