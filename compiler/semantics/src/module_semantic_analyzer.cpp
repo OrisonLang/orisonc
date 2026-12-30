@@ -130,7 +130,7 @@ public:
         collect_choice_variant_metadata();
         collect_semantic_module_summary();
         collect_constant_bindings();
-        validate_constant_initializer_cycles();
+        analyze_constant_dependencies();
         analyze_constants();
 
         for (auto const& function : module_.functions) {
@@ -179,6 +179,7 @@ private:
         bool parameter_binding = false;
         bool module_constant = false;
         std::vector<IterationPath> borrowed_iteration_sources;
+        std::optional<std::uint64_t> known_index;
         std::size_t scope_depth = 0;
         std::size_t declaration_line = 0;
     };
@@ -6025,7 +6026,7 @@ private:
         visit_constant_initializer_expression(expression, collector);
     }
 
-    void validate_constant_initializer_cycles() {
+    void analyze_constant_dependencies() {
         std::unordered_map<std::string, syntax::ConstantSyntax const*> constants_by_name;
         for (auto const& constant : module_.constants) {
             constants_by_name.emplace(constant.name, &constant);
@@ -6061,6 +6062,11 @@ private:
                 }
             }
 
+            // Dependencies are resolved before their users, including forward references.
+            auto binding = std::ranges::find(module_constant_bindings_, name, &Binding::name);
+            if (binding != module_constant_bindings_.end()) {
+                binding->known_index = known_index_value(constant->second->initializer, binding->type_name);
+            }
             visit_state[name] = 2;
         };
 
@@ -7382,6 +7388,9 @@ private:
                     );
                 }
             }
+            // Resolve before declaration so a shadowing initializer sees the outer binding.
+            auto index_value = statement.kind == syntax::StatementKind::let_binding
+                ? known_index_value(statement.expression, type_name) : std::nullopt;
             declare_binding(
                 statement.name,
                 type_name,
@@ -7389,7 +7398,8 @@ private:
                 false,
                 false,
                 infer_expression_value_origin(statement.expression),
-                statement.line
+                statement.line,
+                index_value
             );
             expected_pointer_type_name_ = saved_expected_pointer_type_name;
             return;
@@ -7791,10 +7801,7 @@ private:
 
     enum class ItemUse { value, scalar_read, write, address, iteration };
 
-    auto iteration_index(syntax::ExpressionSyntax const& index) const -> std::string {
-        if (index.kind != syntax::ExpressionKind::integer_literal) {
-            return {};
-        }
+    auto literal_index(syntax::ExpressionSyntax const& index) const -> std::optional<std::uint64_t> {
         auto text = normalized_integer_literal_text(index.text);
         auto digits = std::string_view {text};
         auto base = 10;
@@ -7808,7 +7815,68 @@ private:
         std::uint64_t value = 0;
         auto end = digits.data() + digits.size();
         auto result = std::from_chars(digits.data(), end, value, base);
-        return result.ec == std::errc {} && result.ptr == end ? std::to_string(value) : std::string {};
+        return result.ec == std::errc {} && result.ptr == end ? std::optional {value} : std::nullopt;
+    }
+
+    auto index_limit(std::string const& type) const -> std::optional<std::uint64_t> {
+        auto resolved = resolve_type_alias_target_name(type);
+        if (!resolved || !is_integer_type_name(*resolved) || *resolved == "Char") {
+            return std::nullopt;
+        }
+        // Keep the proof within the nonnegative 64-bit index domain.
+        auto const width = *resolved == "Byte" || resolved->ends_with("Int8") ? 8 :
+                           resolved->ends_with("16") ? 16 : resolved->ends_with("32") ? 32 : 64;
+        auto const bits = width - is_signed_integer_type_name(*resolved);
+        return std::numeric_limits<std::uint64_t>::max() >> (64 - bits);
+    }
+
+    auto known_index_value(syntax::ExpressionSyntax const& expression, std::string const& type) const
+        -> std::optional<std::uint64_t> {
+        using Kind = syntax::ExpressionKind;
+        auto bound = index_limit(type);
+        if (!bound) {
+            return std::nullopt;
+        }
+        auto value = std::optional<std::uint64_t> {};
+        if (expression.kind == Kind::integer_literal) {
+            value = literal_index(expression);
+        } else if (expression.kind == Kind::name) {
+            if (auto const* binding = find_binding(expression.text)) {
+                value = binding->known_index;
+            }
+        } else if (expression.kind == Kind::cast && expression.left) {
+            auto operand = known_index_value(*expression.left, infer_expression_type_name(*expression.left));
+            auto target = index_limit(expression.text);
+            if (operand && target && *operand <= *target) {
+                value = operand;
+            }
+        } else if (expression.kind == Kind::binary && expression.left && expression.right) {
+            // Do not prove disjointness through wrapping or narrowing arithmetic.
+            auto arithmetic_bound = index_limit(infer_expression_type_name(expression));
+            if (!arithmetic_bound) {
+                return std::nullopt;
+            }
+            auto limit = std::min(*bound, *arithmetic_bound);
+            auto left = known_index_value(*expression.left, type);
+            auto right = known_index_value(*expression.right, type);
+            if (!left || !right || *left > limit || *right > limit) {
+                return std::nullopt;
+            }
+            if (expression.text == "+" && *left <= limit - *right) {
+                value = *left + *right;
+            } else if (expression.text == "-" && *left >= *right) {
+                value = *left - *right;
+            } else if (expression.text == "*" && (*right == 0 || *left <= limit / *right)) {
+                value = *left * *right;
+            }
+        }
+        return value && *value <= *bound ? value : std::nullopt;
+    }
+
+    auto iteration_index(syntax::ExpressionSyntax const& index) const -> std::string {
+        auto value = index.kind == syntax::ExpressionKind::integer_literal
+            ? literal_index(index) : known_index_value(index, infer_expression_type_name(index));
+        return value ? std::to_string(*value) : std::string {};
     }
 
     auto iteration_path(syntax::ExpressionSyntax const& expression) const -> IterationPath {
@@ -8096,7 +8164,8 @@ private:
         bool receiver_binding = false,
         bool parameter_binding = false,
         ValueOriginKind value_origin = ValueOriginKind::none,
-        std::size_t declaration_line = 0
+        std::size_t declaration_line = 0,
+        std::optional<std::uint64_t> known_index = std::nullopt
     ) {
         if (scope_stack_.empty()) {
             push_scope();
@@ -8120,6 +8189,7 @@ private:
             .mutable_binding = mutable_binding,
             .receiver_binding = receiver_binding,
             .parameter_binding = parameter_binding,
+            .known_index = known_index,
             .scope_depth = scope_stack_.size() - 1,
             .declaration_line = declaration_line,
         });

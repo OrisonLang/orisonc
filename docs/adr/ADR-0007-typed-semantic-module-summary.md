@@ -37,7 +37,10 @@ when available and retains its temporary-array guard for unchecked input.
 For a named array or a record field such as `holder.items`, the analyzer tracks
 active member and index paths on the resolved root binding. The source, its ancestors
 and its elements are protected; disjoint sibling fields remain available.
-Unequal integer literal indices select disjoint elements. An unknown index
+Unequal known integer indices select disjoint elements. Semantic analysis
+resolves module constants in dependency order and records immutable local
+values at declaration, before a new binding can shadow its initializer.
+Only nonnegative, representable values participate in the proof. An unknown index
 may match any element, so comparison continues through later path segments.
 No index expression is evaluated again to check a borrow.
 Concurrency captures still use the entire root binding.

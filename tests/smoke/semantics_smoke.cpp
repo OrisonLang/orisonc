@@ -16506,6 +16506,28 @@ int main() {
                                           "    groups[1] = other[1]\n    0 as UInt32\n";
         assert(!analyze_orison_fixture(path).has_errors());
         auto runtime = prefix + "    for item in groups[i].items\n";
+        auto constants = prefix;
+        constants.insert(constants.find("record Buffer"),
+                         "const SECOND: Int64 = FIRST + 1\nconst FIRST: Int64 = 0x0\n");
+        constants += "    let saved = SECOND\n    let first = saved - 1\n"
+                     "    for item in groups[saved].items\n";
+        std::ofstream(path) << constants << "        groups[first] = other[0]\n"
+                                           "        groups[FIRST] = other[1]\n"
+                                           "        let saved = first\n"
+                                           "        groups[saved] = other[0]\n    0 as UInt32\n";
+        assert(!analyze_orison_fixture(path).has_errors());
+        for (auto index : {"SECOND", "first + 1", "0b1", "i"}) {
+            std::ofstream(path) << constants << "        groups[" << index << "] = other[0]\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 14,
+                                     "cannot modify borrowed loop source 'groups[1].items'");
+        }
+        for (auto binding : {"var slot = 0", "let slot = j", "let slot = 256 as UInt8",
+                             "let slot = (255 as UInt8) + (1 as UInt8)"}) {
+            std::ofstream(path) << prefix << "    " << binding << "\n    for item in groups[slot].items\n"
+                                 << "        groups[1] = other[0]\n    0 as UInt32\n";
+            assert_single_diagnostic(analyze_orison_fixture(path), 11,
+                                     "cannot modify borrowed loop source 'groups[...].items'");
+        }
         for (auto move : {"groups", "groups[i]", "groups[j].items", "groups[0].items[1].data"}) {
             std::ofstream(path) << runtime << "        let moved = " << move << "\n    0 as UInt32\n";
             assert_single_diagnostic(analyze_orison_fixture(path), 10,
