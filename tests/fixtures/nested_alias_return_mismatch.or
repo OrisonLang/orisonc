@@ -1,0 +1,10 @@
+package tests.nested_alias_return_mismatch
+
+type Row = Array<Int32, 2>
+type Grid = Array<Row, 3>
+
+function pack(matrix: Array<Array<Int32, 3>, 3>) -> Grid
+    return matrix
+
+function main() -> Int32
+    0

@@ -231,6 +231,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   CLI cases construct, read and replace the field. For a two-by-two matrix
   of owning records, IR checks cover four releases before the replacement
   store and four at scope exit. The replacement source is moved.
+- **Aliased matrix arguments and returns:** Named and composed calls pass
+  an owning matrix through alias and concrete parameters, an explicit return,
+  and a final expression. CLI checks require one call per function and four
+  releases by the final owner only. Negative cases reject a moved intermediate
+  and wrong inner extents at argument and return sites.
 
 ### Pilot comparison (2026-12-28)
 

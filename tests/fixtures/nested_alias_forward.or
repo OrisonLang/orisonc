@@ -1,0 +1,28 @@
+package tests.nested_alias_forward
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+type Pair = Array<Buffer, 2>
+type Row = Pair
+type Grid = Array<Row, 2>
+
+function make_row() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function unpack(grid: Grid) -> Array<Array<Buffer, 2>, 2>
+    return grid
+
+function pack(matrix: Array<Array<Buffer, 2>, 2>) -> Grid
+    matrix
+
+function main() -> Int32
+    let source: Array<Array<Buffer, 2>, 2> = [make_row(), make_row()]
+    let intermediate: Grid = unpack(source)
+    var result: Grid = pack(intermediate)
+    result[1][1].data[0] = 13 as UInt32
+    ((result[0][0].data[0] + result[1][1].data[0]) as Int32) - 20

@@ -4711,27 +4711,49 @@ auto main(int argc, char** argv) -> int {
         assert_dynamic_array_use_after_move_emit_llvm_failure(
             executable, fixtures / "alias_moved_write.or", "first");
 
-        fixture = fixtures / "nested_alias_owned.or";
-        ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
-        auto releases = std::size_t {0};
-        for (auto pos = ir.find(release); pos != std::string::npos; pos = ir.find(release, pos + 1)) {
-            ++releases;
-        }
-        assert(releases == 4);
-        for (auto row : {"element0", "element1"}) {
-            for (auto column : {"element0", "element1"}) {
-                assert_contains(ir, release + "%grid." + row + "." + column + ".data.");
+        for (auto name : {"nested_alias_owned.or", "nested_alias_forward.or", "nested_alias_composed.or"}) {
+            fixture = fixtures / name;
+            ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+            auto const forwarded = std::string_view {name} != "nested_alias_owned.or";
+            if (forwarded) {
+                auto call = std::string {"call [2 x [2 x %record.Buffer]] @"};
+                auto unpack = ir.find(call + "unpack(");
+                auto pack = ir.find(call + "pack(");
+                assert(unpack < pack && pack < ir.find(release));
+                assert(ir.find(call + "unpack(", unpack + 1) == std::string::npos);
+                assert(ir.find(call + "pack(", pack + 1) == std::string::npos);
             }
+            auto releases = std::size_t {0};
+            for (auto pos = ir.find(release); pos != std::string::npos; pos = ir.find(release, pos + 1)) {
+                ++releases;
+            }
+            assert(releases == 4);
+            auto owner = release + (forwarded ? "%result." : "%grid.");
+            for (auto row : {"element0", "element1"}) {
+                for (auto column : {"element0", "element1"}) {
+                    assert_contains(ir, owner + row + "." + column + ".data.");
+                }
+            }
+            assert_run_success(executable, fixture);
         }
-        assert_run_success(executable, fixture);
         assert_dynamic_array_use_after_move_emit_llvm_failure(
             executable, fixtures / "nested_alias_moved.or", "items");
+        assert_dynamic_array_use_after_move_emit_llvm_failure(
+            executable, fixtures / "nested_alias_forward_moved.or", "intermediate");
+        auto argument_error = read_failing_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / "nested_alias_argument_mismatch.or").string());
+        assert_contains(argument_error,
+            ":11: error: function argument 'grid' type 'Array<Array<Int32, 3>, 3>' does not match declared type 'Grid'");
+        auto return_error = read_failing_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / "nested_alias_return_mismatch.or").string());
+        assert_contains(return_error,
+            ":7: error: return expression type 'Array<Array<Int32, 3>, 3>' does not match declared type 'Grid'");
 
         fixture = fixtures / "nested_alias_field_owned.or";
         ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
         auto replacement_store = ir.rfind("store [2 x [2 x %record.Buffer]] ");
         assert(replacement_store != std::string::npos);
-        releases = 0;
+        auto releases = std::size_t {0};
         for (auto pos = ir.find(release); pos != std::string::npos; pos = ir.find(release, pos + 1)) {
             ++releases;
         }
