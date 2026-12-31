@@ -263,6 +263,10 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   A facade object built without the requested relay specialization stops
   before linking. The artifact test checks the diagnostic and reruns the
   same plan after rebuilding the facade with the client request.
+  With a warm client cache, replacing only the facade object with an
+  unspecialized build produces the same diagnostic and no executable.
+  Restoring the specialization lets the client run again without adding
+  or rewriting cache entries.
 
 ### Pilot comparison (2026-12-28)
 

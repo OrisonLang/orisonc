@@ -3,6 +3,7 @@
 
 #include <array>
 #include <cassert>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -458,6 +459,41 @@ auto main() -> int {
                 assert_success_with_empty_stdout(app.run(object_args));
                 assert_success_with_empty_stdout(run_build_plan(app, prebuilt_plan, prebuilt_client));
                 assert(std::system(prebuilt_client.c_str()) == 0);
+
+                // Keep the interface and client unchanged while replacing only the facade object.
+                std::ofstream(prebuilt_plan, std::ios::app) << "cache matrix_cache\n";
+                auto cached_client = smoke_temp_root / "matrix_cached";
+                assert_success_with_empty_stdout(run_build_plan(app, prebuilt_plan, cached_client));
+                assert(std::system(cached_client.c_str()) == 0);
+                auto cache = smoke_temp_root / "matrix_cache";
+                auto cached_files = std::vector<std::pair<std::filesystem::path, std::filesystem::file_time_type>> {};
+                for (auto const& file : std::filesystem::directory_iterator(cache)) {
+                    // Backdate files so even a quick rewrite is visible on coarse filesystems.
+                    std::filesystem::last_write_time(file.path(), file.last_write_time() - std::chrono::hours(1));
+                    cached_files.emplace_back(file.path(), std::filesystem::last_write_time(file.path()));
+                    if (file.path().extension() == ".osr") {
+                        auto saved = std::ifstream(file.path());
+                        assert(std::string(std::istreambuf_iterator<char>(saved), std::istreambuf_iterator<char>()) ==
+                            client_contents);
+                    }
+                }
+                assert(cached_files.size() == 4);
+
+                assert_success_with_empty_stdout(app.run(unspecialized_args));
+                auto retry = smoke_temp_root / "matrix_retry";
+                auto stale = run_build_plan(app, prebuilt_plan, retry);
+                assert(stale.exit_code == 1 && stale.stdout_text.empty());
+                assert(stale.stderr_text == missing.stderr_text);
+                assert(!std::filesystem::exists(retry));
+
+                assert_success_with_empty_stdout(app.run(object_args));
+                assert_success_with_empty_stdout(run_build_plan(app, prebuilt_plan, retry));
+                assert(std::system(retry.c_str()) == 0);
+                assert(std::distance(std::filesystem::directory_iterator(cache),
+                    std::filesystem::directory_iterator {}) == 4);
+                for (auto const& [path, timestamp] : cached_files) {
+                    assert(std::filesystem::last_write_time(path) == timestamp);
+                }
                 continue;
             }
 
