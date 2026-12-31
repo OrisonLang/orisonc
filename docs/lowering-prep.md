@@ -207,6 +207,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   bounds-check elimination pass. Runtime failure fixtures pass invalid fixed
   indices as parameters or load them from mutable storage so they still test
   the failure branch rather than stopping during semantic analysis.
+- **Generic and aliased extents:** Semantic checks retain the inner length
+  through alias chains, generic record fields, and generic call results.
+  Runtime helper discovery and aggregate indexing resolve aliases before
+  inspecting the array type. Standalone CLI cases verify one evaluation of
+  the generic call and one bounds check per dimension of a three-by-two array.
 
 ### Pilot comparison (2026-12-28)
 

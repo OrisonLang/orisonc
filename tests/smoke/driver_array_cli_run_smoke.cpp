@@ -4629,6 +4629,31 @@ auto main(int argc, char** argv) -> int {
     assert(main_start != std::string::npos);
     assert_contains(index_ir.substr(main_start), "call void @__orison_dynamic_array_bounds_failed()");
     assert_run_success(executable, computed_fixture);
+    for (auto fixture : {"generic_array_bounds.or", "nested_alias_bounds.or",
+                         "generic_field_bounds.or", "generic_call_bounds.or"}) {
+        auto failure = read_failing_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / fixture).string());
+        assert_contains(failure, "error: fixed-array index out of bounds for length 2");
+    }
+    for (auto fixture : {"nested_alias_runtime.or", "generic_field_runtime.or"}) {
+        auto ir = read_successful_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / fixture).string());
+        assert_contains(ir, "declare void @__orison_dynamic_array_bounds_failed()");
+        auto outer = ir.find("icmp ult i64 %i, 3");
+        auto inner = ir.find("icmp ult i64 %j, 2");
+        assert(outer < inner && inner != std::string::npos);
+        assert(ir.find("icmp ult i64 ", outer + 1) == inner);
+        assert(ir.find("icmp ult i64 ", inner + 1) == std::string::npos);
+    }
+    auto alias_call = fixtures / "generic_call_runtime.or";
+    auto alias_ir = read_successful_command_output(executable.string() + " --emit-llvm " + alias_call.string());
+    auto identity_call = alias_ir.find("call [2 x i32] @identity__Line(");
+    assert(identity_call != std::string::npos);
+    assert(alias_ir.find("call [2 x i32] @identity__Line(", identity_call + 1) == std::string::npos);
+    assert_contains(alias_ir, "icmp ult i64 %i, 2");
+    assert_run_success(executable, alias_call);
+    assert_run_success(executable, fixtures / "nested_alias_runtime.or");
+    assert_run_success(executable, fixtures / "generic_array_extent.or");
     auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_shared_view_write.or").string());
     assert_contains(indexed_shared_field, ":10: error: indexed assignment through a view field requires exclusive View<T>");

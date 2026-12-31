@@ -1,0 +1,9 @@
+package tests.nested_alias_bounds
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Matrix = Array<Line, 3>
+type Grid = Matrix
+
+function read(items: Grid) -> Int32
+    items[2][2]

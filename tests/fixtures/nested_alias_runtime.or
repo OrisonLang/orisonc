@@ -1,0 +1,13 @@
+package tests.nested_alias_runtime
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Matrix = Array<Line, 3>
+type Grid = Matrix
+
+function read(items: Grid, i: UInt64, j: UInt64) -> Int32
+    items[i][j]
+
+function main() -> Int32
+    let grid: Grid = [[1, 2], [3, 4], [5, 6]]
+    read(grid, 2 as UInt64, 1 as UInt64) - 6

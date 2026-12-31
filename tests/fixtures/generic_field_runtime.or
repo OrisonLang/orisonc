@@ -1,0 +1,10 @@
+package tests.generic_field_runtime
+
+type Row = Array<Int32, 2>
+type Line = Row
+
+record Table<T>
+    rows: Array<T, 3>
+
+function read(items: Table<Line>, i: UInt64, j: UInt64) -> Int32
+    items.rows[i][j]

@@ -1,0 +1,4 @@
+package tests.generic_array_bounds
+
+function read<T>(items: Array<T, 2>) -> T
+    items[2]

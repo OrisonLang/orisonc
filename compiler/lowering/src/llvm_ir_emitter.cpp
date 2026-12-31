@@ -3407,8 +3407,10 @@ auto has_runtime_fixed_array_index_read(
         }
 
         auto base_source_type = source_type_name_for_expression(*expression.left, context, state);
-        found = base_source_type.has_value() &&
-            array_element_source_type_name(*base_source_type).has_value();
+        if (base_source_type) {
+            auto resolved = resolved_source_type_alias_name(*base_source_type, context);
+            found = resolved && array_element_source_type_name(*resolved).has_value();
+        }
     });
     return found;
 }

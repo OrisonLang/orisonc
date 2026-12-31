@@ -1,0 +1,8 @@
+package tests.generic_array_extent
+
+function read<T>(items: Array<T, 2>) -> T
+    items[1]
+
+function main() -> Int32
+    let items: Array<Int32, 2> = [1, 2]
+    read(items) - 2

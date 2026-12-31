@@ -1,0 +1,10 @@
+package tests.generic_call_bounds
+
+type Row = Array<Int32, 2>
+type Line = Row
+
+function identity<T>(value: T) -> T
+    value
+
+function read(items: Line) -> Int32
+    identity(items)[2]

@@ -1,0 +1,11 @@
+package tests.generic_field_bounds
+
+type Row = Array<Int32, 2>
+type Line = Row
+
+record Table<T>
+    rows: Array<T, 3>
+
+function read(items: Table<Line>) -> Int32
+    let index = 1 + 1
+    items.rows[2][index]

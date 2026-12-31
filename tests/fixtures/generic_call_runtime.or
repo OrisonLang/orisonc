@@ -1,0 +1,14 @@
+package tests.generic_call_runtime
+
+type Row = Array<Int32, 2>
+type Line = Row
+
+function identity<T>(value: T) -> T
+    value
+
+function read(items: Line, i: UInt64) -> Int32
+    identity(items)[i]
+
+function main() -> Int32
+    let items: Line = [1, 2]
+    read(items, 1 as UInt64) - 2

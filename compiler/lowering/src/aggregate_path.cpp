@@ -179,14 +179,15 @@ auto advance_aggregate_path_index(
         return {.error = AggregatePathError::expected_array};
     }
 
+    auto array_type = resolved_source_type_alias_name(cursor.source_type_name, context);
+    auto element_source_type = array_type ? array_element_source_type_name(*array_type) : std::nullopt;
+    if (!element_source_type) {
+        return {.error = AggregatePathError::unsupported_element_source_type};
+    }
+
     output << "  " << pointer_name << " = getelementptr " << cursor.llvm_type_name
            << ", ptr " << cursor.pointer << ", i64 0, i64 " << index_value << "\n";
     cursor.pointer = std::move(pointer_name);
-
-    auto element_source_type = array_element_source_type_name(cursor.source_type_name);
-    if (!element_source_type.has_value()) {
-        return {.error = AggregatePathError::unsupported_element_source_type};
-    }
     cursor.source_type_name = std::move(*element_source_type);
 
     if (auto error = refresh_cursor_layout(cursor, context); error != AggregatePathError::none) {
