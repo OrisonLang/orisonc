@@ -840,6 +840,11 @@ private:
             }
         }
 
+        if (pattern.name == "Array" && pattern.generic_arguments.size() == 2 && actual.generic_arguments.empty()) {
+            auto resolved = resolve_type_alias_target(actual);
+            return resolved && resolved->name == "Array" && resolved->generic_arguments.size() == 2 &&
+                match_generic_type_pattern(pattern, *resolved, generic_parameters, bindings);
+        }
         if (pattern.name != actual.name || pattern.generic_arguments.size() != actual.generic_arguments.size()) {
             return false;
         }
@@ -6024,6 +6029,11 @@ private:
             return true;
         }
 
+        if (resolved_declared_type_name->starts_with("Array<")) {
+            auto expected = parse_rendered_type_name(*resolved_declared_type_name);
+            auto actual = parse_rendered_type_name(initializer_type_name);
+            return expected && actual && fixed_array_types_compatible(*actual, *expected);
+        }
         return are_low_level_read_types_compatible(initializer_type_name, declared_type_name);
     }
 
@@ -6530,13 +6540,6 @@ private:
                     argument_type_name,
                     field_type_name
                 )) {
-                auto expected = resolve_type_alias_target(field_type);
-                if (expected && expected->name == "Array") {
-                    auto actual = parse_rendered_type_name(argument_type_name);
-                    if (actual && fixed_array_types_compatible(*actual, *expected)) {
-                        continue;
-                    }
-                }
                 diagnostics_.error(
                     initializer.arguments[index].line,
                     "record constructor field '" + record->fields[index].name + "' type '" +

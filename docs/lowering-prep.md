@@ -236,6 +236,12 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   and a final expression. CLI checks require one call per function and four
   releases by the final owner only. Negative cases reject a moved intermediate
   and wrong inner extents at argument and return sites.
+- **Generic matrix calls:** Local function specialization follows aliases
+  for each explicit array dimension in the parameter pattern. A bare type
+  parameter retains the row alias, even when the same function also receives
+  concrete rows. CLI cases check distinct row specializations, scalar lookup
+  bounds, an inner extent mismatch, and ownership transfer through a generic
+  return. The final owner releases four buffers; the source cannot be reused.
 
 ### Pilot comparison (2026-12-28)
 

@@ -15,6 +15,7 @@ namespace orison::lowering {
 struct FunctionLoweringState;
 
 struct GenericCallSourceResolver {
+    syntax::ModuleSyntax const* module = nullptr;
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const* generic_functions = nullptr;
     std::unordered_map<std::string, LoweredFunctionSignature> const* functions = nullptr;
     std::unordered_map<std::string, std::string> const* local_source_types = nullptr;

@@ -124,6 +124,37 @@ auto generic_method_parameter_set(
     return generic_parameter_set(parameters);
 }
 
+// Expand only dimensions requested by the pattern. A bare T retains its alias.
+void resolve_array_argument(
+    syntax::TypeSyntax const& pattern,
+    syntax::TypeSyntax& actual,
+    GenericCallSourceResolver const& resolver
+) {
+    if (pattern.name != "Array" || pattern.generic_arguments.size() != 2) {
+        return;
+    }
+    if (actual.generic_arguments.empty()) {
+        if (resolver.lowering_context) {
+            auto resolved = resolved_source_type_alias_name(actual.name, *resolver.lowering_context);
+            if (resolved) {
+                actual = parse_source_type_name(*resolved);
+            }
+        } else if (resolver.module) {
+            auto const& aliases = resolver.module->type_aliases;
+            for (auto remaining = aliases.size(); remaining && actual.generic_arguments.empty(); --remaining) {
+                auto alias = std::ranges::find(aliases, actual.name, &syntax::TypeAliasSyntax::name);
+                if (alias == aliases.end()) {
+                    break;
+                }
+                actual = alias->aliased_type;
+            }
+        }
+    }
+    if (actual.name == "Array" && actual.generic_arguments.size() == 2) {
+        resolve_array_argument(pattern.generic_arguments.front(), actual.generic_arguments.front(), resolver);
+    }
+}
+
 auto unify_generic_type(
     syntax::TypeSyntax const& pattern,
     syntax::TypeSyntax const& actual,
@@ -602,9 +633,11 @@ auto bind_generic_function_call_substitutions(
         if (!source_type_name.has_value()) {
             return std::nullopt;
         }
+        auto actual = parse_source_type_name(*source_type_name);
+        resolve_array_argument(function.parameters[index].type, actual, resolver);
         if (!unify_generic_type(
                 function.parameters[index].type,
-                parse_source_type_name(*source_type_name),
+                actual,
                 generic_parameters,
                 substitutions
             )) {
@@ -687,8 +720,23 @@ auto call_arguments_match_source_types(
             return false;
         }
         auto actual_source_type = source_type_name_for_generic_call_argument(expression.arguments[index], resolver);
-        if (!actual_source_type.has_value() || *actual_source_type != expected_source_type) {
+        if (!actual_source_type) {
             return false;
+        }
+        if (*actual_source_type != expected_source_type) {
+            if (!resolver.lowering_context || !expression.left || !expected_source_type.starts_with("Array<")) {
+                return false;
+            }
+            auto const& functions = resolver.lowering_context->source_functions;
+            auto function = functions.find(expression.left->text);
+            if (function == functions.end() || index >= function->second->parameters.size()) {
+                return false;
+            }
+            auto actual = parse_source_type_name(*actual_source_type);
+            resolve_array_argument(function->second->parameters[index].type, actual, resolver);
+            if (render_source_type_name(actual) != expected_source_type) {
+                return false;
+            }
         }
     }
     return true;

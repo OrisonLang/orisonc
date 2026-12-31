@@ -2312,6 +2312,7 @@ void collect_generic_calls_from_expression(
         auto function = generic_functions.find(expression.left->text);
         if (function != generic_functions.end()) {
             auto resolver = GenericCallSourceResolver {
+                .module = &module,
                 .generic_functions = &generic_functions,
                 .functions = &functions,
                 .local_source_types = &local_source_types,
@@ -2420,6 +2421,7 @@ void collect_generic_calls_from_statement(
             local_source_types[statement.name] = render_source_type_name(statement.annotated_type);
         } else {
             auto resolver = GenericCallSourceResolver {
+                .module = &module,
                 .generic_functions = &generic_functions,
                 .functions = &functions,
                 .local_source_types = &local_source_types,
@@ -2461,6 +2463,7 @@ void collect_generic_calls_from_statement(
     auto nested_source_types = local_source_types;
     if (statement.kind == syntax::StatementKind::for_statement && !statement.name.empty()) {
         auto resolver = GenericCallSourceResolver {
+            .module = &module,
             .generic_functions = &generic_functions,
             .functions = &functions,
             .local_source_types = &local_source_types,

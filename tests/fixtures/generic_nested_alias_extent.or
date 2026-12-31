@@ -1,0 +1,12 @@
+package tests.generic_nested_alias_extent
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Grid = Array<Line, 3>
+
+function lookup<T>(matrix: Array<Array<T, 4>, 3>, i: UInt64, j: UInt64) -> T
+    matrix[i][j]
+
+function main() -> Int32
+    let grid: Grid = [[1, 2], [3, 4], [5, 6]]
+    lookup(grid, 2 as UInt64, 1 as UInt64) - 6

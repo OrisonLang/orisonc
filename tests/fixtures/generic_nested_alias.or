@@ -1,0 +1,18 @@
+package tests.generic_nested_alias
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Grid = Array<Line, 3>
+
+function lookup<T>(matrix: Array<Array<T, 2>, 3>, i: UInt64, j: UInt64) -> T
+    matrix[i][j]
+
+function last_row<T>(matrix: Array<T, 3>) -> T
+    matrix[2]
+
+function main() -> Int32
+    let grid: Grid = [[1, 2], [3, 4], [5, 6]]
+    let row = last_row(grid)
+    let concrete: Array<Array<Int32, 2>, 3> = grid
+    let other = last_row(concrete)
+    lookup(grid, 2 as UInt64, 1 as UInt64) + row[0] + other[1] - 17
