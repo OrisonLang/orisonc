@@ -132,6 +132,9 @@ struct LoweredMethodLookup {
     LoweredMethodSignature const* method = nullptr;
 };
 
+auto specialization_symbol_name(semantics::GenericFunctionSpecializationRequest const& request) -> std::string;
+auto specialization_display_name(semantics::GenericFunctionSpecializationRequest const& request) -> std::string;
+
 auto build_lowering_context(
     syntax::ModuleSyntax const& module,
     semantics::SemanticModuleSummary const& semantic_module,

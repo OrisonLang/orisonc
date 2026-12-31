@@ -1,12 +1,15 @@
 #include "orison/driver/build_plan.hpp"
 
 #include "orison/link/host_linker.hpp"
+#include "orison/lowering/lowering_context.hpp"
 #include "orison/pipeline/compile_pipeline.hpp"
 #include "orison/semantics/package_interface.hpp"
 #include "orison/source/source_file.hpp"
 #include "orison/syntax/module_parser.hpp"
 
 #include <llvm/ADT/StringRef.h>
+#include <llvm/Object/ObjectFile.h>
+#include <llvm/Support/Error.h>
 #include <llvm/Support/SHA256.h>
 
 #include <algorithm>
@@ -131,6 +134,35 @@ auto requests_for_package(
         }
     }
     return result;
+}
+
+auto prebuilt_definitions(std::string const& bytes)
+    -> llvm::Expected<std::unordered_set<std::string>> {
+    auto object = llvm::object::ObjectFile::createObjectFile(llvm::MemoryBufferRef(bytes, ""));
+    if (!object) {
+        return object.takeError();
+    }
+    auto const prefixed = (*object)->isMachO() ||
+        ((*object)->isCOFF() && (*object)->getArch() == llvm::Triple::x86);
+    auto definitions = std::unordered_set<std::string> {};
+    for (auto const& symbol : (*object)->symbols()) {
+        auto flags = symbol.getFlags();
+        if (!flags) {
+            return flags.takeError();
+        }
+        if (!(*flags & llvm::object::SymbolRef::SF_Global) || (*flags & llvm::object::SymbolRef::SF_Undefined)) {
+            continue;
+        }
+        auto name = symbol.getName();
+        if (!name) {
+            return name.takeError();
+        }
+        if (prefixed && !name->consume_front("_")) {
+            continue;
+        }
+        definitions.insert(name->str());
+    }
+    return definitions;
 }
 
 auto module_cache_key(
@@ -719,6 +751,25 @@ auto compile_build_plan(
         auto prebuilt_package = prebuilt_packages.find(package_name);
         if (prebuilt_package == prebuilt_packages.end()) {
             continue;
+        }
+        auto requests = requests_for_package(specialization_requests, package_name);
+        if (!requests.empty()) {
+            auto const path = plan_packages.at(package_name)->object_path->string();
+            auto definitions = prebuilt_definitions(prebuilt_package->second.object_bytes);
+            if (!definitions) {
+                return build_plan_error(
+                    "unable to inspect prebuilt object '" + path + "': " + llvm::toString(definitions.takeError())
+                );
+            }
+            for (auto const& request : requests) {
+                if (!definitions->contains(lowering::specialization_symbol_name(request))) {
+                    return build_plan_error(
+                        "prebuilt package '" + package_name + "' is missing specialization '" +
+                        lowering::specialization_display_name(request) + "' in '" + path +
+                        "'; rebuild the object with --specialization-requests <file> or use a source module"
+                    );
+                }
+            }
         }
         object_images.push_back(prebuilt_package->second.object_bytes);
         append_unique_libraries(link_libraries, prebuilt_package->second.link_libraries);

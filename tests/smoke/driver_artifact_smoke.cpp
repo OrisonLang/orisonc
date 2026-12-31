@@ -425,8 +425,6 @@ auto main() -> int {
             "orisonc", "--package-interface", interface_path.c_str(), "--specialization-requests",
             client_requests.c_str(), "--emit-object", facade.c_str(), "-o", facade_object.c_str()
         };
-        assert_success_with_empty_stdout(app.run(object_args));
-
         auto prebuilt_plan = smoke_temp_root / "matrix_prebuilt.obp";
         auto prebuilt_client = smoke_temp_root / "matrix_prebuilt";
         for (auto const& entry : {client, moved_client}) {
@@ -442,13 +440,28 @@ auto main() -> int {
                      << "depends tests.matrix_facade tests.matrix_provider\n"
                      << "module " << package << " " << entry.string() << "\n";
             }
-            auto result = run_build_plan(app, prebuilt_plan, prebuilt_client);
             if (entry == client) {
-                assert_success_with_empty_stdout(result);
+                std::array<char const*, 7> unspecialized_args {
+                    "orisonc", "--package-interface", interface_path.c_str(),
+                    "--emit-object", facade.c_str(), "-o", facade_object.c_str()
+                };
+                assert_success_with_empty_stdout(app.run(unspecialized_args));
+                auto missing = run_build_plan(app, prebuilt_plan, prebuilt_client);
+                assert(missing.exit_code == 1);
+                assert(missing.stdout_text.empty());
+                assert(missing.stderr_text ==
+                    "error: prebuilt package 'tests.matrix_facade' is missing specialization "
+                    "'relay<tests.matrix_provider.Buffer>' in '" + facade_object.string() +
+                    "'; rebuild the object with --specialization-requests <file> or use a source module\n");
+                assert(!std::filesystem::exists(prebuilt_client));
+
+                assert_success_with_empty_stdout(app.run(object_args));
+                assert_success_with_empty_stdout(run_build_plan(app, prebuilt_plan, prebuilt_client));
                 assert(std::system(prebuilt_client.c_str()) == 0);
                 continue;
             }
 
+            auto result = run_build_plan(app, prebuilt_plan, prebuilt_client);
             auto source_plan = smoke_temp_root / "matrix_moved_source.obp";
             {
                 auto plan = std::ofstream(source_plan);

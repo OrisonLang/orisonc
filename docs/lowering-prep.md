@@ -260,6 +260,9 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   The same client runs against prebuilt provider and facade interfaces and
   objects. The facade object is compiled with the client's specialization
   request. Source and prebuilt plans report the same use-after-move error.
+  A facade object built without the requested relay specialization stops
+  before linking. The artifact test checks the diagnostic and reruns the
+  same plan after rebuilding the facade with the client request.
 
 ### Pilot comparison (2026-12-28)
 

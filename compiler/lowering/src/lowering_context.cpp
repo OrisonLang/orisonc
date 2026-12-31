@@ -2049,18 +2049,6 @@ auto specialization_identity_text(
     return text;
 }
 
-auto specialization_type_suffix(
-    std::vector<semantics::GenericSpecializationTypeIdentity> const& identities,
-    std::string_view target_package
-) -> std::string {
-    auto suffix = std::string {};
-    for (auto const& identity : identities) {
-        suffix += "__";
-        suffix += sanitized_specialization_part(specialization_identity_text(identity, target_package));
-    }
-    return suffix;
-}
-
 auto default_specialization_identity(syntax::TypeSyntax const& type)
     -> semantics::GenericSpecializationTypeIdentity {
     auto identity = semantics::GenericSpecializationTypeIdentity {.declaration_name = type.name};
@@ -2077,6 +2065,17 @@ auto request_type_identity(
     return index < request.type_identities.size()
         ? request.type_identities[index]
         : default_specialization_identity(request.type_arguments[index]);
+}
+
+auto specialization_type_suffix(semantics::GenericFunctionSpecializationRequest const& request) -> std::string {
+    auto suffix = std::string {};
+    for (auto index = std::size_t {0}; index < request.type_arguments.size(); ++index) {
+        suffix += "__";
+        suffix += sanitized_specialization_part(
+            specialization_identity_text(request_type_identity(request, index), request.package_name)
+        );
+    }
+    return suffix;
 }
 
 auto localize_requested_specialization_type(
@@ -2254,10 +2253,7 @@ void append_requested_generic_function_specializations(
         }
         auto specialization = specialized_function_copy(*function, substitutions);
         if (request.type_identities.size() == request.type_arguments.size()) {
-            specialization.name = function->name + specialization_type_suffix(
-                request.type_identities,
-                request.package_name
-            );
+            specialization.name = function->name + specialization_type_suffix(request);
         }
         auto const already_recorded = std::ranges::any_of(
             specializations,
@@ -4874,6 +4870,24 @@ void project_local_aggregate_alias_layouts(
 
 }  // namespace
 
+auto specialization_symbol_name(semantics::GenericFunctionSpecializationRequest const& request) -> std::string {
+    return lowered_package_function_symbol_name(
+        request.package_name,
+        request.declaration_name + specialization_type_suffix(request)
+    );
+}
+
+auto specialization_display_name(semantics::GenericFunctionSpecializationRequest const& request) -> std::string {
+    auto name = request.declaration_name + "<";
+    for (auto index = std::size_t {0}; index < request.type_arguments.size(); ++index) {
+        if (index != 0) {
+            name += ", ";
+        }
+        name += specialization_identity_text(request_type_identity(request, index), request.package_name);
+    }
+    return name + ">";
+}
+
 auto build_lowering_context(
     syntax::ModuleSyntax const& module,
     semantics::SemanticModuleSummary const& semantic_module,
@@ -5095,16 +5109,12 @@ auto build_lowering_context(
                 imported_types,
                 module
             );
-            auto const specialization_suffix = imported_specialization_request.has_value()
-                ? specialization_type_suffix(
-                    imported_specialization_request->type_identities,
-                    imported_function->source_package_name
-                )
-                : specialization.name.substr(base_name->size());
-            symbol_name = lowered_package_function_symbol_name(
-                imported_function->source_package_name,
-                imported_function->source_declaration_name + specialization_suffix
-            );
+            symbol_name = imported_specialization_request
+                ? specialization_symbol_name(*imported_specialization_request)
+                : lowered_package_function_symbol_name(
+                      imported_function->source_package_name,
+                      imported_function->source_declaration_name + specialization.name.substr(base_name->size())
+                  );
         } else if (
             specialization.visibility == syntax::Visibility::public_visibility &&
             specialization.name != "main"

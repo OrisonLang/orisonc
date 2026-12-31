@@ -27,6 +27,11 @@ stable, merges link libraries, and links only reachable object images. This is b
 Prebuilt packages contribute their parsed interface, object image, declared dependencies, and declared host libraries;
 they are not recompiled.
 
+Once requests stabilize, the driver checks each requested prebuilt specialization against the defining
+package's object symbols before linking. Missing definitions identify the package, object and concrete
+function. Rebuild that object with the client's specialization requests or map the package to source.
+No additional plan records or interface metadata are required.
+
 All reachable source-package interfaces are available during specialization rounds. A generic producer may therefore
 lower a requested specialization over a public type declared by a consumer package without importing that package in
 source. The type layout is materialized only inside lowering under a compiler-reserved name. Ordinary producer source
