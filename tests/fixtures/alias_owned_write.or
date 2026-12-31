@@ -1,0 +1,23 @@
+package tests.alias_owned_write
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+type Pair = Array<Buffer, 2>
+type Buffers = Pair
+
+function make_buffers() -> Buffers
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+function sum_buffers(buffers: Buffers) -> UInt32
+    buffers[0].data[0] + buffers[1].data[0]
+
+function main() -> Int32
+    var first: Buffers = make_buffers()
+    var second: Buffers = first
+    second[0].data[0] = 8 as UInt32
+    (sum_buffers(second) as Int32) - 19

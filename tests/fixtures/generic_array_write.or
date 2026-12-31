@@ -1,0 +1,10 @@
+package tests.generic_array_write
+
+function replace<T>(input: Array<T, 2>, i: UInt64, value: T) -> T
+    var items = input
+    items[i] = value
+    items[1]
+
+function main() -> Int32
+    let items: Array<Int32, 2> = [1, 2]
+    replace(items, 1 as UInt64, 7 as Int32) - 7

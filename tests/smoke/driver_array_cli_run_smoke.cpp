@@ -4654,6 +4654,43 @@ auto main(int argc, char** argv) -> int {
     assert_run_success(executable, alias_call);
     assert_run_success(executable, fixtures / "nested_alias_runtime.or");
     assert_run_success(executable, fixtures / "generic_array_extent.or");
+    {
+        auto fixture = fixtures / "generic_array_write.or";
+        auto ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+        assert_contains(ir, "icmp ult i64 %i, 2");
+        assert_contains(ir, "store i32 %value, ptr ");
+        assert_run_success(executable, fixture);
+
+        fixture = fixtures / "generic_alias_write.or";
+        ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+        auto outer = ir.find("call i64 @position(i64 %i)");
+        auto inner = ir.find("call i64 @position(i64 %j)");
+        auto store = ir.find("store i32 ");
+        assert(outer < inner && inner < store && store != std::string::npos);
+        assert(ir.find("call i64 @position(") == outer);
+        assert(ir.find("call i64 @position(", outer + 1) == inner);
+        assert(ir.find("call i64 @position(", inner + 1) == std::string::npos);
+        auto first_check = ir.find("icmp ult i64 ");
+        auto second_check = ir.find("icmp ult i64 ", first_check + 1);
+        assert(outer < first_check && first_check < inner && inner < second_check && second_check < store);
+        assert(ir.find(", 3\n", first_check) < inner);
+        assert(ir.find(", 2\n", second_check) < store);
+        assert(ir.find("icmp ult i64 ", second_check + 1) == std::string::npos);
+        assert_run_success(executable, fixture);
+
+        fixture = fixtures / "alias_owned_write.or";
+        ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+        auto release = std::string {"call void @__orison_dynamic_array_deallocate(ptr "};
+        auto first = ir.find(release);
+        auto second = ir.find(release, first + 1);
+        assert(first != std::string::npos && second != std::string::npos);
+        assert(ir.find(release, second + 1) == std::string::npos);
+        assert_contains(ir, release + "%buffers.element0.data.");
+        assert_contains(ir, release + "%buffers.element1.data.");
+        assert_run_success(executable, fixture);
+        assert_dynamic_array_use_after_move_emit_llvm_failure(
+            executable, fixtures / "alias_moved_write.or", "first");
+    }
     auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_shared_view_write.or").string());
     assert_contains(indexed_shared_field, ":10: error: indexed assignment through a view field requires exclusive View<T>");

@@ -212,6 +212,12 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   Runtime helper discovery and aggregate indexing resolve aliases before
   inspecting the array type. Standalone CLI cases verify one evaluation of
   the generic call and one bounds check per dimension of a three-by-two array.
+- **Indexed writes:** CLI cases run a generic element replacement and a
+  compound update through an aliased row in a generic record. Each index
+  runs once, with the outer bounds check before the inner index. For an
+  alias chain naming a fixed array of records with dynamic storage, cleanup
+  follows moves into a local and then a by-value parameter. The former owner
+  rejects indexed writes and the callee releases each buffer once.
 
 ### Pilot comparison (2026-12-28)
 

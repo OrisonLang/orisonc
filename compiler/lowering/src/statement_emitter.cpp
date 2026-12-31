@@ -786,6 +786,10 @@ auto seed_record_field_dynamic_array_local_cleanup_plans(
     // BranchBindingScope restores the outer plans on fallthrough. Keep them
     // distinct here so a return inside the shadowing scope still releases both.
     if (fixed_array_parameter_owns_record_storage(source_type->second, context)) {
+        // Keep the array shape available to both plan creation and scope exit.
+        if (context.lowering.type_aliases.contains(source_type->second)) {
+            source_type->second = *resolved_source_type_alias_name(source_type->second, context.lowering);
+        }
         for (auto const& local : session.state.active_owned_locals | std::views::reverse) {
             if (local.owner_name != owner_name || local.storage == *storage) {
                 continue;
@@ -819,7 +823,11 @@ auto fixed_array_parameter_owns_record_storage(
     std::string_view source_type,
     LoweringEmissionContext const& context
 ) -> bool {
-    auto element = array_element_source_type_name(source_type);
+    auto const resolved = resolved_source_type_alias_name(source_type, context.lowering);
+    if (!resolved) {
+        return false;
+    }
+    auto element = array_element_source_type_name(*resolved);
     if (!element) {
         return false;
     }
@@ -827,7 +835,7 @@ auto fixed_array_parameter_owns_record_storage(
         element = std::move(nested);
     }
     return context.lowering.records.contains(*element) &&
-        source_type_has_dynamic_array_cleanup_descendant(source_type, context);
+        source_type_has_dynamic_array_cleanup_descendant(*resolved, context);
 }
 
 auto seed_local_cleanup_plans(
