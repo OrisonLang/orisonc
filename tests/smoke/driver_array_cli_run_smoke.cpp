@@ -4619,6 +4619,16 @@ auto main(int argc, char** argv) -> int {
         (fixtures / "fixed_array_literal_compound.or").string());
     assert_contains(invalid_compound, ":5: error: fixed-array index out of bounds for length 2");
     assert_run_success(executable, fixtures / "fixed_array_literal_valid.or");
+    auto constant_failure = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "fixed_array_constant_index.or").string());
+    assert_contains(constant_failure, ":7: error: fixed-array index out of bounds for length 2");
+    auto computed_fixture = fixtures / "fixed_array_computed_index.or";
+    auto index_ir = read_successful_command_output(executable.string() + " --emit-llvm " + computed_fixture.string());
+    assert_contains(index_ir, "icmp ult i64 %index, 2");
+    auto main_start = index_ir.find("define i32 @main(");
+    assert(main_start != std::string::npos);
+    assert_contains(index_ir.substr(main_start), "call void @__orison_dynamic_array_bounds_failed()");
+    assert_run_success(executable, computed_fixture);
     auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_shared_view_write.or").string());
     assert_contains(indexed_shared_field, ":10: error: indexed assignment through a view field requires exclusive View<T>");

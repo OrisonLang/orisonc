@@ -765,6 +765,10 @@ void assert_cli_runtime_indexed_constructor_fixed_array_guard_fixture_success(
         std::string {index_literal};
     auto declaration = output.find("declare void @__orison_dynamic_array_bounds_failed()");
     auto index_value = output.find(expected_index_value_left);
+    if (index_literal == "2") {
+        index_value = output.find("define i32 @exercise(i64 %index)");
+        assert(output.find("call i32 @exercise(i64 2)") != std::string::npos);
+    }
     if (index_value == std::string::npos) {
         index_value = output.find(expected_index_value_right);
     }
@@ -2427,8 +2431,12 @@ void assert_cli_emit_llvm_dynamic_array_returned_nested_runtime_indexed_assignme
 ) {
     auto command = executable.string() + " --emit-llvm " + path.string();
     auto output = read_command_output(command);
-    auto out_of_bounds_binding =
-        output.find("%" + std::string {out_of_bounds_name} + " = add i64 0, " + std::string {out_of_bounds_value});
+    auto out_of_bounds_binding = out_of_bounds_name == "value_index"
+        ? output.find("%value_index = add i64 0, " + std::string {out_of_bounds_value})
+        : output.find("define i32 @exercise(i64 %" + std::string {out_of_bounds_name} + ")");
+    if (out_of_bounds_name != "value_index") {
+        assert(output.find("call i32 @exercise(i64 " + std::string {out_of_bounds_value} + ")") != std::string::npos);
+    }
     auto root_storage = output.find("%dynamic_array_receiver_aggregate_tmp");
     auto group_bounds_check = output.find("%aggregate_path_index");
     auto item_bounds_check = output.find("%aggregate_path_index", group_bounds_check + 1);

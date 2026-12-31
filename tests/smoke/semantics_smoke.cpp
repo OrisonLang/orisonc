@@ -10634,6 +10634,35 @@ void test_fixed_array_literal_bounds() {
     }
 }
 
+void test_fixed_array_constant_bounds() {
+    auto path = std::filesystem::temp_directory_path() / "orison_semantics_fixed_array_constant_bounds.or";
+    for (std::string index : {"one + one", "3 - 1", "one * (2 as UInt64)", "limit", "limit as UInt64"}) {
+        write_concurrency_fixture(path, "demo.bounds", {
+            "type Pair = Array<UInt32, 2>",
+            "function read(items: Pair) -> UInt32",
+            "    let one = 1 as UInt64",
+            "    let limit = one + one",
+            "    items[" + index + "]",
+        });
+        assert_fixture_single_diagnostic(path, 6, "fixed-array index out of bounds for length 2");
+    }
+    write_concurrency_fixture(path, "demo.bounds", {
+        "function read(items: Array<UInt32, 2>, use_last: Bool) -> UInt32",
+        "    let index = 2 as UInt64",
+        "    if use_last",
+        "        let index = index - (1 as UInt64)",
+        "        return items[index]",
+        "    items[0]",
+    });
+    assert_fixture_success(path);
+    write_concurrency_fixture(path, "demo.bounds", {
+        "function read(items: Array<UInt32, 2>) -> UInt32",
+        "    let high = 255 as UInt8",
+        "    items[high + (1 as UInt8)]",
+    });
+    assert_fixture_success(path);
+}
+
 void test_index_access_integer_index_success() {
     auto path = std::filesystem::temp_directory_path() / "orison_semantics_index_access_integer_success.or";
     write_concurrency_fixture(
@@ -17122,6 +17151,7 @@ int main() {
     test_index_access_noninteger_index_failure();
     test_index_access_integer_index_success();
     test_fixed_array_literal_bounds();
+    test_fixed_array_constant_bounds();
     test_index_access_alias_types_success();
     test_alias_typed_constructor_context_success();
     test_alias_value_compatibility_remains_nominal_failure();

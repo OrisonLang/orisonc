@@ -13,9 +13,11 @@ choice MaybeInner
 function make_inner(seed: UInt32) -> Inner
     Inner(seed)
 
-function main() -> UInt32
+function exercise(index: UInt64) -> UInt32
     var items: Array<Inner, 2> = [make_inner(1 as UInt32), make_inner(20 as UInt32)]
     var holder: Holder = Holder(items)
-    let index: UInt64 = 2 as UInt64
     var selected: MaybeInner = Some(holder.items[index])
     0 as UInt32
+
+function main() -> UInt32
+    exercise(2 as UInt64)

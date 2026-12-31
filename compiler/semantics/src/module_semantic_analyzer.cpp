@@ -2891,6 +2891,7 @@ private:
         }
 
         auto const& index = expression.arguments.front();
+        auto index_type_name = infer_expression_type_name(index);
         if (expression.left) {
             auto base_type_name = infer_expression_type_name(*expression.left);
             auto resolved_base_type_name = resolve_type_alias_target_name(base_type_name);
@@ -2913,9 +2914,11 @@ private:
                 if (negative) {
                     literal = literal->left.get();
                 }
-                if (literal->kind == Kind::integer_literal) {
+                auto const is_literal = literal->kind == Kind::integer_literal;
+                auto value = is_literal ? literal_index(*literal) : known_index_value(index, index_type_name);
+                // A failed literal parse exceeds the index domain. An unknown expression needs a runtime check.
+                if (is_literal || value) {
                     auto array = fixed_array_source_type(*resolved_base_type_name);
-                    auto value = literal_index(*literal);
                     if (array && (!value || (negative && *value != 0) || *value >= array->length)) {
                         diagnostics_.error(index.line, "fixed-array index out of bounds for length " +
                             std::to_string(array->length));
@@ -2925,7 +2928,6 @@ private:
             }
         }
 
-        auto index_type_name = infer_expression_type_name(index);
         auto resolved_index_type_name = resolve_type_alias_target_name(index_type_name);
         if (!index_type_name.empty() &&
             (!resolved_index_type_name.has_value() ||

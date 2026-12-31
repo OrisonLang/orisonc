@@ -200,6 +200,13 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   indexed view fields, and a valid last-element update. Runtime indices still
   use the existing emitted checks. This audit does not establish coverage for
   unresolved base types or arbitrary constant expressions.
+- **Known fixed-array indices:** Semantic bounds checks also use immutable
+  integer bindings, value-preserving casts, and nonnegative sums, differences,
+  and products that fit the operand and result types. Unknown values, including
+  mutable bindings and parameters, retain runtime checks. This is not a
+  bounds-check elimination pass. Runtime failure fixtures pass invalid fixed
+  indices as parameters or load them from mutable storage so they still test
+  the failure branch rather than stopping during semantic analysis.
 
 ### Pilot comparison (2026-12-28)
 

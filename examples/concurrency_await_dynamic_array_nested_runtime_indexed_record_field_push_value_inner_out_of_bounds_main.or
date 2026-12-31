@@ -16,7 +16,8 @@ async function main() -> UInt32
     var fourth: DynamicArray<UInt32> = DynamicArray()
     var holder: Holder = Holder([Group([Bucket(first), Bucket(second)]), Group([Bucket(third), Bucket(fourth)])])
     let row: UInt64 = 1 as UInt64
-    let column: UInt64 = 2 as UInt64
+    var position = 2 as UInt64
+    let column = position
     let pending = task
         47 as UInt32
 

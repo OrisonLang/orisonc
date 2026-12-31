@@ -23,9 +23,11 @@ function make_holder() -> Holder
     fourth.push(Payload(13))
     Holder([Group([Item(first), Item(second)]), Group([Item(third), Item(fourth)])])
 
-function main() -> UInt32
-    let group_index: UInt64 = 2 as UInt64
+function exercise(group_index: UInt64) -> UInt32
     let item_index: UInt64 = 1 as UInt64
     let value_index: UInt64 = 0 as UInt64
     make_holder().groups[group_index].items[item_index].values[value_index] = Payload(8)
     0 as UInt32
+
+function main() -> UInt32
+    exercise(2 as UInt64)

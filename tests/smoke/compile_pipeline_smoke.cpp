@@ -24919,9 +24919,12 @@ auto main() -> int {
             auto result = pipeline.emit_llvm(source_path);
             assert(!result.has_errors());
             auto const& ir = result.ir_text;
-            auto const out_of_bounds_binding = ir.find(
-                "%" + std::string {out_of_bounds_name} + " = add i64 0, " + std::string {out_of_bounds_value}
-            );
+            auto const out_of_bounds_binding = out_of_bounds_name == "value_index"
+                ? ir.find("%value_index = add i64 0, " + std::string {out_of_bounds_value})
+                : ir.find("define i32 @exercise(i64 %" + std::string {out_of_bounds_name} + ")");
+            if (out_of_bounds_name != "value_index") {
+                assert(ir.find("call i32 @exercise(i64 " + std::string {out_of_bounds_value} + ")") != std::string::npos);
+            }
             auto const root_storage = ir.find("%dynamic_array_receiver_aggregate_tmp", out_of_bounds_binding);
             auto const group_bounds_check = ir.find("%aggregate_path_index", root_storage);
             auto const item_bounds_check = ir.find("%aggregate_path_index", group_bounds_check + 1);

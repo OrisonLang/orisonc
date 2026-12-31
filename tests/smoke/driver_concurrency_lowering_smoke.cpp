@@ -5822,24 +5822,25 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         await_dynamic_array_runtime_indexed_record_field_push_value_out_of_bounds_ir,
         {
-            "%selected = add i64 0, 2",
-            "%aggregate_path_index14.in_bounds = icmp ult i64 %selected, 2\n"
-            "  br i1 %aggregate_path_index14.in_bounds, label %fixed_array.index.in_bounds.1, "
+            "store i64 2, ptr %position.addr",
+            "%selected = add i64 0, %tmp12",
+            "%aggregate_path_index15.in_bounds = icmp ult i64 %selected, 2\n"
+            "  br i1 %aggregate_path_index15.in_bounds, label %fixed_array.index.in_bounds.1, "
             "label %fixed_array.index.out_of_bounds.1\n"
             "fixed_array.index.out_of_bounds.1:\n"
             "  call void @__orison_dynamic_array_bounds_failed()\n"
             "  unreachable\n"
             "fixed_array.index.in_bounds.1:\n"
-            "  %tmp15 = getelementptr [2 x %record.Bucket], ptr %tmp13, i64 0, i64 %selected\n"
-            "  %tmp16 = getelementptr %record.Bucket, ptr %tmp15, i32 0, i32 0\n"
+            "  %tmp16 = getelementptr [2 x %record.Bucket], ptr %tmp14, i64 0, i64 %selected\n"
+            "  %tmp17 = getelementptr %record.Bucket, ptr %tmp16, i32 0, i32 0\n"
             "  call void @__orison_task_await(ptr %pending)",
             "call void @__orison_dynamic_array_grow(ptr sret({ ptr, i64, i64 }) "
-            "%holder.buckets.element.values.dynamic_array_append18.grown.addr",
+            "%holder.buckets.element.values.dynamic_array_append19.grown.addr",
             "store { ptr, i64, i64 } "
-            "%holder.buckets.element.values.dynamic_array_append18.updated, ptr %tmp16",
-            "%aggregate_path_index20.in_bounds = icmp ult i64 %selected, 2",
-            "%holder.buckets.element.values.dynamic_array_element_path23.descriptor = "
-            "load { ptr, i64, i64 }, ptr %tmp22",
+            "%holder.buckets.element.values.dynamic_array_append19.updated, ptr %tmp17",
+            "%aggregate_path_index21.in_bounds = icmp ult i64 %selected, 2",
+            "%holder.buckets.element.values.dynamic_array_element_path24.descriptor = "
+            "load { ptr, i64, i64 }, ptr %tmp23",
         }
     );
     auto await_dynamic_array_runtime_indexed_record_field_push_value_out_of_bounds =
@@ -5910,24 +5911,25 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         await_dynamic_array_nested_runtime_indexed_record_field_push_value_outer_out_of_bounds_ir,
         {
-            "%row = add i64 0, 2",
-            "%aggregate_path_index32.in_bounds = icmp ult i64 %row, 2\n"
-            "  br i1 %aggregate_path_index32.in_bounds, label %fixed_array.index.in_bounds.1, "
+            "store i64 2, ptr %position.addr",
+            "%row = add i64 0, %tmp30",
+            "%aggregate_path_index33.in_bounds = icmp ult i64 %row, 2\n"
+            "  br i1 %aggregate_path_index33.in_bounds, label %fixed_array.index.in_bounds.1, "
             "label %fixed_array.index.out_of_bounds.1\n"
             "fixed_array.index.out_of_bounds.1:\n"
             "  call void @__orison_dynamic_array_bounds_failed()\n"
             "  unreachable\n"
             "fixed_array.index.in_bounds.1:\n"
-            "  %tmp33 = getelementptr [2 x %record.Group], ptr %tmp31, i64 0, i64 %row\n"
-            "  %tmp34 = getelementptr %record.Group, ptr %tmp33, i32 0, i32 0\n"
-            "  %aggregate_path_index35.in_bounds = icmp ult i64 %column, 2",
+            "  %tmp34 = getelementptr [2 x %record.Group], ptr %tmp32, i64 0, i64 %row\n"
+            "  %tmp35 = getelementptr %record.Group, ptr %tmp34, i32 0, i32 0\n"
+            "  %aggregate_path_index36.in_bounds = icmp ult i64 %column, 2",
             "call void @__orison_task_await(ptr %pending)",
             "call void @__orison_dynamic_array_grow(ptr sret({ ptr, i64, i64 }) "
-            "%holder.groups.element.buckets.element.values.dynamic_array_append39.grown.addr",
+            "%holder.groups.element.buckets.element.values.dynamic_array_append40.grown.addr",
             "store { ptr, i64, i64 } "
-            "%holder.groups.element.buckets.element.values.dynamic_array_append39.updated, ptr %tmp37",
-            "%holder.groups.element.buckets.element.values.dynamic_array_element_path47.descriptor = "
-            "load { ptr, i64, i64 }, ptr %tmp46",
+            "%holder.groups.element.buckets.element.values.dynamic_array_append40.updated, ptr %tmp38",
+            "%holder.groups.element.buckets.element.values.dynamic_array_element_path48.descriptor = "
+            "load { ptr, i64, i64 }, ptr %tmp47",
         }
     );
     auto await_dynamic_array_nested_runtime_indexed_record_field_push_value_outer_out_of_bounds =
@@ -5956,29 +5958,30 @@ auto main(int argc, char** argv) -> int {
     assert_success_with_stdout_contains(
         await_dynamic_array_nested_runtime_indexed_record_field_push_value_inner_out_of_bounds_ir,
         {
-            "%row = add i64 0, 1\n"
-            "  %column = add i64 0, 2",
-            "%aggregate_path_index32.in_bounds = icmp ult i64 %row, 2\n"
-            "  br i1 %aggregate_path_index32.in_bounds, label %fixed_array.index.in_bounds.1, "
+            "store i64 2, ptr %position.addr",
+            "%column = add i64 0, %tmp30",
+            "%row = add i64 0, 1",
+            "%aggregate_path_index33.in_bounds = icmp ult i64 %row, 2\n"
+            "  br i1 %aggregate_path_index33.in_bounds, label %fixed_array.index.in_bounds.1, "
             "label %fixed_array.index.out_of_bounds.1",
             "fixed_array.index.in_bounds.1:\n"
-            "  %tmp33 = getelementptr [2 x %record.Group], ptr %tmp31, i64 0, i64 %row\n"
-            "  %tmp34 = getelementptr %record.Group, ptr %tmp33, i32 0, i32 0\n"
-            "  %aggregate_path_index35.in_bounds = icmp ult i64 %column, 2\n"
-            "  br i1 %aggregate_path_index35.in_bounds, label %fixed_array.index.in_bounds.2, "
+            "  %tmp34 = getelementptr [2 x %record.Group], ptr %tmp32, i64 0, i64 %row\n"
+            "  %tmp35 = getelementptr %record.Group, ptr %tmp34, i32 0, i32 0\n"
+            "  %aggregate_path_index36.in_bounds = icmp ult i64 %column, 2\n"
+            "  br i1 %aggregate_path_index36.in_bounds, label %fixed_array.index.in_bounds.2, "
             "label %fixed_array.index.out_of_bounds.2\n"
             "fixed_array.index.out_of_bounds.2:\n"
             "  call void @__orison_dynamic_array_bounds_failed()\n"
             "  unreachable\n"
             "fixed_array.index.in_bounds.2:\n"
-            "  %tmp36 = getelementptr [2 x %record.Bucket], ptr %tmp34, i64 0, i64 %column",
+            "  %tmp37 = getelementptr [2 x %record.Bucket], ptr %tmp35, i64 0, i64 %column",
             "call void @__orison_task_await(ptr %pending)",
             "call void @__orison_dynamic_array_grow(ptr sret({ ptr, i64, i64 }) "
-            "%holder.groups.element.buckets.element.values.dynamic_array_append39.grown.addr",
+            "%holder.groups.element.buckets.element.values.dynamic_array_append40.grown.addr",
             "store { ptr, i64, i64 } "
-            "%holder.groups.element.buckets.element.values.dynamic_array_append39.updated, ptr %tmp37",
-            "%holder.groups.element.buckets.element.values.dynamic_array_element_path47.descriptor = "
-            "load { ptr, i64, i64 }, ptr %tmp46",
+            "%holder.groups.element.buckets.element.values.dynamic_array_append40.updated, ptr %tmp38",
+            "%holder.groups.element.buckets.element.values.dynamic_array_element_path48.descriptor = "
+            "load { ptr, i64, i64 }, ptr %tmp47",
         }
     );
     auto await_dynamic_array_nested_runtime_indexed_record_field_push_value_inner_out_of_bounds =

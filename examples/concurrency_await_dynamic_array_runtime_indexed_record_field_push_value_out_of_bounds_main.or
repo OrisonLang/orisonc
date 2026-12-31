@@ -10,7 +10,8 @@ async function main() -> UInt32
     var first: DynamicArray<UInt32> = DynamicArray()
     var second: DynamicArray<UInt32> = DynamicArray()
     var holder: Holder = Holder([Bucket(first), Bucket(second)])
-    let selected: UInt64 = 2 as UInt64
+    var position = 2 as UInt64
+    let selected = position
     let pending = task
         47 as UInt32
 

@@ -1,0 +1,11 @@
+package tests.fixed_array_computed_index
+
+function read(values: Array<Int32, 2>, index: UInt64) -> Int32
+    values[index]
+
+function main() -> Int32
+    let values: Array<Int32, 2> = [1, 2]
+    var index = 2 as UInt64
+    index = 1 as UInt64
+    let last = (2 as UInt64) - (1 as UInt64)
+    values[index] + read(values, last) - 4

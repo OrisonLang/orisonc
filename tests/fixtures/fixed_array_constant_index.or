@@ -1,0 +1,7 @@
+package tests.fixed_array_constant_index
+
+function update() -> Unit
+    var values: Array<Int32, 2> = [1, 2]
+    let one = 1 as UInt64
+    let index = one + one
+    values[index] += 3

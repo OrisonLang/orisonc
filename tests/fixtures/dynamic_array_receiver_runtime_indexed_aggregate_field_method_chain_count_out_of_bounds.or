@@ -27,6 +27,8 @@ function make_values(seed: UInt32) -> DynamicArray<Payload>
 function make_grid() -> GridHolder
     GridHolder([[Bucket(make_values(7 as UInt32)), Bucket(make_values(11 as UInt32))], [Bucket(make_values(13 as UInt32)), Bucket(make_values(17 as UInt32))]])
 
-function main() -> UInt32
-    let row: UInt64 = 2 as UInt64
+function exercise(row: UInt64) -> UInt32
     make_grid().grid[row][0].values.forward().count() == 1 as IntSize ? 0 as UInt32 : 1 as UInt32
+
+function main() -> UInt32
+    exercise(2 as UInt64)
