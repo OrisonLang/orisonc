@@ -1,0 +1,9 @@
+package tests.nested_alias_length_mismatch
+
+type Row = Array<Int32, 2>
+type Grid = Array<Row, 2>
+
+function main() -> Int32
+    let source: Array<Array<Int32, 3>, 2> = [[1, 2, 3], [4, 5, 6]]
+    let grid: Grid = source
+    0

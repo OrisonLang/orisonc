@@ -1,0 +1,18 @@
+package tests.nested_alias_compatibility
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Grid = Array<Line, 3>
+
+function lookup(grid: Grid, i: UInt64, j: UInt64) -> Int32
+    grid[i][j]
+
+function main() -> Int32
+    let source: Array<Array<Int32, 2>, 3> = [[1, 2], [3, 4], [5, 6]]
+    var grid: Grid = source
+    var copy: Array<Array<Int32, 2>, 3> = grid
+    copy[2][1] = 13
+    grid = copy
+    grid[0][0] = 7
+    copy = grid
+    lookup(grid, 2 as UInt64, 1 as UInt64) + copy[0][0] - 20

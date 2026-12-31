@@ -766,6 +766,36 @@ auto seed_record_type_dynamic_array_local_cleanup_plans(
     return true;
 }
 
+auto owned_record_array_shape(
+    std::string_view source_type,
+    LoweringEmissionContext const& context,
+    std::size_t depth = 0
+) -> std::optional<std::string> {
+    if (depth > 16) {
+        return std::nullopt;
+    }
+    auto resolved = resolved_source_type_alias_name(source_type, context.lowering);
+    if (!resolved) {
+        return std::nullopt;
+    }
+    auto array = fixed_array_source_type(*resolved);
+    if (!array) {
+        return std::nullopt;
+    }
+    auto const& element = array->element_source_type_name;
+    if (context.lowering.records.contains(element)) {
+        if (source_type_has_dynamic_array_cleanup_descendant(element, context, depth + 1)) {
+            return resolved;
+        }
+        return std::nullopt;
+    }
+    auto nested = owned_record_array_shape(element, context, depth + 1);
+    if (!nested) {
+        return std::nullopt;
+    }
+    return "Array<" + *nested + ", " + std::to_string(array->length) + ">";
+}
+
 auto seed_record_field_dynamic_array_local_cleanup_plans(
     std::string_view owner_name,
     std::size_t source_line,
@@ -785,11 +815,9 @@ auto seed_record_field_dynamic_array_local_cleanup_plans(
 
     // BranchBindingScope restores the outer plans on fallthrough. Keep them
     // distinct here so a return inside the shadowing scope still releases both.
-    if (fixed_array_parameter_owns_record_storage(source_type->second, context)) {
+    if (auto shape = owned_record_array_shape(source_type->second, context)) {
         // Keep the array shape available to both plan creation and scope exit.
-        if (context.lowering.type_aliases.contains(source_type->second)) {
-            source_type->second = *resolved_source_type_alias_name(source_type->second, context.lowering);
-        }
+        source_type->second = std::move(*shape);
         for (auto const& local : session.state.active_owned_locals | std::views::reverse) {
             if (local.owner_name != owner_name || local.storage == *storage) {
                 continue;
@@ -823,19 +851,7 @@ auto fixed_array_parameter_owns_record_storage(
     std::string_view source_type,
     LoweringEmissionContext const& context
 ) -> bool {
-    auto const resolved = resolved_source_type_alias_name(source_type, context.lowering);
-    if (!resolved) {
-        return false;
-    }
-    auto element = array_element_source_type_name(*resolved);
-    if (!element) {
-        return false;
-    }
-    while (auto nested = array_element_source_type_name(*element)) {
-        element = std::move(nested);
-    }
-    return context.lowering.records.contains(*element) &&
-        source_type_has_dynamic_array_cleanup_descendant(*resolved, context);
+    return owned_record_array_shape(source_type, context).has_value();
 }
 
 auto seed_local_cleanup_plans(

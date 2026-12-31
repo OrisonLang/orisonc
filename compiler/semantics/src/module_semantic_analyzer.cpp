@@ -776,6 +776,33 @@ private:
         return true;
     }
 
+    auto fixed_array_types_compatible(
+        syntax::TypeSyntax actual,
+        syntax::TypeSyntax expected
+    ) const -> bool {
+        // An alias can refer back to itself through an array element.
+        std::unordered_set<std::string> actual_aliases;
+        std::unordered_set<std::string> expected_aliases;
+        while (true) {
+            if (are_type_syntaxes_compatible(actual, expected)) {
+                return true;
+            }
+            if ((actual.generic_arguments.empty() && !actual_aliases.insert(actual.name).second) ||
+                (expected.generic_arguments.empty() && !expected_aliases.insert(expected.name).second)) {
+                return false;
+            }
+            auto left = resolve_type_alias_target(std::move(actual));
+            auto right = resolve_type_alias_target(std::move(expected));
+            if (!left || !right || left->name != "Array" || right->name != "Array" ||
+                left->generic_arguments.size() != 2 || right->generic_arguments.size() != 2 ||
+                left->generic_arguments[1].name != right->generic_arguments[1].name) {
+                return false;
+            }
+            actual = std::move(left->generic_arguments.front());
+            expected = std::move(right->generic_arguments.front());
+        }
+    }
+
     auto are_type_names_compatible(
         std::string const& inferred_type_name,
         std::string const& expected_type_name
@@ -2608,12 +2635,8 @@ private:
         }
 
         if (resolved_expected_type && resolved_expected_type->name == "Array" &&
-            resolved_expected_type->generic_arguments.size() == 2 && inferred_type) {
-            auto resolved_inferred_type = resolve_type_alias_target(*inferred_type);
-            if (resolved_inferred_type &&
-                are_type_syntaxes_compatible(*resolved_inferred_type, *resolved_expected_type)) {
-                return false;
-            }
+            inferred_type && fixed_array_types_compatible(*inferred_type, *resolved_expected_type)) {
+            return false;
         }
 
         if (expression.kind == syntax::ExpressionKind::integer_literal && is_integer_type_name(expected_type_name)) {
