@@ -1,0 +1,9 @@
+package tests.matrix_facade
+
+import
+    BufferRow as Line from tests.matrix_provider
+
+public type Matrix = Array<Line, 2>
+
+public function relay<T>(matrix: Array<Array<T, 2>, 2>) -> Array<Array<T, 2>, 2>
+    matrix

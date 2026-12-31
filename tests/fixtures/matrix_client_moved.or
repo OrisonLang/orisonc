@@ -1,0 +1,14 @@
+package tests.matrix_client_moved
+
+import
+    Matrix as Grid from tests.matrix_facade
+    relay from tests.matrix_facade
+    Buffer as Cell from tests.matrix_provider
+    make_row from tests.matrix_provider
+
+type Buffer = Bool
+
+function main() -> Int32
+    let source: Grid = [make_row(), make_row()]
+    let result = relay(source)
+    source[0][0].data[0] as Int32

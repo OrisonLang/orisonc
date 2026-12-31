@@ -1,0 +1,5 @@
+orison-build-plan 1
+entry tests.matrix_client
+module tests.matrix_provider matrix_provider.or
+module tests.matrix_facade matrix_facade.or
+module tests.matrix_client matrix_client.or

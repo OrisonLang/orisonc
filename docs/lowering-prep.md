@@ -252,6 +252,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   independently of a same-named consumer alias. Artifact tests check the
   scalar and record specialization requests, both bounds, wrong inner
   extents, and transfer of four buffers to the consumer's result.
+- **Transitive matrix aliases:** A facade exports a matrix of rows from
+  another package. The client renames the provider's record and declares
+  an unrelated alias under its original name. The linked three-package
+  test checks the relay specialization uses the provider's record identity,
+  rejects reuse after transfer, and releases four buffers only in the client.
 
 ### Pilot comparison (2026-12-28)
 

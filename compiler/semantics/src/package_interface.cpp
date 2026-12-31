@@ -374,7 +374,7 @@ auto resolve_package_alias_target(
     PackageInterface const& containing_package_interface,
     std::vector<PackageInterface> const& package_interfaces,
     std::vector<std::string> alias_path = {}
-) -> std::optional<syntax::TypeSyntax> {
+) -> std::optional<GenericSpecializationTypeIdentity> {
     auto const& package_name = identity.package_name.empty()
         ? containing_package_interface.package_name
         : identity.package_name;
@@ -385,7 +385,7 @@ auto resolve_package_alias_target(
         }
     );
     if (package_interface == package_interfaces.end()) {
-        return type_from_identity(identity);
+        return identity;
     }
     auto declaration = std::ranges::find_if(
         package_interface->exported_type_declarations,
@@ -395,27 +395,27 @@ auto resolve_package_alias_target(
     );
     if (declaration == package_interface->exported_type_declarations.end()) {
         if (identity.declaration_name == "Array" && identity.generic_arguments.size() == 2) {
-            auto array = type_from_identity(identity);
+            auto array = identity;
             auto element = resolve_package_alias_target(
                 identity.generic_arguments.front(), *package_interface, package_interfaces, std::move(alias_path)
             );
-            if (element && element->name == "Array") {
+            if (element && element->declaration_name == "Array") {
                 array.generic_arguments.front() = std::move(*element);
             }
             return array;
         }
-        return type_from_identity(identity);
+        return identity;
     }
     if (declaration->kind == PackageTypeDeclarationKind::record ||
         declaration->kind == PackageTypeDeclarationKind::choice) {
         if (declaration->name == "Maybe" && !identity.generic_arguments.empty()) {
-            return type_from_identity(identity);
+            return identity;
         }
         return std::nullopt;
     }
     if (declaration->kind != PackageTypeDeclarationKind::type_alias ||
         !declaration->aliased_type.has_value()) {
-        return type_from_identity(identity);
+        return identity;
     }
     auto const alias_key = package_interface->package_name + "::" + declaration->name;
     if (std::ranges::find(alias_path, alias_key) != alias_path.end()) {
@@ -1676,7 +1676,7 @@ auto resolve_imported_type_declarations(
                 continue;
             }
 
-            auto lowering_alias_target = declaration->kind == PackageTypeDeclarationKind::type_alias
+            auto alias_identity = declaration->kind == PackageTypeDeclarationKind::type_alias
                 ? resolve_package_alias_target(
                       GenericSpecializationTypeIdentity {
                           .package_name = package_interface.package_name,
@@ -1686,12 +1686,13 @@ auto resolve_imported_type_declarations(
                       package_interfaces
                   )
                 : std::nullopt;
-            if (lowering_alias_target.has_value()) {
-                lowering_alias_target = localize_imported_type(
-                    std::move(*lowering_alias_target),
-                    module,
-                    package_interface.package_name
-                );
+            auto lowering_alias_target = std::optional<syntax::TypeSyntax> {};
+            if (alias_identity) {
+                auto target = type_from_identity(*alias_identity);
+                // A matrix row can originate in a different package than its outer alias.
+                lowering_alias_target = target.name == "Array"
+                    ? localize_type_identity(std::move(target), *alias_identity, module)
+                    : localize_imported_type(std::move(target), module, package_interface.package_name);
             }
 
             imported_declarations.push_back(ImportedTypeDeclarationMetadata {

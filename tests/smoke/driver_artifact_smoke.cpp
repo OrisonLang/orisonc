@@ -361,6 +361,63 @@ auto main() -> int {
         auto executable = smoke_temp_root / "matrix_consumer";
         assert_success_with_empty_stdout(run_build_plan(app, fixtures / "matrix_packages.obp", executable));
         assert(std::system(executable.c_str()) == 0);
+
+        auto facade = fixtures / "matrix_facade.or";
+        auto client = fixtures / "matrix_client.or";
+        auto facade_interface = smoke_temp_root / "facade.opi";
+        auto client_requests = smoke_temp_root / "client.osr";
+        std::array<char const*, 7> facade_args {
+            "orisonc", "--package-interface", interface_path.c_str(),
+            "--emit-package-interface", facade.c_str(), "-o", facade_interface.c_str()
+        };
+        assert_success_with_empty_stdout(app.run(facade_args));
+        std::array<char const*, 9> request_args {
+            "orisonc", "--package-interface", interface_path.c_str(), "--package-interface", facade_interface.c_str(),
+            "--emit-specialization-requests", client.c_str(), "-o", client_requests.c_str()
+        };
+        assert_success_with_empty_stdout(app.run(request_args));
+        auto client_input = std::ifstream(client_requests);
+        auto client_contents = std::string(std::istreambuf_iterator<char>(client_input), std::istreambuf_iterator<char>());
+        assert(client_contents ==
+            "orison-specialization-requests 1\n"
+            "request tests.matrix_facade relay 1 Buffer tests.matrix_provider::Buffer\n");
+
+        std::array<char const*, 7> relay_args {
+            "orisonc", "--package-interface", interface_path.c_str(), "--specialization-requests",
+            client_requests.c_str(), "--emit-llvm", facade.c_str()
+        };
+        auto relay_ir = app.run(relay_args);
+        assert(relay_ir.exit_code == 0);
+        auto relay_symbol = "@__orison_fn.tests.matrix_facade.relay__tests_matrix_provider_Buffer(";
+        assert(relay_ir.stdout_text.find(relay_symbol) != std::string::npos);
+        assert(relay_ir.stdout_text.find(release) == std::string::npos);
+        std::array<char const*, 7> client_args {
+            "orisonc", "--package-interface", interface_path.c_str(), "--package-interface", facade_interface.c_str(),
+            "--emit-llvm", client.c_str()
+        };
+        auto client_ir = app.run(client_args);
+        assert(client_ir.exit_code == 0);
+        auto const& text = client_ir.stdout_text;
+        assert(text.find(std::string {"call [2 x [2 x %record.Cell]] "} + relay_symbol) != std::string::npos);
+        count = 0;
+        for (auto pos = text.find(release); pos != std::string::npos; pos = text.find(release, pos + 1)) {
+            ++count;
+        }
+        assert(count == 4);
+        for (auto row : {"element0", "element1"}) {
+            for (auto column : {"element0", "element1"}) {
+                assert(text.find(release + "%result." + row + "." + column + ".data.") != std::string::npos);
+            }
+        }
+        auto moved_client = fixtures / "matrix_client_moved.or";
+        client_args.back() = moved_client.c_str();
+        auto client_error = app.run(client_args);
+        assert(client_error.exit_code == 1);
+        assert(client_error.stderr_text.find(":14: error: use after move: source") != std::string::npos);
+
+        auto linked_client = smoke_temp_root / "matrix_client";
+        assert_success_with_empty_stdout(run_build_plan(app, fixtures / "matrix_transitive.obp", linked_client));
+        assert(std::system(linked_client.c_str()) == 0);
     }
     auto maybe_unit_producer_path = fixtures / "maybe_unit_interface_producer.or";
     auto maybe_unit_interface_path = smoke_temp_root / "maybe_unit_interface_producer.opi";
