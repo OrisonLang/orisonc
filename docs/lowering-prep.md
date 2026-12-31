@@ -247,6 +247,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   separate lookups and bounds for two concrete receiver types, aliased and
   concrete row specializations on one receiver, and a wrong inner extent.
   Forwarding an owning matrix transfers all four buffers to the result.
+- **Imported matrix functions:** The two-package matrix build plan imports
+  a renamed grid and lookup function. The provider's row alias resolves
+  independently of a same-named consumer alias. Artifact tests check the
+  scalar and record specialization requests, both bounds, wrong inner
+  extents, and transfer of four buffers to the consumer's result.
 
 ### Pilot comparison (2026-12-28)
 

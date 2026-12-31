@@ -1,0 +1,23 @@
+package tests.matrix_provider
+
+public type Row = Array<Int32, 2>
+public type Grid = Array<Row, 3>
+
+public function lookup<T>(matrix: Array<Array<T, 2>, 3>, i: UInt64, j: UInt64) -> T
+    matrix[i][j]
+
+public record Buffer
+    public data: DynamicArray<UInt32>
+
+public type BufferRow = Array<Buffer, 2>
+public type Buffers = Array<BufferRow, 2>
+
+public function make_row() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+public function forward<T>(matrix: Array<Array<T, 2>, 2>) -> Array<Array<T, 2>, 2>
+    matrix

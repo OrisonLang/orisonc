@@ -304,6 +304,64 @@ auto main() -> int {
     assert(std::system(constant_consumer_executable_path.string().c_str()) == 0);
 
     auto fixtures = std::filesystem::path(ORISON_SOURCE_DIR) / "tests" / "fixtures";
+    {
+        auto provider = fixtures / "matrix_provider.or";
+        auto consumer = fixtures / "matrix_consumer.or";
+        auto interface_path = smoke_temp_root / "matrix.opi";
+        auto requests = smoke_temp_root / "matrix.osr";
+        assert_success_with_empty_stdout(run_emit_package_interface(app, provider, interface_path));
+        assert_success_with_empty_stdout(run_emit_specialization_requests(app, interface_path, consumer, requests));
+        auto input = std::ifstream(requests);
+        auto contents = std::string(std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>());
+        assert(contents ==
+            "orison-specialization-requests 1\n"
+            "request tests.matrix_provider forward 1 Buffer tests.matrix_provider::Buffer\n"
+            "request tests.matrix_provider lookup 1 Int32 Int32\n");
+
+        std::array<char const*, 5> producer_args {
+            "orisonc", "--specialization-requests", requests.c_str(), "--emit-llvm", provider.c_str()
+        };
+        auto producer_ir = app.run(producer_args);
+        assert(producer_ir.exit_code == 0);
+        auto outer = producer_ir.stdout_text.find("icmp ult i64 %i, 3");
+        auto inner = producer_ir.stdout_text.find("icmp ult i64 %j, 2");
+        assert(outer < inner && inner != std::string::npos);
+        auto release = std::string {"call void @__orison_dynamic_array_deallocate(ptr "};
+        assert(producer_ir.stdout_text.find(release) == std::string::npos);
+
+        std::array<char const*, 5> args {
+            "orisonc", "--package-interface", interface_path.c_str(), "--emit-llvm", consumer.c_str()
+        };
+        auto consumer_ir = app.run(args);
+        assert(consumer_ir.exit_code == 0);
+        auto const& ir = consumer_ir.stdout_text;
+        auto count = std::size_t {0};
+        for (auto pos = ir.find(release); pos != std::string::npos; pos = ir.find(release, pos + 1)) {
+            ++count;
+        }
+        assert(count == 4);
+        for (auto row : {"element0", "element1"}) {
+            for (auto column : {"element0", "element1"}) {
+                assert(ir.find(release + "%result." + row + "." + column + ".data.") != std::string::npos);
+            }
+        }
+        auto moved = fixtures / "matrix_moved.or";
+        args.back() = moved.c_str();
+        auto moved_result = app.run(args);
+        assert(moved_result.exit_code == 1);
+        assert(moved_result.stderr_text.find(":12: error: use after move: source") != std::string::npos);
+        auto mismatch = fixtures / "matrix_wrong_extent.or";
+        args.back() = mismatch.c_str();
+        auto mismatch_result = app.run(args);
+        assert(mismatch_result.exit_code == 1);
+        assert(mismatch_result.stderr_text.find(
+            ":8: error: function argument 'matrix' type 'Array<Array<Int32, 3>, 3>' "
+            "does not match declared type 'Array<Array<Int32, 2>, 3>'") != std::string::npos);
+
+        auto executable = smoke_temp_root / "matrix_consumer";
+        assert_success_with_empty_stdout(run_build_plan(app, fixtures / "matrix_packages.obp", executable));
+        assert(std::system(executable.c_str()) == 0);
+    }
     auto maybe_unit_producer_path = fixtures / "maybe_unit_interface_producer.or";
     auto maybe_unit_interface_path = smoke_temp_root / "maybe_unit_interface_producer.opi";
     auto maybe_unit_interface_result =

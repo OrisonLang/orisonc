@@ -1,0 +1,17 @@
+package tests.matrix_consumer
+
+import
+    Grid as Table from tests.matrix_provider
+    lookup as read_cell from tests.matrix_provider
+    Buffer from tests.matrix_provider
+    Buffers from tests.matrix_provider
+    forward from tests.matrix_provider
+    make_row from tests.matrix_provider
+
+type Row = Array<Bool, 4>
+
+function main() -> Int32
+    let table: Table = [[1, 2], [3, 4], [5, 6]]
+    let source: Buffers = [make_row(), make_row()]
+    let result = forward(source)
+    read_cell(table, 2 as UInt64, 1 as UInt64) + (result[1][1].data[0] as Int32) - 17

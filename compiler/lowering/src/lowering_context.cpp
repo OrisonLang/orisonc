@@ -31,7 +31,7 @@ void collect_generic_calls_from_expression(
     syntax::ExpressionSyntax const& expression,
     syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
-    std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
+    LoweringContext const& context,
     std::unordered_map<std::string, std::string> const& local_source_types,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& concrete_records,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& generic_records,
@@ -41,7 +41,7 @@ void collect_generic_calls_from_statement(
     syntax::StatementSyntax const& statement,
     syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
-    std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
+    LoweringContext const& context,
     std::unordered_map<std::string, std::string>& local_source_types,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& concrete_records,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& generic_records,
@@ -2300,7 +2300,7 @@ void collect_generic_calls_from_expression(
     syntax::ExpressionSyntax const& expression,
     syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
-    std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
+    LoweringContext const& context,
     std::unordered_map<std::string, std::string> const& local_source_types,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& concrete_records,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& generic_records,
@@ -2314,10 +2314,11 @@ void collect_generic_calls_from_expression(
             auto resolver = GenericCallSourceResolver {
                 .module = &module,
                 .generic_functions = &generic_functions,
-                .functions = &functions,
+                .functions = &context.functions,
                 .local_source_types = &local_source_types,
                 .concrete_records = &concrete_records,
                 .generic_records = &generic_records,
+                .lowering_context = &context,
             };
             if (auto substitutions =
                     bind_generic_function_call_substitutions(
@@ -2346,7 +2347,7 @@ void collect_generic_calls_from_expression(
             argument,
             module,
             generic_functions,
-            functions,
+            context,
             local_source_types,
             concrete_records,
             generic_records,
@@ -2359,7 +2360,7 @@ void collect_generic_calls_from_expression(
             *nested_statement,
             module,
             generic_functions,
-            functions,
+            context,
             nested_source_types,
             concrete_records,
             generic_records,
@@ -2371,7 +2372,7 @@ void collect_generic_calls_from_expression(
             *expression.left,
             module,
             generic_functions,
-            functions,
+            context,
             local_source_types,
             concrete_records,
             generic_records,
@@ -2383,7 +2384,7 @@ void collect_generic_calls_from_expression(
             *expression.right,
             module,
             generic_functions,
-            functions,
+            context,
             local_source_types,
             concrete_records,
             generic_records,
@@ -2395,7 +2396,7 @@ void collect_generic_calls_from_expression(
             *expression.alternate,
             module,
             generic_functions,
-            functions,
+            context,
             local_source_types,
             concrete_records,
             generic_records,
@@ -2408,7 +2409,7 @@ void collect_generic_calls_from_statement(
     syntax::StatementSyntax const& statement,
     syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
-    std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
+    LoweringContext const& context,
     std::unordered_map<std::string, std::string>& local_source_types,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& concrete_records,
     std::unordered_map<std::string, syntax::RecordSyntax const*> const& generic_records,
@@ -2423,10 +2424,11 @@ void collect_generic_calls_from_statement(
             auto resolver = GenericCallSourceResolver {
                 .module = &module,
                 .generic_functions = &generic_functions,
-                .functions = &functions,
+                .functions = &context.functions,
                 .local_source_types = &local_source_types,
                 .concrete_records = &concrete_records,
                 .generic_records = &generic_records,
+                .lowering_context = &context,
             };
             auto inferred_source_type = source_type_name_for_generic_call_argument(
                 statement.expression,
@@ -2444,7 +2446,7 @@ void collect_generic_calls_from_statement(
         statement.assignment_target,
         module,
         generic_functions,
-        functions,
+        context,
         local_source_types,
         concrete_records,
         generic_records,
@@ -2454,7 +2456,7 @@ void collect_generic_calls_from_statement(
         statement.expression,
         module,
         generic_functions,
-        functions,
+        context,
         local_source_types,
         concrete_records,
         generic_records,
@@ -2465,10 +2467,11 @@ void collect_generic_calls_from_statement(
         auto resolver = GenericCallSourceResolver {
             .module = &module,
             .generic_functions = &generic_functions,
-            .functions = &functions,
+            .functions = &context.functions,
             .local_source_types = &local_source_types,
             .concrete_records = &concrete_records,
             .generic_records = &generic_records,
+            .lowering_context = &context,
         };
         auto iterable_source_type =
             source_type_name_for_generic_call_argument(statement.expression, resolver);
@@ -2501,7 +2504,7 @@ void collect_generic_calls_from_statement(
             nested_statement,
             module,
             generic_functions,
-            functions,
+            context,
             nested_source_types,
             concrete_records,
             generic_records,
@@ -2514,7 +2517,7 @@ void collect_generic_calls_from_statement(
             alternate_statement,
             module,
             generic_functions,
-            functions,
+            context,
             alternate_source_types,
             concrete_records,
             generic_records,
@@ -2526,7 +2529,7 @@ void collect_generic_calls_from_statement(
             switch_case.pattern,
             module,
             generic_functions,
-            functions,
+            context,
             local_source_types,
             concrete_records,
             generic_records,
@@ -2539,7 +2542,7 @@ void collect_generic_calls_from_statement(
                 *case_statement,
                 module,
                 generic_functions,
-                functions,
+                context,
                 case_source_types,
                 concrete_records,
                 generic_records,
@@ -2646,7 +2649,7 @@ auto method_call_source_type(
 auto collect_generic_function_specializations(
     syntax::ModuleSyntax const& module,
     semantics::SemanticModuleSummary const& semantic_module,
-    std::unordered_map<std::string, LoweredFunctionSignature> const& functions
+    LoweringContext const& context
 ) -> std::vector<std::shared_ptr<syntax::FunctionSyntax>> {
     auto generic_functions = std::unordered_map<std::string, syntax::FunctionSyntax const*> {};
     for (auto const& function : module.functions) {
@@ -2704,7 +2707,7 @@ auto collect_generic_function_specializations(
                 statement,
                 module,
                 generic_functions,
-                functions,
+                context,
                 local_source_types,
                 concrete_records,
                 generic_records,
@@ -5061,7 +5064,7 @@ auto build_lowering_context(
     context.generic_function_specializations = collect_generic_function_specializations(
         module,
         semantic_module,
-        context.functions
+        context
     );
     append_requested_generic_function_specializations(
         module,

@@ -1,0 +1,4 @@
+orison-build-plan 1
+entry tests.matrix_consumer
+module tests.matrix_provider matrix_provider.or
+module tests.matrix_consumer matrix_consumer.or

@@ -394,6 +394,16 @@ auto resolve_package_alias_target(
         }
     );
     if (declaration == package_interface->exported_type_declarations.end()) {
+        if (identity.declaration_name == "Array" && identity.generic_arguments.size() == 2) {
+            auto array = type_from_identity(identity);
+            auto element = resolve_package_alias_target(
+                identity.generic_arguments.front(), *package_interface, package_interfaces, std::move(alias_path)
+            );
+            if (element && element->name == "Array") {
+                array.generic_arguments.front() = std::move(*element);
+            }
+            return array;
+        }
         return type_from_identity(identity);
     }
     if (declaration->kind == PackageTypeDeclarationKind::record ||

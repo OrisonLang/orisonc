@@ -1,0 +1,12 @@
+package tests.matrix_moved
+
+import
+    Buffer from tests.matrix_provider
+    Buffers from tests.matrix_provider
+    forward from tests.matrix_provider
+    make_row from tests.matrix_provider
+
+function main() -> Int32
+    let source: Buffers = [make_row(), make_row()]
+    let result = forward(source)
+    source[0][0].data[0] as Int32

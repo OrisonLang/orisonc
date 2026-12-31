@@ -729,13 +729,14 @@ auto call_arguments_match_source_types(
             if (!resolver.lowering_context || !expression.left || !expected_source_type.starts_with("Array<")) {
                 return false;
             }
-            auto const& functions = resolver.lowering_context->source_functions;
+            auto const& functions = resolver.lowering_context->functions;
             auto function = functions.find(expression.left->text);
-            if (function == functions.end() || index >= function->second->parameters.size()) {
+            if (function == functions.end() || index >= function->second.parameter_source_type_names.size()) {
                 return false;
             }
             auto actual = parse_source_type_name(*actual_source_type);
-            resolve_array_argument(function->second->parameters[index].type, actual, resolver);
+            auto pattern = parse_source_type_name(function->second.parameter_source_type_names[index]);
+            resolve_array_argument(pattern, actual, resolver);
             if (render_source_type_name(actual) != expected_source_type) {
                 return false;
             }
