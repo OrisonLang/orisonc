@@ -1,0 +1,15 @@
+package tests.nested_alias_field
+
+type Row = Array<Int32, 2>
+type Grid = Array<Row, 3>
+
+record Table
+    cells: Grid
+
+function main() -> Int32
+    let source: Array<Array<Int32, 2>, 3> = [[1, 2], [3, 4], [5, 6]]
+    var table = Table(source)
+    var copy: Array<Array<Int32, 2>, 3> = table.cells
+    copy[2][1] = 13
+    table.cells = copy
+    table.cells[2][1] - 13

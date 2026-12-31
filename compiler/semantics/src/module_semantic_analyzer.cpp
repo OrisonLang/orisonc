@@ -6530,6 +6530,13 @@ private:
                     argument_type_name,
                     field_type_name
                 )) {
+                auto expected = resolve_type_alias_target(field_type);
+                if (expected && expected->name == "Array") {
+                    auto actual = parse_rendered_type_name(argument_type_name);
+                    if (actual && fixed_array_types_compatible(*actual, *expected)) {
+                        continue;
+                    }
+                }
                 diagnostics_.error(
                     initializer.arguments[index].line,
                     "record constructor field '" + record->fields[index].name + "' type '" +

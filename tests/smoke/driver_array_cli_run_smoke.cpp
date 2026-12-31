@@ -4656,6 +4656,12 @@ auto main(int argc, char** argv) -> int {
     assert_run_success(executable, fixtures / "generic_array_extent.or");
     assert_run_success(executable, fixtures / "array_alias_compatibility.or");
     assert_run_success(executable, fixtures / "nested_alias_compatibility.or");
+    assert_run_success(executable, fixtures / "nested_alias_field.or");
+    auto field_length_error = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "nested_alias_field_mismatch.or").string());
+    assert_contains(field_length_error,
+        ":11: error: record constructor field 'cells' type 'Array<Array<Int32, 3>, 2>' "
+        "does not match expected field type 'Grid'");
     auto nested_length_error = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "nested_alias_length_mismatch.or").string());
     assert_contains(nested_length_error,
@@ -4720,6 +4726,26 @@ auto main(int argc, char** argv) -> int {
         assert_run_success(executable, fixture);
         assert_dynamic_array_use_after_move_emit_llvm_failure(
             executable, fixtures / "nested_alias_moved.or", "items");
+
+        fixture = fixtures / "nested_alias_field_owned.or";
+        ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+        auto replacement_store = ir.rfind("store [2 x [2 x %record.Buffer]] ");
+        assert(replacement_store != std::string::npos);
+        releases = 0;
+        for (auto pos = ir.find(release); pos != std::string::npos; pos = ir.find(release, pos + 1)) {
+            ++releases;
+        }
+        assert(releases == 8);
+        for (auto row : {"element0", "element1"}) {
+            for (auto column : {"element0", "element1"}) {
+                auto path = release + "%table.cells." + row + "." + column + ".data.";
+                assert(ir.find(path + "dynamic_array_reassign_cleanup") < replacement_store);
+                assert(ir.find(path + "dynamic_array_cleanup", replacement_store) != std::string::npos);
+            }
+        }
+        assert_run_success(executable, fixture);
+        assert_dynamic_array_use_after_move_emit_llvm_failure(
+            executable, fixtures / "nested_alias_field_moved.or", "replacement");
     }
     auto indexed_shared_field = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "indexed_record_shared_view_write.or").string());

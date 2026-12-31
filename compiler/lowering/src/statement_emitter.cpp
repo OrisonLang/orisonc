@@ -601,6 +601,14 @@ auto seed_dynamic_array_cleanup_plan_for_storage(
     return true;
 }
 
+auto cleanup_array_type(
+    std::string_view source_type,
+    LoweringEmissionContext const& context
+) -> std::optional<FixedArraySourceType> {
+    auto resolved = resolved_source_type_alias_name(source_type, context.lowering);
+    return resolved ? fixed_array_source_type(*resolved) : std::nullopt;
+}
+
 auto source_type_has_dynamic_array_cleanup_descendant(
     std::string_view source_type_name,
     LoweringEmissionContext const& context,
@@ -612,7 +620,7 @@ auto source_type_has_dynamic_array_cleanup_descendant(
     if (is_dynamic_array_source_type(source_type_name)) {
         return true;
     }
-    if (auto array = fixed_array_source_type(source_type_name)) {
+    if (auto array = cleanup_array_type(source_type_name, context)) {
         return source_type_has_dynamic_array_cleanup_descendant(
             array->element_source_type_name,
             context,
@@ -651,7 +659,7 @@ auto seed_record_type_dynamic_array_local_cleanup_plans(
         return true;
     }
 
-    if (auto array = fixed_array_source_type(source_type_name)) {
+    if (auto array = cleanup_array_type(source_type_name, context)) {
         auto array_type = lowered_type_for_source_type_name(source_type_name, context.lowering);
         auto element_type = lowered_type_for_source_type_name(array->element_source_type_name, context.lowering);
         if (!array_type.has_value() || !element_type.has_value()) {
@@ -1991,7 +1999,7 @@ auto emit_dynamic_array_assignment_storage_cleanup(
         );
     }
 
-    if (auto array = fixed_array_source_type(source_type_name)) {
+    if (auto array = cleanup_array_type(source_type_name, context)) {
         if (!source_type_has_dynamic_array_cleanup_descendant(array->element_source_type_name, context)) {
             return true;
         }

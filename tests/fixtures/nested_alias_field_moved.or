@@ -1,0 +1,27 @@
+package tests.nested_alias_field_moved
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+type Pair = Array<Buffer, 2>
+type Row = Pair
+type Grid = Array<Row, 2>
+
+function make_row() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+record Table
+    cells: Grid
+
+function main() -> Int32
+    let initial: Array<Array<Buffer, 2>, 2> = [make_row(), make_row()]
+    var table = Table(initial)
+    var replacement: Array<Array<Buffer, 2>, 2> = [make_row(), make_row()]
+    replacement[1][1].data[0] = 13 as UInt32
+    table.cells = replacement
+    replacement[0][0].data[0] = 8 as UInt32
+    0

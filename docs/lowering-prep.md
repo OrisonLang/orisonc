@@ -226,6 +226,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   matrix and reject a mismatched inner extent. For a two-by-two matrix of
   owning records, the callee releases all four buffers once and the caller
   cannot write through the moved binding.
+- **Aliased matrix fields:** Record constructors accept concrete matrices
+  matching the field's aliased dimensions and reject a wrong inner extent.
+  CLI cases construct, read and replace the field. For a two-by-two matrix
+  of owning records, IR checks cover four releases before the replacement
+  store and four at scope exit. The replacement source is moved.
 
 ### Pilot comparison (2026-12-28)
 
