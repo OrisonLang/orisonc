@@ -1,0 +1,9 @@
+package tests.array_alias_element_mismatch
+
+type Line = Array<Bool, 2>
+
+function main() -> Int32
+    let source: Line = [true, false]
+    var line: Array<Int32, 2> = [1, 2]
+    line = source
+    0

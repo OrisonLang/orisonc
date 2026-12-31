@@ -2607,6 +2607,15 @@ private:
             return false;
         }
 
+        if (resolved_expected_type && resolved_expected_type->name == "Array" &&
+            resolved_expected_type->generic_arguments.size() == 2 && inferred_type) {
+            auto resolved_inferred_type = resolve_type_alias_target(*inferred_type);
+            if (resolved_inferred_type &&
+                are_type_syntaxes_compatible(*resolved_inferred_type, *resolved_expected_type)) {
+                return false;
+            }
+        }
+
         if (expression.kind == syntax::ExpressionKind::integer_literal && is_integer_type_name(expected_type_name)) {
             return false;
         }

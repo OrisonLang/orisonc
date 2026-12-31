@@ -4654,6 +4654,15 @@ auto main(int argc, char** argv) -> int {
     assert_run_success(executable, alias_call);
     assert_run_success(executable, fixtures / "nested_alias_runtime.or");
     assert_run_success(executable, fixtures / "generic_array_extent.or");
+    assert_run_success(executable, fixtures / "array_alias_compatibility.or");
+    auto alias_length_error = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "array_alias_length_mismatch.or").string());
+    assert_contains(alias_length_error,
+        ":7: error: binding initializer type 'Array<Int32, 3>' does not match declared type 'Line'");
+    auto alias_element_error = read_failing_command_output(executable.string() + " --emit-llvm " +
+        (fixtures / "array_alias_element_mismatch.or").string());
+    assert_contains(alias_element_error,
+        ":8: error: assignment value type 'Line' does not match declared type 'Array<Int32, 2>'");
     {
         auto fixture = fixtures / "generic_array_write.or";
         auto ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());

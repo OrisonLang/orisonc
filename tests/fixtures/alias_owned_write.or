@@ -6,7 +6,7 @@ record Buffer
 type Pair = Array<Buffer, 2>
 type Buffers = Pair
 
-function make_buffers() -> Buffers
+function make_buffers() -> Array<Buffer, 2>
     var left: DynamicArray<UInt32> = DynamicArray()
     left.push(7 as UInt32)
     var right: DynamicArray<UInt32> = DynamicArray()

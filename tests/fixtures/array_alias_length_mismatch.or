@@ -1,0 +1,8 @@
+package tests.array_alias_length_mismatch
+
+type Line = Array<Int32, 2>
+
+function main() -> Int32
+    let source: Array<Int32, 3> = [1, 2, 3]
+    let line: Line = source
+    0

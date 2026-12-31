@@ -1,0 +1,14 @@
+package tests.array_alias_compatibility
+
+type Row = Array<Int32, 2>
+type Line = Row
+
+function main() -> Int32
+    let source: Array<Int32, 2> = [3, 5]
+    var line: Line = source
+    var copy: Array<Int32, 2> = line
+    copy[0] = 7
+    line = copy
+    line[1] = 11
+    copy = line
+    copy[0] + copy[1] - 18

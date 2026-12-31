@@ -218,6 +218,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   alias chain naming a fixed array of records with dynamic storage, cleanup
   follows moves into a local and then a by-value parameter. The former owner
   rejects indexed writes and the callee releases each buffer once.
+- **Fixed-array compatibility:** Typed bindings and assignments accept a
+  concrete array and an alias chain to that array in either direction.
+  The semantic check resolves the outer aliases and reuses the existing
+  element and extent comparison. Mismatch diagnostics retain the written
+  type names. Ownership fixtures bind a concrete return value to an alias.
 
 ### Pilot comparison (2026-12-28)
 
