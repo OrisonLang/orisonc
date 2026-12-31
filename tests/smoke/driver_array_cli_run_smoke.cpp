@@ -4652,6 +4652,27 @@ auto main(int argc, char** argv) -> int {
         }
     }
     assert_run_success(executable, fixtures / "generic_nested_alias.or");
+    {
+        auto fixture = fixtures / "method_nested_alias.or";
+        auto ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
+        auto prefix = std::string {"@method.Box_"};
+        assert_contains(ir, "call [2 x i32] " + prefix + "UInt32_.last_row__Line__UInt32(");
+        assert_contains(ir, "call [2 x i32] " + prefix + "UInt32_.last_row__Array_Int32__2___UInt32(");
+        for (auto type : {"UInt32", "UInt64"}) {
+            auto symbol = prefix + type + "_.lookup__Int32__" + type + "(";
+            assert_contains(ir, "call i32 " + symbol);
+            auto start = ir.find("define i32 " + symbol);
+            auto end = ir.find("\n}", start);
+            auto outer = ir.find("icmp ult i64 %i, 3", start);
+            auto inner = ir.find("icmp ult i64 %j, 2", start);
+            assert(outer < inner && inner < end && end != std::string::npos);
+        }
+        assert_run_success(executable, fixture);
+        auto error = read_failing_command_output(executable.string() + " --emit-llvm " +
+            (fixtures / "method_nested_alias_extent.or").string());
+        assert_contains(error,
+            ":22: error: method argument 'matrix' type 'Grid' does not match declared type 'Array<Array<Int32, 4>, 3>'");
+    }
     auto generic_extent_error = read_failing_command_output(executable.string() + " --emit-llvm " +
         (fixtures / "generic_nested_alias_extent.or").string());
     assert_contains(generic_extent_error,
@@ -4723,12 +4744,15 @@ auto main(int argc, char** argv) -> int {
             executable, fixtures / "alias_moved_write.or", "first");
 
         for (auto name : {"nested_alias_owned.or", "nested_alias_forward.or", "nested_alias_composed.or",
-                          "generic_nested_alias_owned.or"}) {
+                          "generic_nested_alias_owned.or", "method_nested_alias_owned.or"}) {
             fixture = fixtures / name;
             ir = read_successful_command_output(executable.string() + " --emit-llvm " + fixture.string());
             auto const forwarded = std::string_view {name} != "nested_alias_owned.or";
             if (std::string_view {name} == "generic_nested_alias_owned.or") {
                 assert_contains(ir, "call [2 x [2 x %record.Buffer]] @forward__Buffer(");
+            } else if (std::string_view {name} == "method_nested_alias_owned.or") {
+                assert_contains(ir, "call [2 x [2 x %record.Buffer]] @method."
+                    "Box_UInt32_.forward__Buffer__UInt32(");
             } else if (forwarded) {
                 auto call = std::string {"call [2 x [2 x %record.Buffer]] @"};
                 auto unpack = ir.find(call + "unpack(");
@@ -4756,6 +4780,8 @@ auto main(int argc, char** argv) -> int {
             executable, fixtures / "nested_alias_forward_moved.or", "intermediate");
         assert_dynamic_array_use_after_move_emit_llvm_failure(
             executable, fixtures / "generic_nested_alias_moved.or", "source");
+        assert_dynamic_array_use_after_move_emit_llvm_failure(
+            executable, fixtures / "method_nested_alias_moved.or", "source");
         auto argument_error = read_failing_command_output(executable.string() + " --emit-llvm " +
             (fixtures / "nested_alias_argument_mismatch.or").string());
         assert_contains(argument_error,

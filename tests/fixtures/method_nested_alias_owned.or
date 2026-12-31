@@ -1,0 +1,29 @@
+package tests.method_nested_alias_owned
+
+record Buffer
+    data: DynamicArray<UInt32>
+
+type Pair = Array<Buffer, 2>
+type Row = Pair
+type Grid = Array<Row, 2>
+
+function make_row() -> Array<Buffer, 2>
+    var left: DynamicArray<UInt32> = DynamicArray()
+    left.push(7 as UInt32)
+    var right: DynamicArray<UInt32> = DynamicArray()
+    right.push(11 as UInt32)
+    [Buffer(left), Buffer(right)]
+
+record Box<R>
+    value: R
+
+extend Box<R>
+    function forward<T>(this: shared This, matrix: Array<Array<T, 2>, 2>) -> Array<Array<T, 2>, 2>
+        matrix
+
+function main() -> Int32
+    let source: Grid = [make_row(), make_row()]
+    let box = Box(5 as UInt32)
+    var result = box.forward(source)
+    result[1][1].data[0] = 13 as UInt32
+    ((result[0][0].data[0] + result[1][1].data[0]) as Int32) - 20

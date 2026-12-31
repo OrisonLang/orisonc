@@ -1,0 +1,22 @@
+package tests.method_nested_alias_extent
+
+type Row = Array<Int32, 2>
+type Line = Row
+type Grid = Array<Line, 3>
+
+record Box<R>
+    value: R
+
+extend Box<R>
+    function lookup<T>(this: shared This, matrix: Array<Array<T, 4>, 3>, i: UInt64, j: UInt64) -> T
+        matrix[i][j]
+
+    function last_row<T>(this: shared This, matrix: Array<T, 3>) -> T
+        matrix[2]
+
+function main() -> Int32
+    let grid: Grid = [[1, 2], [3, 4], [5, 6]]
+    let box = Box(5 as UInt32)
+    let other = Box(7 as UInt64)
+    let row = box.last_row(grid)
+    box.lookup(grid, 2 as UInt64, 1 as UInt64)

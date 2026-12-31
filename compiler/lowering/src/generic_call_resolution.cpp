@@ -124,37 +124,6 @@ auto generic_method_parameter_set(
     return generic_parameter_set(parameters);
 }
 
-// Expand only dimensions requested by the pattern. A bare T retains its alias.
-void resolve_array_argument(
-    syntax::TypeSyntax const& pattern,
-    syntax::TypeSyntax& actual,
-    GenericCallSourceResolver const& resolver
-) {
-    if (pattern.name != "Array" || pattern.generic_arguments.size() != 2) {
-        return;
-    }
-    if (actual.generic_arguments.empty()) {
-        if (resolver.lowering_context) {
-            auto resolved = resolved_source_type_alias_name(actual.name, *resolver.lowering_context);
-            if (resolved) {
-                actual = parse_source_type_name(*resolved);
-            }
-        } else if (resolver.module) {
-            auto const& aliases = resolver.module->type_aliases;
-            for (auto remaining = aliases.size(); remaining && actual.generic_arguments.empty(); --remaining) {
-                auto alias = std::ranges::find(aliases, actual.name, &syntax::TypeAliasSyntax::name);
-                if (alias == aliases.end()) {
-                    break;
-                }
-                actual = alias->aliased_type;
-            }
-        }
-    }
-    if (actual.name == "Array" && actual.generic_arguments.size() == 2) {
-        resolve_array_argument(pattern.generic_arguments.front(), actual.generic_arguments.front(), resolver);
-    }
-}
-
 auto unify_generic_type(
     syntax::TypeSyntax const& pattern,
     syntax::TypeSyntax const& actual,
@@ -452,6 +421,37 @@ auto join_candidate_symbols(std::vector<std::string> const& symbols) -> std::str
 
 }  // namespace
 
+// Expand only dimensions requested by the pattern. A bare T retains its alias.
+void resolve_array_argument(
+    syntax::TypeSyntax const& pattern,
+    syntax::TypeSyntax& actual,
+    GenericCallSourceResolver const& resolver
+) {
+    if (pattern.name != "Array" || pattern.generic_arguments.size() != 2) {
+        return;
+    }
+    if (actual.generic_arguments.empty()) {
+        if (resolver.lowering_context) {
+            auto resolved = resolved_source_type_alias_name(actual.name, *resolver.lowering_context);
+            if (resolved) {
+                actual = parse_source_type_name(*resolved);
+            }
+        } else if (resolver.module) {
+            auto const& aliases = resolver.module->type_aliases;
+            for (auto remaining = aliases.size(); remaining && actual.generic_arguments.empty(); --remaining) {
+                auto alias = std::ranges::find(aliases, actual.name, &syntax::TypeAliasSyntax::name);
+                if (alias == aliases.end()) {
+                    break;
+                }
+                actual = alias->aliased_type;
+            }
+        }
+    }
+    if (actual.name == "Array" && actual.generic_arguments.size() == 2) {
+        resolve_array_argument(pattern.generic_arguments.front(), actual.generic_arguments.front(), resolver);
+    }
+}
+
 auto generic_specialization_base_name(std::string_view symbol_name) -> std::optional<std::string> {
     auto delimiter = symbol_name.find("__");
     if (delimiter == std::string_view::npos) {
@@ -687,9 +687,11 @@ auto bind_generic_method_call_substitutions(
         if (!source_type_name.has_value()) {
             return std::nullopt;
         }
+        auto actual = parse_source_type_name(*source_type_name);
+        resolve_array_argument(method.parameters[index + 1].type, actual, resolver);
         if (!unify_generic_type(
                 method.parameters[index + 1].type,
-                parse_source_type_name(*source_type_name),
+                actual,
                 generic_parameters,
                 substitutions
             )) {
@@ -744,9 +746,10 @@ auto call_arguments_match_source_types(
 
 auto method_call_arguments_match_source_types(
     syntax::ExpressionSyntax const& expression,
-    LoweredFunctionSignature const& signature,
+    LoweredMethodSignature const& method,
     GenericCallSourceResolver const& resolver
 ) -> bool {
+    auto const& signature = method.signature;
     if (signature.parameter_source_type_names.size() != expression.arguments.size() + 1) {
         return false;
     }
@@ -757,8 +760,19 @@ auto method_call_arguments_match_source_types(
             return false;
         }
         auto actual_source_type = source_type_name_for_generic_call_argument(expression.arguments[index], resolver);
-        if (!actual_source_type.has_value() || *actual_source_type != expected_source_type) {
+        if (!actual_source_type) {
             return false;
+        }
+        if (*actual_source_type != expected_source_type) {
+            if (!method.source_method || index + 1 >= method.source_method->parameters.size() ||
+                !expected_source_type.starts_with("Array<")) {
+                return false;
+            }
+            auto actual = parse_source_type_name(*actual_source_type);
+            resolve_array_argument(method.source_method->parameters[index + 1].type, actual, resolver);
+            if (render_source_type_name(actual) != expected_source_type) {
+                return false;
+            }
         }
     }
     return true;
@@ -873,7 +887,7 @@ auto generic_specialization_source_ambiguity_detail(
                     method.signature.parameter_source_type_names.empty() ||
                     method.signature.parameter_source_type_names.front() != receiver.receiver_type_name ||
                     !has_supported_function_signature_types(method.signature) ||
-                    !method_call_arguments_match_source_types(expression, method.signature, resolver)) {
+                    !method_call_arguments_match_source_types(expression, method, resolver)) {
                     continue;
                 }
                 candidates.push_back(method.signature.symbol_name);
@@ -962,7 +976,7 @@ auto find_matching_generic_method_specialization(
             method.signature.parameter_types.size() != expression.arguments.size() + 1 ||
             method.signature.parameter_source_type_names.empty() ||
             method.signature.parameter_source_type_names.front() != receiver_type_name ||
-            !method_call_arguments_match_source_types(expression, method.signature, resolver)) {
+            !method_call_arguments_match_source_types(expression, method, resolver)) {
             continue;
         }
         if (match != nullptr) {
@@ -992,7 +1006,7 @@ auto infer_generic_method_specialization(
             method.signature.parameter_source_type_names.empty() ||
             method.signature.parameter_source_type_names.front() != receiver_type_name ||
             !has_supported_function_signature_types(method.signature) ||
-            !method_call_arguments_match_source_types(expression, method.signature, resolver)) {
+            !method_call_arguments_match_source_types(expression, method, resolver)) {
             continue;
         }
         if (match != nullptr) {
@@ -1023,7 +1037,7 @@ auto generic_method_specialization_ambiguity_detail(
             method.signature.parameter_types.size() != expression.arguments.size() + 1 ||
             method.signature.parameter_source_type_names.empty() ||
             method.signature.parameter_source_type_names.front() != receiver_type_name ||
-            !method_call_arguments_match_source_types(expression, method.signature, resolver)) {
+            !method_call_arguments_match_source_types(expression, method, resolver)) {
             continue;
         }
         candidates.push_back(method.signature.symbol_name);

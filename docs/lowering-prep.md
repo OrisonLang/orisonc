@@ -242,6 +242,11 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   concrete rows. CLI cases check distinct row specializations, scalar lookup
   bounds, an inner extent mismatch, and ownership transfer through a generic
   return. The final owner releases four buffers; the source cannot be reused.
+- **Generic matrix methods:** Local method discovery and call selection
+  use the original parameter pattern after the receiver. CLI cases check
+  separate lookups and bounds for two concrete receiver types, aliased and
+  concrete row specializations on one receiver, and a wrong inner extent.
+  Forwarding an owning matrix transfers all four buffers to the result.
 
 ### Pilot comparison (2026-12-28)
 

@@ -82,7 +82,7 @@ auto infer_constructor_expression_type(
 void collect_generic_method_calls_from_expression(
     syntax::ExpressionSyntax const& expression,
     std::vector<GenericMethodCandidate> const& generic_methods,
-    std::vector<syntax::ChoiceSyntax> const& choices,
+    syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
     std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
     std::unordered_map<std::string, std::string> const& local_source_types,
@@ -94,7 +94,7 @@ void collect_generic_method_calls_from_expression(
 void collect_generic_method_calls_from_statement(
     syntax::StatementSyntax const& statement,
     std::vector<GenericMethodCandidate> const& generic_methods,
-    std::vector<syntax::ChoiceSyntax> const& choices,
+    syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
     std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
     std::unordered_map<std::string, std::string>& local_source_types,
@@ -2776,7 +2776,7 @@ void seed_choice_case_payload_source_types(
 void collect_generic_method_calls_from_expression(
     syntax::ExpressionSyntax const& expression,
     std::vector<GenericMethodCandidate> const& generic_methods,
-    std::vector<syntax::ChoiceSyntax> const& choices,
+    syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
     std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
     std::unordered_map<std::string, std::string> const& local_source_types,
@@ -2790,6 +2790,7 @@ void collect_generic_method_calls_from_expression(
         expression.left->kind == syntax::ExpressionKind::member_access &&
         expression.left->left != nullptr) {
         auto resolver = GenericCallSourceResolver {
+            .module = &module,
             .generic_functions = &generic_functions,
             .functions = &functions,
             .local_source_types = &local_source_types,
@@ -2854,7 +2855,7 @@ void collect_generic_method_calls_from_expression(
         collect_generic_method_calls_from_expression(
             argument,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             local_source_types,
@@ -2869,7 +2870,7 @@ void collect_generic_method_calls_from_expression(
         collect_generic_method_calls_from_statement(
             *nested_statement,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             nested_source_types,
@@ -2883,7 +2884,7 @@ void collect_generic_method_calls_from_expression(
         collect_generic_method_calls_from_expression(
             *expression.left,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             local_source_types,
@@ -2897,7 +2898,7 @@ void collect_generic_method_calls_from_expression(
         collect_generic_method_calls_from_expression(
             *expression.right,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             local_source_types,
@@ -2911,7 +2912,7 @@ void collect_generic_method_calls_from_expression(
         collect_generic_method_calls_from_expression(
             *expression.alternate,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             local_source_types,
@@ -2926,7 +2927,7 @@ void collect_generic_method_calls_from_expression(
 void collect_generic_method_calls_from_statement(
     syntax::StatementSyntax const& statement,
     std::vector<GenericMethodCandidate> const& generic_methods,
-    std::vector<syntax::ChoiceSyntax> const& choices,
+    syntax::ModuleSyntax const& module,
     std::unordered_map<std::string, syntax::FunctionSyntax const*> const& generic_functions,
     std::unordered_map<std::string, LoweredFunctionSignature> const& functions,
     std::unordered_map<std::string, std::string>& local_source_types,
@@ -2942,6 +2943,7 @@ void collect_generic_method_calls_from_statement(
             local_source_types[statement.name] = render_source_type_name(statement.annotated_type);
         } else {
             auto resolver = GenericCallSourceResolver {
+                .module = &module,
                 .generic_functions = &generic_functions,
                 .functions = &functions,
                 .local_source_types = &local_source_types,
@@ -2968,7 +2970,7 @@ void collect_generic_method_calls_from_statement(
     collect_generic_method_calls_from_expression(
         statement.assignment_target,
         generic_methods,
-        choices,
+        module,
         generic_functions,
         functions,
         local_source_types,
@@ -2980,7 +2982,7 @@ void collect_generic_method_calls_from_statement(
     collect_generic_method_calls_from_expression(
         statement.expression,
         generic_methods,
-        choices,
+        module,
         generic_functions,
         functions,
         local_source_types,
@@ -2992,6 +2994,7 @@ void collect_generic_method_calls_from_statement(
     auto nested_source_types = local_source_types;
     if (statement.kind == syntax::StatementKind::for_statement && !statement.name.empty()) {
         auto resolver = GenericCallSourceResolver {
+            .module = &module,
             .generic_functions = &generic_functions,
             .functions = &functions,
             .local_source_types = &local_source_types,
@@ -3013,7 +3016,7 @@ void collect_generic_method_calls_from_statement(
         collect_generic_method_calls_from_statement(
             nested_statement,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             nested_source_types,
@@ -3028,7 +3031,7 @@ void collect_generic_method_calls_from_statement(
         collect_generic_method_calls_from_statement(
             alternate_statement,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             alternate_source_types,
@@ -3042,7 +3045,7 @@ void collect_generic_method_calls_from_statement(
         collect_generic_method_calls_from_expression(
             switch_case.pattern,
             generic_methods,
-            choices,
+            module,
             generic_functions,
             functions,
             local_source_types,
@@ -3052,12 +3055,12 @@ void collect_generic_method_calls_from_statement(
             specializations
         );
         auto case_local_source_types = local_source_types;
-        seed_choice_case_payload_source_types(switch_case, choices, case_local_source_types);
+        seed_choice_case_payload_source_types(switch_case, module.choices, case_local_source_types);
         for (auto const& case_statement : switch_case.statements) {
             collect_generic_method_calls_from_statement(
                 *case_statement,
                 generic_methods,
-                choices,
+                module,
                 generic_functions,
                 functions,
                 case_local_source_types,
@@ -3225,10 +3228,15 @@ auto generic_method_collection_substitutions(
             generic_methods,
             resolver
         );
-        if (!source_type_name.has_value() ||
-            !unify_constructor_type(
-                candidate.method->parameters[index + 1].type,
-                parse_source_type_name(*source_type_name),
+        if (!source_type_name) {
+            return std::nullopt;
+        }
+        auto actual = parse_source_type_name(*source_type_name);
+        auto const& pattern = candidate.method->parameters[index + 1].type;
+        resolve_array_argument(pattern, actual, resolver);
+        if (!unify_constructor_type(
+                pattern,
+                actual,
                 generic_parameters,
                 substitutions
             )) {
@@ -3347,7 +3355,7 @@ auto collect_generic_method_specializations(
             collect_generic_method_calls_from_statement(
                 statement,
                 generic_methods,
-                module.choices,
+                module,
                 generic_functions,
                 functions,
                 local_source_types,

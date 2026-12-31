@@ -26,6 +26,12 @@ struct GenericCallSourceResolver {
     FunctionLoweringState const* state = nullptr;
 };
 
+void resolve_array_argument(
+    syntax::TypeSyntax const& pattern,
+    syntax::TypeSyntax& actual,
+    GenericCallSourceResolver const& resolver
+);
+
 auto generic_specialization_base_name(std::string_view symbol_name) -> std::optional<std::string>;
 
 auto source_type_name_for_generic_call_argument(
