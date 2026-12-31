@@ -257,6 +257,9 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   an unrelated alias under its original name. The linked three-package
   test checks the relay specialization uses the provider's record identity,
   rejects reuse after transfer, and releases four buffers only in the client.
+  The same client runs against prebuilt provider and facade interfaces and
+  objects. The facade object is compiled with the client's specialization
+  request. Source and prebuilt plans report the same use-after-move error.
 
 ### Pilot comparison (2026-12-28)
 

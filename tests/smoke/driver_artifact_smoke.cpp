@@ -418,6 +418,51 @@ auto main() -> int {
         auto linked_client = smoke_temp_root / "matrix_client";
         assert_success_with_empty_stdout(run_build_plan(app, fixtures / "matrix_transitive.obp", linked_client));
         assert(std::system(linked_client.c_str()) == 0);
+
+        assert_success_with_empty_stdout(run_emit_object(app, provider, smoke_temp_root / "matrix.o"));
+        auto facade_object = smoke_temp_root / "facade.o";
+        std::array<char const*, 9> object_args {
+            "orisonc", "--package-interface", interface_path.c_str(), "--specialization-requests",
+            client_requests.c_str(), "--emit-object", facade.c_str(), "-o", facade_object.c_str()
+        };
+        assert_success_with_empty_stdout(app.run(object_args));
+
+        auto prebuilt_plan = smoke_temp_root / "matrix_prebuilt.obp";
+        auto prebuilt_client = smoke_temp_root / "matrix_prebuilt";
+        for (auto const& entry : {client, moved_client}) {
+            auto package = "tests." + entry.stem().string();
+            {
+                auto plan = std::ofstream(prebuilt_plan);
+                plan << "orison-build-plan 1\n"
+                     << "entry " << package << "\n"
+                     << "interface tests.matrix_provider matrix.opi\n"
+                     << "object tests.matrix_provider matrix.o\n"
+                     << "interface tests.matrix_facade facade.opi\n"
+                     << "object tests.matrix_facade facade.o\n"
+                     << "depends tests.matrix_facade tests.matrix_provider\n"
+                     << "module " << package << " " << entry.string() << "\n";
+            }
+            auto result = run_build_plan(app, prebuilt_plan, prebuilt_client);
+            if (entry == client) {
+                assert_success_with_empty_stdout(result);
+                assert(std::system(prebuilt_client.c_str()) == 0);
+                continue;
+            }
+
+            auto source_plan = smoke_temp_root / "matrix_moved_source.obp";
+            {
+                auto plan = std::ofstream(source_plan);
+                plan << "orison-build-plan 1\n"
+                     << "entry " << package << "\n"
+                     << "module tests.matrix_provider " << provider.string() << "\n"
+                     << "module tests.matrix_facade " << facade.string() << "\n"
+                     << "module " << package << " " << entry.string() << "\n";
+            }
+            auto source_error = run_build_plan(app, source_plan, smoke_temp_root / "matrix_invalid");
+            assert(source_error.exit_code == 1 && result.exit_code == 1);
+            assert(source_error.stderr_text.find(":14: error: use after move: source") != std::string::npos);
+            assert(result.stderr_text == source_error.stderr_text);
+        }
     }
     auto maybe_unit_producer_path = fixtures / "maybe_unit_interface_producer.or";
     auto maybe_unit_interface_path = smoke_temp_root / "maybe_unit_interface_producer.opi";
