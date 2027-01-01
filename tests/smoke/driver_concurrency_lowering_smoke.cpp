@@ -207,6 +207,20 @@ auto main(int argc, char** argv) -> int {
     auto array_resume_run = run_program(app, array_resume_fixture);
     assert(array_resume_run.exit_code == 0 && array_resume_run.stderr_text.empty());
 
+    auto nested_array_fixture = unit_results_fixture.parent_path() / "concurrency_nested_array_resume_run.or";
+    auto nested_array_ir = run_emit_llvm(app, nested_array_fixture);
+    assert_success_with_stdout_contains(nested_array_ir, {
+        "%coro.status.3 = call i32 @__orison_task_register_continuation",
+        "extractvalue [2 x [2 x i32]] %coro.live.",
+        "extractvalue %record.Row %coro.live.",
+        "icmp ult i64 %coro.live.",
+        "declare void @__orison_dynamic_array_bounds_failed()",
+        "call void @__orison_dynamic_array_bounds_failed()",
+    });
+    assert(nested_array_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto nested_array_run = run_program(app, nested_array_fixture);
+    assert(nested_array_run.exit_code == 0 && nested_array_run.stderr_text.empty());
+
     auto resumed_bounds = smoke_temp_root / "resumed_bounds.or";
     write_fixture(resumed_bounds, "tests.resumed_bounds", {
         "implements Shareable for Array<Int32, 2>",

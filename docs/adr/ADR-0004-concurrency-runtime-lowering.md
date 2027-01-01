@@ -702,18 +702,17 @@ The Int32 requirement applies only to the process exit code. Signed and
 unsigned values can share an LLVM storage type but retain their source
 signedness on reload.
 
-Record task results must be trivially finalizable and contain only scalars
-or records satisfying the same restriction. Trivial finalization alone
+Record and fixed-array task results must be trivially finalizable. They
+may nest in either order, with only scalars at the leaves. Trivial finalization alone
 would also admit borrowed views and pointers. Keep named LLVM record types
 in result slots, spills and capture environments. Resolve their size and
 alignment through the module's lowering context. Field reads keep the
 root record live, not a pointer into the producer's storage.
 
-Fixed-array task results may contain scalars or records meeting the same
-restriction. Use the full LLVM array type in frame slots and captures.
+Use the full LLVM array type in frame slots and captures.
 An indexed read keeps both the base and index live across suspension.
 Use the checked awaited binding type during module prelude discovery so
-runtime indexing uses the existing fixed-array bounds check.
+runtime indexing also finds the bounds check for array fields of records.
 
 Choice task results use the existing choice layout for result slots, spills
 and captures. Require a supported ABI and trivial finalization. Check each

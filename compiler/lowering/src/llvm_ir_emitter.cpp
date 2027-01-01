@@ -3400,7 +3400,7 @@ auto has_runtime_fixed_array_index_read(
 
     if (coroutine) {
         for (auto const& point : coroutine->suspensions) {
-            if (!point.scope_exit && array_element_source_type_name(point.awaited_task.source_type)) {
+            if (!point.scope_exit && point.awaited_task.source_type != "Unit") {
                 auto const& binding = function.body_statements[point.statement_index];
                 state.source_type_names[binding.name] = point.awaited_task.source_type;
             }

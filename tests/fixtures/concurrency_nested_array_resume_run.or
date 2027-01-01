@@ -1,0 +1,26 @@
+package tests.nested_array_resume
+
+record Row
+    public values: Array<Int32, 2>
+
+implements Shareable for Array<Array<Int32, 2>, 2>
+    function placeholder(this: shared This) -> Unit
+        return
+
+implements Shareable for Row
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> Int32
+    let build = task
+        let grid: Array<Array<Int32, 2>, 2> = [[3, 20], [22, 7]]
+        grid
+    let matrix = await build
+    let select_row = task
+        Row(matrix[0])
+    let row = await select_row
+    let index = 1 as UIntSize
+    let barrier = task
+        unit
+    await barrier
+    row.values[index] + matrix[1][0] - 42 as Int32

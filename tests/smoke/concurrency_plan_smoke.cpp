@@ -736,6 +736,14 @@ int main() {
     assert(array_frame && array_frame->storage.size_bytes == 48);
     assert(array_frame->fields[2].llvm_type == "[2 x %record.Outer]");
     auto& inner = records.records.at("Inner").fields.front();
+    inner = {"value", "Array<Array<UInt64, 1>, 1>", "[1 x [1 x i64]]", 0};
+    assert(layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "Array<Array<Pointer<Byte>, 2>, 2>", "[2 x [2 x ptr]]", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "Array<View<Byte>, 2>", "[2 x { ptr, i64 }]", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "Array<DynamicArray<Int32>, 2>", "[2 x { ptr, i64, i64 }]", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     inner = {"value", "Pointer<Byte>", "ptr", 0};
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     inner = {"value", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};

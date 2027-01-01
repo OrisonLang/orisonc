@@ -33,13 +33,15 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   including size types, Float32 and Float64) have compile-link-run coverage
   for await, recapture and discarded results. Mixed-width tests check signed
   and unsigned widening after suspension.
-- Record results support scalar fields and nested scalar-only records. Tests
+- Record results support scalar, fixed-array and nested record fields. Tests
   cover nested layout padding, rejection of pointer and owned fields, a
   record live across a Unit await, recapture, field reads and discarded results.
 - Fixed-array tests cover scalar recapture, record elements, live runtime
   indices, bounds failure after resumption and implicit cleanup. Homogeneous
   array literals retain matching element types for concurrency marker checks.
-  Nested arrays and arrays of owned or borrowed elements remain outside this path.
+  Nested arrays and records containing arrays survive suspension together.
+  Tests check runtime indexing of a resumed record field and reject nested
+  pointer, view and owned elements from this path.
 - Choices with no payload, scalars, plain records or fixed arrays survive
   a Unit await and recapture by another task. A mixed-layout fixture reads
   both array and record variants after resumption and discards another result.

@@ -15,32 +15,33 @@ auto scalar(std::string const& name) -> bool {
 }
 
 auto plain_frame_value(std::string const& source_type, LoweringContext const& context) -> bool {
-    auto element = array_element_source_type_name(source_type);
-    auto const& name = element ? *element : source_type;
-    if (scalar(name)) {
+    if (scalar(source_type)) {
         return true;
     }
-    auto record = context.records.find(name);
-    if (record == context.records.end() || !is_trivially_finalizable_source_type(name, context)) {
+    if (!is_trivially_finalizable_source_type(source_type, context)) {
         return false;
     }
     // Trivial finalization alone also admits borrowed views and pointers.
-    std::vector<LoweredRecordLayout const*> pending {&record->second};
+    std::vector<std::string> pending {source_type};
     std::unordered_set<LoweredRecordLayout const*> seen;
     while (!pending.empty()) {
-        auto const* current = pending.back();
+        auto name = std::move(pending.back());
         pending.pop_back();
-        if (!seen.insert(current).second) {
+        while (auto element = array_element_source_type_name(name)) {
+            name = std::move(*element);
+        }
+        if (scalar(name)) {
             continue;
         }
-        for (auto const& field : current->fields) {
-            if (!scalar(field.source_type_name)) {
-                auto nested = context.records.find(field.source_type_name);
-                if (nested == context.records.end()) {
-                    return false;
-                }
-                pending.push_back(&nested->second);
-            }
+        auto record = context.records.find(name);
+        if (record == context.records.end()) {
+            return false;
+        }
+        if (!seen.insert(&record->second).second) {
+            continue;
+        }
+        for (auto const& field : record->second.fields) {
+            pending.push_back(field.source_type_name);
         }
     }
     return true;
