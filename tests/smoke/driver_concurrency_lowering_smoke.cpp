@@ -100,17 +100,41 @@ auto main(int argc, char** argv) -> int {
     auto resume_ir = run_emit_llvm(app, resume_fixture);
     assert_success_with_stdout_contains(resume_ir, {
         "call i32 @__orison_task_register_continuation(",
-        "switch i32 %coro.status, label %coro.failed",
-        "coro.ready:",
-        "call void @__orison_async_main_wait(ptr %coro.frame)",
+        "switch i32 %coro.status.1, label %coro.failed",
+        "coro.ready.1:",
+        "call void @__orison_async_main_wait(ptr %coro.done)",
         "define internal void @__orison_task_thunk.main.",
-        "%coro.live.4 = load i32",
-        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle)",
-        "call void @__orison_async_main_complete(ptr %coro.frame)",
+        "%coro.live.4.1 = load i32",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)",
+        "call void @__orison_async_main_complete(ptr %coro.done)",
     });
     assert(resume_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
     auto resume_run = run_program(app, resume_fixture);
     assert(resume_run.exit_code == 0 && resume_run.stderr_text.empty());
+
+    auto sequential_fixture = unit_results_fixture.parent_path() / "concurrency_sequential_resume_run.or";
+    auto sequential = run_emit_llvm(app, sequential_fixture);
+    assert_success_with_stdout_contains(sequential, {
+        "switch i32 %coro.state, label %coro.failed",
+        "i32 3, label %coro.ready.3",
+        "coro.suspended:\n  ret void",
+        "%coro.pending.1 = load ptr, ptr %coro.slot.1",
+        "%coro.pending.2 = load ptr, ptr %coro.slot.4",
+        "store i32 2, ptr %coro.frame",
+        "store i32 3, ptr %coro.frame",
+        "call void @__orison_async_main_complete(ptr %coro.done)",
+    });
+    auto const& sequence_ir = sequential.stdout_text;
+    assert(sequence_ir.find("call void @__orison_task_await") == std::string::npos);
+    for (auto index : {1, 2, 3}) {
+        auto number = std::to_string(index);
+        auto registration = sequence_ir.find("%coro.status." + number + " = call i32 @__orison_task_register_continuation");
+        auto ready = sequence_ir.find("coro.ready." + number + ":");
+        auto release = sequence_ir.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle." + number + ")");
+        assert(registration < ready && ready < release && release != std::string::npos);
+    }
+    auto sequential_run = run_program(app, sequential_fixture);
+    assert(sequential_run.exit_code == 0 && sequential_run.stderr_text.empty());
 
     auto no_capture = smoke_temp_root / "scalar_resume_no_capture.or";
     write_fixture(no_capture, "tests.resume_no_capture", {

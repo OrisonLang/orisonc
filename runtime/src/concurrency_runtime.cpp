@@ -286,20 +286,20 @@ extern "C" auto __orison_task_register_continuation(
     return status;
 }
 
-// Only the process entry thread waits. The frame starts with its i32 state.
-extern "C" auto __orison_async_main_wait(std::int32_t* state) -> void
+// The entry thread never reads the worker's resume index.
+extern "C" auto __orison_async_main_wait(std::int32_t* done) -> void
 {
     pthread_mutex_lock(&pool_lock);
-    while (*state != 2) {
+    while (!*done) {
         pthread_cond_wait(&task_completed, &pool_lock);
     }
     pthread_mutex_unlock(&pool_lock);
 }
 
-extern "C" auto __orison_async_main_complete(std::int32_t* state) -> void
+extern "C" auto __orison_async_main_complete(std::int32_t* done) -> void
 {
     pthread_mutex_lock(&pool_lock);
-    *state = 2;
+    *done = 1;
     pthread_cond_broadcast(&task_completed);
     pthread_mutex_unlock(&pool_lock);
 }

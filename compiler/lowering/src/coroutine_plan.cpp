@@ -142,19 +142,21 @@ auto plan_async_main(
         return std::nullopt;
     }
     auto plan = plan_coroutine(function, analysis);
-    if (!plan || plan->suspensions.size() != 1) {
+    if (!plan || plan->suspensions.empty()) {
         return std::nullopt;
     }
-    auto const& point = plan->suspensions.front();
     auto const& body = function.body_statements;
-    if (!point.other_pending_tasks.empty() || point.statement_index == 0 ||
-        body[point.statement_index - 1].expression.kind != syntax::ExpressionKind::task ||
-        point.awaited_task.source_type != "Int32" ||
-        point.statement_index + 2 != body.size() ||
-        body[point.statement_index].kind != syntax::StatementKind::let_binding ||
+    auto const& last = plan->suspensions.back();
+    if (!last.other_pending_tasks.empty() || last.statement_index + 2 != body.size() ||
         (body.back().kind != syntax::StatementKind::expression_statement &&
          body.back().kind != syntax::StatementKind::return_statement)) {
         return std::nullopt;
+    }
+    for (auto const& point : plan->suspensions) {
+        if (point.awaited_task.source_type != "Int32" ||
+            body[point.statement_index].kind != syntax::StatementKind::let_binding) {
+            return std::nullopt;
+        }
     }
     return plan;
 }

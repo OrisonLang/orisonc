@@ -688,22 +688,27 @@ outside the lock. Do not concurrently await or destroy a transferred handle.
 Returning from a suspended resume step is not logical completion of its
 enclosing async function.
 
-## Single-await process entry
+## Sequential awaits at process entry
 
-For parameterless async main returning Int32 with one Int32 task, an
-immediately following await binding and a final scalar expression, the
+For parameterless async main returning Int32 with straight-line Int32 tasks,
+explicit await bindings and a final scalar expression, the
 process entry wrapper owns the frame until final completion. The wrapper
 uses the planned offsets from spawn onward. Only the process entry thread
 may wait for completion. This bridge is not a calling convention for workers.
 
-State 1 publishes the saved handle and live scalars. A ready task calls
-the resume function inline. Otherwise the pool calls it after producer
-cleanup. Both paths load the result, destroy the handle once, evaluate
-the final expression and reuse the result slot for the exit code. The
-last frame access publishes state 2 under the pool lock. The wrapper
-checks this state under the same lock to tolerate completion before wait.
+One resume function dispatches state zero to entry and positive states to
+successive awaits. Each spawn stores its handle in a stable slot. Before
+registration, spill the live scalars and publish the resume index. A ready
+task branches directly to the next block without recursive calls. A pending
+task returns control to the pool. Both paths reload the same values, consume
+the result and destroy that handle exactly once. Other handles stay live.
+
+The single-await design used state 2 for completion. That value now denotes
+the second await. A separate i32 after the planned frame signals completion
+under the pool lock. The wrapper never reads the changing resume index.
+The last task result slot holds the exit code before completion is signaled.
 
 ## Follow-up work
 
-- Extend resume emission to multiple awaits. Define a nonblocking completion
-  ABI for nested async functions and a cancellation policy.
+- Define a nonblocking completion ABI for nested async functions and a
+  cancellation policy. Plan implicit waits for unconsumed handles.

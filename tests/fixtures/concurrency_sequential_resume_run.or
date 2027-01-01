@@ -1,0 +1,15 @@
+package tests.sequential_resume
+
+async function main() -> Int32
+    let seed = 7 as Int32
+    let first = task
+        seed + seed
+    let second = task
+        seed + 1 as Int32
+    let right = await second
+    let left = await first
+    let combined = left + right
+    let third = task
+        combined + seed
+    let total = await third
+    total + left - right - 35 as Int32

@@ -3521,116 +3521,158 @@ auto emit_async_main(
     diagnostics::DiagnosticBag& diagnostics,
     std::ostringstream& output
 ) -> bool {
-    auto const& point = plan.suspensions.front();
+    using Kind = CoroutineFieldKind;
     auto const& body = function.body_statements;
-    auto const& spawn = body[point.statement_index - 1];
     auto& state = session.state;
-    for (std::size_t i = 0; i + 1 < point.statement_index; ++i) {
-        if (!lower_let_statement(body[i], "i32", IntegerSignedness::signed_integer,
-                                 context, session, diagnostics, output)) {
+    std::unordered_map<std::string, ConcurrencyExpressionPlan> tasks;
+    for (auto const& statement : body) {
+        if (statement.expression.kind != syntax::ExpressionKind::task) {
+            continue;
+        }
+        auto task = plan_concurrency_expression(statement.expression, session.enclosing_symbol_name,
+                                                tasks.size(), context, state, *session.semantics);
+        if (!task || !tasks.emplace(statement.name, std::move(*task)).second) {
             return false;
         }
     }
-    auto task = plan_concurrency_expression(spawn.expression, session.enclosing_symbol_name,
-                                            0, context, state, *session.semantics);
-    if (!task) {
-        return false;
-    }
-    auto frame = layout_coroutine_frame(plan, {{spawn.name, *task}});
+    auto frame = layout_coroutine_frame(plan, tasks);
     if (!frame) {
         return false;
     }
-    auto thunk = emit_concurrency_entry_thunk(*task, spawn.expression, context, session, diagnostics);
-    if (!thunk) {
-        return false;
-    }
-    queue_concurrency_function_definitions(*task, std::move(*thunk), emit_concurrency_cleanup_thunk(*task),
-                                           spawn.line, state);
-    auto const resume_name = task->thunk_symbol_name + ".resume";
+    auto const& first = plan.suspensions.front();
+    auto const resume_name = tasks.at(first.awaited_task.name).thunk_symbol_name + ".resume";
     state.pending_generated_module_symbols.push_back(GeneratedModuleSymbol {
-        .symbol_name = resume_name, .category = "generated coroutine resume", .line = point.line,
+        .symbol_name = resume_name, .category = "generated coroutine resume", .line = first.line,
     });
+    struct TaskSlots {
+        std::string handle;
+        std::string result;
+        std::string environment = "null";
+    };
+    std::unordered_map<std::string, TaskSlots> slots;
+    auto slot = [](std::size_t index) { return "%coro.slot." + std::to_string(index); };
+    auto const registration = concurrency_runtime_call(ConcurrencyRuntimeOperation::register_continuation);
+    auto const wait = concurrency_runtime_call(ConcurrencyRuntimeOperation::wait_main);
+    auto const complete = concurrency_runtime_call(ConcurrencyRuntimeOperation::complete_main);
 
-    // The entry wrapper outlives the callback. No worker waits for this frame.
+    // Only the wrapper waits. Keep its completion word separate from the resume index.
+    auto const bytes = frame->storage.size_bytes;
+    auto const done_address = "  %coro.done = getelementptr i8, ptr %coro.frame, i64 " +
+                              std::to_string(bytes) + "\n";
+    output << "  %coro.frame = alloca [" << bytes + 4 << " x i8], align "
+           << frame->storage.alignment_bytes << "\n" << done_address
+           << "  store i32 0, ptr %coro.done\n  store i32 0, ptr %coro.frame\n"
+           << "  call void @" << resume_name << "(ptr %coro.frame)\n"
+           << "  call void @" << wait.symbol_name << "(ptr %coro.done)\n";
+
     std::ostringstream resume;
-    auto resumed = FunctionLoweringState {};
-    output << "  %coro.frame = alloca [" << frame->storage.size_bytes << " x i8], align "
-           << frame->storage.alignment_bytes << "\n";
-    resume << "define internal void @" << resume_name << "(ptr %coro.frame) {\nentry:\n";
-    std::string handle_slot;
-    std::string result_slot;
-    std::string environment = "null";
-    for (auto index : frame->live_fields.front()) {
-        auto const& field = frame->fields[index];
-        auto slot = "%coro.slot." + std::to_string(index);
-        auto address = "  " + slot + " = getelementptr i8, ptr %coro.frame, i64 " +
-                       std::to_string(frame->storage.field_offsets[index]) + "\n";
-        if (field.kind == CoroutineFieldKind::resume_state) {
-            continue;
-        }
-        output << address;
-        if (field.kind == CoroutineFieldKind::task_environment) {
-            environment = slot;
-            continue;
-        }
+    resume << "define internal void @" << resume_name << "(ptr %coro.frame) {\nentry:\n" << done_address;
+    for (std::size_t i = 1; i < frame->fields.size(); ++i) {
+        auto const& field = frame->fields[i];
+        auto address = "  " + slot(i) + " = getelementptr i8, ptr %coro.frame, i64 " +
+                       std::to_string(frame->storage.field_offsets[i]) + "\n";
         resume << address;
-        if (field.kind == CoroutineFieldKind::task_handle) {
-            handle_slot = slot;
-        } else if (field.kind == CoroutineFieldKind::task_result) {
-            result_slot = slot;
-        } else {
-            auto found = state.immutable_bindings.find(field.binding);
-            if (found == state.immutable_bindings.end() || found->second.type != field.llvm_type) {
+        if (field.kind == Kind::task_handle) {
+            slots[field.binding].handle = slot(i);
+        } else if (field.kind == Kind::task_environment) {
+            slots[field.binding].environment = slot(i);
+        } else if (field.kind == Kind::task_result) {
+            slots[field.binding].result = slot(i);
+            if (field.binding == plan.suspensions.back().awaited_task.name) {
+                output << address << "  %coro.exit = load i32, ptr " << slot(i) << "\n  ret i32 %coro.exit\n";
+            }
+        }
+    }
+    resume << "  %coro.state = load i32, ptr %coro.frame\n"
+           << "  switch i32 %coro.state, label %coro.failed [ i32 0, label %coro.start\n";
+    for (std::size_t i = 1; i <= plan.suspensions.size(); ++i) {
+        resume << "    i32 " << i << ", label %coro.ready." << i << "\n";
+    }
+    resume << "  ]\ncoro.failed:\n";
+    emit_concurrency_spawn_failed(resume);
+    resume << "  unreachable\ncoro.suspended:\n  ret void\ncoro.start:\n";
+    state.current_block = "coro.start";
+    std::size_t next = 0;
+    for (std::size_t i = 0; i < plan.suspensions.size(); ++i) {
+        auto const& point = plan.suspensions[i];
+        auto const suffix = "." + std::to_string(i + 1);
+        for (; next < point.statement_index; ++next) {
+            auto const& statement = body[next];
+            if (statement.expression.kind != syntax::ExpressionKind::task) {
+                if (!lower_let_statement(statement, "i32", IntegerSignedness::signed_integer,
+                                         context, session, diagnostics, resume)) {
+                    return false;
+                }
+                continue;
+            }
+            auto const& task = tasks.at(statement.name);
+            auto const& storage = slots.at(statement.name);
+            auto thunk = emit_concurrency_entry_thunk(task, statement.expression, context, session, diagnostics);
+            if (!thunk || emit_concurrency_capture_environment_stores(task, storage.environment, state, resume) !=
+                              ConcurrencyCaptureStoreEmissionResult::emitted) {
                 return false;
             }
-            output << "  store " << field.llvm_type << " " << found->second.value << ", ptr " << slot << "\n";
-            auto value = found->second;
-            value.value = "%coro.live." + std::to_string(index);
-            resume << "  " << value.value << " = load " << field.llvm_type << ", ptr " << slot << "\n";
-            resumed.immutable_bindings.emplace(field.binding, std::move(value));
-            resumed.source_type_names.emplace(field.binding, state.source_type_names.at(field.binding));
+            queue_concurrency_function_definitions(task, std::move(*thunk), emit_concurrency_cleanup_thunk(task),
+                                                   statement.line, state);
+            auto id = std::to_string(next);
+            auto handle = "%coro.task." + id;
+            emit_concurrency_spawn(task, handle, storage.environment, storage.result, resume);
+            state.current_block = "coro.spawned." + id;
+            emit_concurrency_spawn_failure_check(handle, "coro.spawn_failed." + id, state.current_block, state, resume);
+            resume << "  store ptr " << handle << ", ptr " << storage.handle << "\n";
         }
+        auto const& storage = slots.at(point.awaited_task.name);
+        auto const& live = frame->live_fields[i];
+        for (auto index : live) {
+            auto const& field = frame->fields[index];
+            if (field.kind != Kind::scalar) {
+                continue;
+            }
+            auto value = state.immutable_bindings.find(field.binding);
+            if (value == state.immutable_bindings.end() || value->second.type != field.llvm_type) {
+                return false;
+            }
+            resume << "  store " << field.llvm_type << " " << value->second.value << ", ptr " << slot(index) << "\n";
+        }
+        // On registration another worker may resume immediately. Only inspect status afterward.
+        resume << "  %coro.pending" << suffix << " = load ptr, ptr " << storage.handle << "\n"
+               << "  store i32 " << i + 1 << ", ptr %coro.frame\n"
+               << "  %coro.status" << suffix << " = call i32 @" << registration.symbol_name
+               << "(ptr %coro.pending" << suffix << ", ptr @" << resume_name << ", ptr %coro.frame)\n"
+               << "  switch i32 %coro.status" << suffix << ", label %coro.failed [ i32 0, label %coro.ready"
+               << suffix << " i32 1, label %coro.suspended ]\n";
+        state.current_block = "coro.ready" + suffix;
+        resume << state.current_block << ":\n";
+        state.immutable_bindings.clear();
+        for (auto index : live) {
+            auto const& field = frame->fields[index];
+            if (field.kind != Kind::scalar) {
+                continue;
+            }
+            auto name = "%coro.live." + std::to_string(index) + suffix;
+            resume << "  " << name << " = load " << field.llvm_type << ", ptr " << slot(index) << "\n";
+            state.immutable_bindings.emplace(field.binding, LoweredExpression {
+                .type = field.llvm_type, .value = name,
+                .signedness = integer_signedness_for(syntax::TypeSyntax {.name = state.source_type_names.at(field.binding)}),
+            });
+        }
+        auto handle = "%coro.handle" + suffix;
+        resume << "  " << handle << " = load ptr, ptr " << storage.handle << "\n";
+        auto binding = ConcurrencyBinding {
+            .handle = handle, .result_storage = storage.result,
+            .result_type = tasks.at(point.awaited_task.name).result_type,
+        };
+        auto const& name = body[next++].name;
+        state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
+        state.source_type_names.emplace(name, point.awaited_task.source_type);
     }
-    if (emit_concurrency_capture_environment_stores(*task, environment, state, output) !=
-        ConcurrencyCaptureStoreEmissionResult::emitted) {
-        return false;
-    }
-    emit_concurrency_spawn(*task, "%coro.task", environment, result_slot, output);
-    emit_concurrency_spawn_failure_check("%coro.task", "coro.failed", "coro.register", state, output);
-    auto registration = concurrency_runtime_call(ConcurrencyRuntimeOperation::register_continuation);
-    auto wait = concurrency_runtime_call(ConcurrencyRuntimeOperation::wait_main);
-    auto complete = concurrency_runtime_call(ConcurrencyRuntimeOperation::complete_main);
-    output << "  store ptr %coro.task, ptr " << handle_slot << "\n"
-           << "  store i32 1, ptr %coro.frame\n"
-           << "  %coro.status = call i32 @" << registration.symbol_name << "(ptr %coro.task, ptr @"
-           << resume_name << ", ptr %coro.frame)\n"
-           << "  switch i32 %coro.status, label %coro.failed [ i32 0, label %coro.ready i32 1, label %coro.wait ]\n"
-           << "coro.ready:\n  call void @" << resume_name << "(ptr %coro.frame)\n"
-           << "  br label %coro.done\ncoro.wait:\n"
-           << "  call void @" << wait.symbol_name << "(ptr %coro.frame)\n"
-           << "  br label %coro.done\ncoro.done:\n"
-           << "  %coro.exit = load i32, ptr " << result_slot << "\n  ret i32 %coro.exit\n";
-
-    // Only reloaded values dominate the continuation, never the wrapper's SSA values.
-    auto resumed_session = FunctionLoweringSession {
-        .state = resumed, .failures = session.failures, .semantics = session.semantics,
-        .enclosing_symbol_name = resume_name, .enclosing_signature = session.enclosing_signature,
-    };
-    resume << "  %coro.handle = load ptr, ptr " << handle_slot << "\n";
-    auto binding = ConcurrencyBinding {
-        .handle = "%coro.handle", .result_storage = result_slot, .result_type = task->result_type,
-    };
-    auto const& name = body[point.statement_index].name;
-    resumed.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, resumed, resume));
-    resumed.source_type_names.emplace(name, point.awaited_task.source_type);
     auto exit = lower_expression(body.back().expression, "i32", IntegerSignedness::signed_integer,
-                                 context, resumed_session, resume, "Int32");
+                                 context, session, resume, "Int32");
     if (!exit) {
         return false;
     }
-    // After destruction the producer's result slot can hold the exit code.
-    resume << "  store i32 " << exit->value << ", ptr " << result_slot << "\n"
-           << "  call void @" << complete.symbol_name << "(ptr %coro.frame)\n  ret void\n}\n";
+    resume << "  store i32 " << exit->value << ", ptr " << slots.at(plan.suspensions.back().awaited_task.name).result
+           << "\n  call void @" << complete.symbol_name << "(ptr %coro.done)\n  ret void\n}\n";
     state.pending_function_definitions.push_back(resume.str());
     return true;
 }
