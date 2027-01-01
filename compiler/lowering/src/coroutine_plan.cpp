@@ -46,6 +46,21 @@ auto scalar_or_plain_record(std::string const& name, LoweringContext const& cont
 
 auto frame_value_type(std::string const& name, LoweringContext const& context)
     -> std::optional<std::string> {
+    if (auto choice = context.choices.find(name); choice != context.choices.end()) {
+        auto const& layout = choice->second;
+        if (layout.llvm_type_name.empty() || !layout.unsupported_abi_reason.empty() ||
+            !is_trivially_finalizable_source_type(name, context)) {
+            return std::nullopt;
+        }
+        for (auto const& variant : layout.variants) {
+            for (auto const& payload : variant.payloads) {
+                if (!scalar(payload.source_type_name)) {
+                    return std::nullopt;
+                }
+            }
+        }
+        return layout.llvm_type_name;
+    }
     auto element = array_element_source_type_name(name);
     if (!scalar_or_plain_record(element ? *element : name, context)) {
         return std::nullopt;

@@ -164,6 +164,21 @@ auto main(int argc, char** argv) -> int {
     auto implicit_run = run_program(app, implicit_fixture);
     assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
 
+    auto choice_resume_fixture = unit_results_fixture.parent_path() / "concurrency_choice_resume_run.or";
+    auto choice_resume_ir = run_emit_llvm(app, choice_resume_fixture);
+    assert_success_with_stdout_contains(choice_resume_ir, {
+        "load { i32, i32 }, ptr %coro.slot.",
+        "store i32 %coro.live.",
+        "store { i32, i32 } %coro.live.",
+        "call i32 @offset(i32 ",
+        "call i32 @unpack({ i32, i32 } ",
+        "%coro.status.5 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.5)",
+    });
+    assert(choice_resume_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto choice_resume_run = run_program(app, choice_resume_fixture);
+    assert(choice_resume_run.exit_code == 0 && choice_resume_run.stderr_text.empty());
+
     auto array_resume_fixture = unit_results_fixture.parent_path() / "concurrency_array_resume_run.or";
     auto array_resume_ir = run_emit_llvm(app, array_resume_fixture);
     assert_success_with_stdout_contains(array_resume_ir, {

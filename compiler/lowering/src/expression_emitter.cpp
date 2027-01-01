@@ -2143,7 +2143,7 @@ auto lower_choice_constructor_expression(
         return LoweredExpression {
             .type = layout->llvm_type_name,
             .value = std::to_string(variant->tag),
-            .signedness = IntegerSignedness::unsigned_integer,
+            .signedness = IntegerSignedness::not_integer,
         };
     }
 

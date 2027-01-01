@@ -715,6 +715,11 @@ An indexed read keeps both the base and index live across suspension.
 Use the checked awaited binding type during module prelude discovery so
 runtime indexing uses the existing fixed-array bounds check.
 
+Choice task results use the existing choice layout for result slots, spills
+and captures. Require a supported ABI, trivial finalization and scalar fields
+in every variant. A payload-free choice occupies an i32 tag, but a named
+choice value has no integer signedness. Only the tag is an integer.
+
 Standalone Unit awaits and implicit Unit cleanup use the same continuation
 registration as scalar tasks. Retain the handle and any capture environment,
 but pass a null result pointer and zero result bytes. On resumption, destroy
@@ -739,7 +744,7 @@ Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 
 Each cleanup uses the same ready and queued paths as an explicit await.
-Destroy the completed handle without loading its unused scalar or record result.
+Destroy the completed handle without loading its unused result.
 Signal completion only after the last handle is released. No source
 statement or AST node is inserted.
 

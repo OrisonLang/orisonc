@@ -747,6 +747,25 @@ int main() {
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     inner = {"value", "Pointer<Byte>", "ptr", 0};
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    records.choices["Reading"] = {
+        .name = "Reading", .source_type_name = "Reading",
+        .llvm_type_name = "{ i32, [8 x i8] }", .abi_size_bytes = 12,
+        .variants = {
+            {"Error", "i32", 0, {{"code", "Int32", "i32", 0}}},
+            {"Value", "i64", 1, {{"data", "UInt64", "i64", 0}}},
+        },
+    };
+    unit_plan->suspensions.front().awaited_task.source_type = "Reading";
+    work->result_source_type_name = "Reading";
+    work->result_type.type = "{ i32, [8 x i8] }";
+    work->result_storage = {"{ i32, [8 x i8] }", 12};
+    auto choice_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}}, records);
+    assert(choice_frame && choice_frame->fields[2].llvm_type == "{ i32, [8 x i8] }");
+    auto& payload = records.choices.at("Reading").variants.back().payloads.front();
+    payload = {"data", "Pointer<Byte>", "ptr", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    payload = {"data", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering));
     std::filesystem::remove_all(smoke_temp_root);

@@ -1,0 +1,45 @@
+package tests.choice_resume
+
+choice Direction
+    West
+    East
+
+choice Measurement
+    Missing(code: Int32)
+    Reading(value: Int32)
+
+implements Shareable for Direction
+    function placeholder(this: shared This) -> Unit
+        return
+
+implements Shareable for Measurement
+    function placeholder(this: shared This) -> Unit
+        return
+
+function offset(direction: Direction) -> Int32
+    switch direction
+        West => 1 as Int32
+        East => 2 as Int32
+
+function unpack(measurement: Measurement) -> Int32
+    switch measurement
+        Missing(code) => code + 100 as Int32
+        Reading(value) => value
+
+async function main() -> Int32
+    let navigate = task
+        let direction: Direction = East
+        direction
+    let heading = await navigate
+    let measure = task
+        Reading(40 as Int32)
+    let sample = await measure
+    let barrier = task
+        unit
+    await barrier
+    let calculate = task
+        offset(heading) + unpack(sample)
+    let total = await calculate
+    let unused = task
+        Missing(7 as Int32)
+    total - 42 as Int32
