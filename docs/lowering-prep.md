@@ -15,8 +15,11 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   An empty plan reports no explicit awaits, not absence of implicit cleanup.
 - Concurrency plan smoke coverage checks sequential awaits, capture timing,
   unused task handles, no-await functions and unsupported expressions.
-- Frame layout, implicit suspension during cleanup, continuations and resume
-  emission remain open. The runtime still synchronizes at await.
+- Frame planning assigns stable fields to live scalars, task handles, results
+  and capture environments. Tests check per-state reuse, target padding,
+  empty layouts and missing or incorrect producer plans.
+- Frame allocation, implicit suspension during cleanup, continuations and
+  resume emission remain open. The runtime still synchronizes at await.
 
 ## Task scheduling audit (2026-12-31)
 

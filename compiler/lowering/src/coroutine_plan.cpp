@@ -128,4 +128,75 @@ auto plan_coroutine(
     return plan;
 }
 
+auto layout_coroutine_frame(
+    CoroutinePlan const& plan,
+    std::unordered_map<std::string, ConcurrencyExpressionPlan> const& tasks,
+    TargetLayout const& target
+) -> std::optional<CoroutineFrameLayout> {
+    using Kind = CoroutineFieldKind;
+    CoroutineFrameLayout frame;
+    if (plan.suspensions.empty()) {
+        return frame;
+    }
+    frame.fields.push_back({Kind::resume_state, {}, "i32"});
+    for (auto const& point : plan.suspensions) {
+        auto& live = frame.live_fields.emplace_back();
+        live.push_back(0);
+        auto add = [&](Kind kind, std::string const& name, std::string_view type) {
+            auto field = std::ranges::find_if(frame.fields, [&](auto const& candidate) {
+                return candidate.kind == kind && candidate.binding == name;
+            });
+            auto index = static_cast<std::size_t>(field - frame.fields.begin());
+            if (field == frame.fields.end()) {
+                frame.fields.push_back({kind, name, std::string(type)});
+            } else if (field->llvm_type != type) {
+                return false;
+            }
+            live.push_back(index);
+            return true;
+        };
+        auto add_task = [&](CoroutineBinding const& binding) {
+            auto found = tasks.find(binding.name);
+            if (found == tasks.end()) {
+                return false;
+            }
+            auto const& task = found->second;
+            auto type = llvm_type_for(syntax::TypeSyntax {.name = binding.source_type});
+            if (task.kind != ConcurrencyPlanKind::task || task.result_source_type_name != binding.source_type ||
+                !type || *type == "void" || task.result_storage.llvm_type != *type) {
+                return false;
+            }
+            // Both producer pointers must remain valid until synchronization.
+            return add(Kind::task_handle, binding.name, "ptr") &&
+                   add(Kind::task_result, binding.name, *type) &&
+                   (task.captures.empty() ||
+                    add(Kind::task_environment, binding.name, task.environment_layout.llvm_type));
+        };
+        if (!add_task(point.awaited_task)) {
+            return std::nullopt;
+        }
+        for (auto const& pending : point.other_pending_tasks) {
+            if (!add_task(pending)) {
+                return std::nullopt;
+            }
+        }
+        for (auto const& value : point.live_values) {
+            auto type = llvm_type_for(syntax::TypeSyntax {.name = value.source_type});
+            if (!type || *type == "void" || !add(Kind::scalar, value.name, *type)) {
+                return std::nullopt;
+            }
+        }
+    }
+    std::vector<std::string_view> types;
+    for (auto const& field : frame.fields) {
+        types.push_back(field.llvm_type);
+    }
+    auto storage = lowered_struct_layout_bytes(types, target);
+    if (!storage) {
+        return std::nullopt;
+    }
+    frame.storage = std::move(*storage);
+    return frame;
+}
+
 }  // namespace orison::lowering

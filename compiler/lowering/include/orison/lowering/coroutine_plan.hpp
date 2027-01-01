@@ -1,11 +1,14 @@
 #pragma once
 
+#include "orison/lowering/concurrency_plan.hpp"
+#include "orison/lowering/target_layout.hpp"
 #include "orison/semantics/module_semantic_analyzer.hpp"
 #include "orison/syntax/module_parser.hpp"
 
 #include <cstddef>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace orison::lowering {
@@ -26,6 +29,33 @@ struct CoroutineSuspensionPoint {
 struct CoroutinePlan {
     std::vector<CoroutineSuspensionPoint> suspensions;
 };
+
+enum class CoroutineFieldKind {
+    resume_state,
+    scalar,
+    task_handle,
+    task_result,
+    task_environment,
+};
+
+struct CoroutineFrameField {
+    CoroutineFieldKind kind;
+    std::string binding;
+    std::string llvm_type;
+};
+
+struct CoroutineFrameLayout {
+    std::vector<CoroutineFrameField> fields;
+    LoweredStructLayout storage;
+    // Indexed in suspension order. State zero is initial entry.
+    std::vector<std::vector<std::size_t>> live_fields;
+};
+
+auto layout_coroutine_frame(
+    CoroutinePlan const& plan,
+    std::unordered_map<std::string, ConcurrencyExpressionPlan> const& tasks,
+    TargetLayout const& target = native_target_layout()
+) -> std::optional<CoroutineFrameLayout>;
 
 // No plan means unsupported; an empty plan means no explicit suspension points.
 auto plan_coroutine(

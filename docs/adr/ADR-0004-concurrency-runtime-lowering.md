@@ -655,6 +655,20 @@ scope exit still synchronizes them. Do not apply this linear analysis across
 branches, loops or composed awaits. Those require control-flow and temporary
 liveness analysis. The plan is internal and does not yet drive emission.
 
+## Coroutine frame layout
+
+Use one stable layout per planned function. Field zero is an i32 resume
+state (zero for entry, then one-based suspension order). Each suspension
+selects live field indices. A binding keeps the same slot for each storage
+role across states. The target layout determines offsets, size and alignment.
+
+Reserve the handle, result and nonempty capture environment for each task
+live across a suspension. Producers need stable result and environment
+addresses from spawn through synchronization. Future emission must use
+those addresses from the start, not copy stack storage at suspension.
+Scalar bindings used only to initialize a capture need no separate spill.
+An empty explicit suspension plan reserves no fields at this stage.
+
 ## Follow-up work
 
 - Define the async function ABI, suspension model, cancellation policy, and

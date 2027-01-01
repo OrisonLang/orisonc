@@ -638,8 +638,52 @@ int main() {
     assert(second.live_values[0].name == "base");
     assert(second.live_values[1].name == "left");
     assert(second.other_pending_tasks.size() == 1 && second.other_pending_tasks[0].name == "unused");
+    using orison::lowering::CoroutineFieldKind;
+    using orison::lowering::layout_coroutine_frame;
+    auto resume_context = orison::lowering::LoweringEmissionContext {
+        .lowering = orison::lowering::build_lowering_context(parsed.module, diagnostics),
+        .string_constants = orison::lowering::collect_string_constants(parsed.module),
+        .options = {},
+    };
+    assert(!diagnostics.has_errors());
+    std::unordered_map<std::string, orison::lowering::ConcurrencyExpressionPlan> tasks;
+    for (auto const& statement : parsed.module.functions[0].body_statements) {
+        if (statement.expression.kind != orison::syntax::ExpressionKind::task) {
+            continue;
+        }
+        auto producer = orison::lowering::plan_concurrency_expression(
+            statement.expression, "sequence", tasks.size(), resume_context, {}, checked);
+        assert(producer);
+        tasks.emplace(statement.name, std::move(*producer));
+    }
+    auto frame = layout_coroutine_frame(*sequence, tasks, orison::lowering::TargetLayout {});
+    assert(frame && frame->fields.size() == 13);
+    assert(frame->fields[0].kind == CoroutineFieldKind::resume_state);
+    assert(frame->fields[1].kind == CoroutineFieldKind::task_handle);
+    assert(frame->fields[2].kind == CoroutineFieldKind::task_result);
+    assert(frame->fields[3].kind == CoroutineFieldKind::task_environment);
+    assert(frame->fields[4].binding == "unused");
+    assert(frame->fields[7].binding == "offset");
+    assert(frame->fields[8].binding == "base");
+    assert(frame->fields[9].binding == "second");
+    assert(frame->fields[12].binding == "left");
+    assert(frame->fields[12].kind == CoroutineFieldKind::scalar);
+    assert(frame->storage.size_bytes == 104 && frame->storage.alignment_bytes == 8);
+    assert(frame->storage.field_offsets[1] == 8);
+    assert(frame->live_fields.size() == 2);
+    assert((frame->live_fields[0] == std::vector<std::size_t> {0, 1, 2, 3, 4, 5, 6, 7, 8}));
+    assert((frame->live_fields[1] == std::vector<std::size_t> {0, 9, 10, 11, 4, 5, 6, 8, 12}));
+    auto narrow = layout_coroutine_frame(*sequence, tasks, {.pointer_size_bytes = 4, .pointer_alignment_bytes = 4});
+    assert(narrow && narrow->storage.field_offsets[1] == 4);
+    assert(narrow->storage.size_bytes == 96);
+    tasks.at("second").kind = orison::lowering::ConcurrencyPlanKind::thread;
+    assert(!layout_coroutine_frame(*sequence, tasks));
+    tasks.erase("second");
+    assert(!layout_coroutine_frame(*sequence, tasks));
     auto immediate = plan_coroutine(parsed.module.functions[1], checked);
     assert(immediate && immediate->suspensions.empty());
+    auto empty = layout_coroutine_frame(*immediate, {});
+    assert(empty && empty->fields.empty() && empty->storage.size_bytes == 0);
     assert(!plan_coroutine(parsed.module.functions[2], checked));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked));
