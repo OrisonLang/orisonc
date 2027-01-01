@@ -9,16 +9,20 @@ using OrisonConcurrencyEntry = void (*)(void* environment, void* result_storage)
 using OrisonConcurrencyCleanup = void (*)(void* environment);
 using OrisonThreadEntry = void* (*)(void* start);
 
-struct OrisonConcurrencyHandle {
-    pthread_t thread;
-    bool running;
-};
-
 struct OrisonConcurrencyStart {
     OrisonConcurrencyEntry entry;
     OrisonConcurrencyCleanup cleanup;
     void* environment;
     void* result_storage;
+};
+
+struct OrisonConcurrencyHandle {
+    pthread_t thread;
+    bool running;
+    bool task;
+    bool queued;
+    OrisonConcurrencyStart start;
+    OrisonConcurrencyHandle* next;
 };
 
 struct OrisonDynamicArrayDescriptor {
@@ -69,24 +73,112 @@ auto orison_pthread_create(
     return pthread_create(thread, attributes, entry, start);
 }
 
-auto orison_concurrency_trampoline(void* raw_start) -> void*
+auto orison_concurrency_trampoline(void* raw_handle) -> void*
 {
-    auto* start = static_cast<OrisonConcurrencyStart*>(raw_start);
-    auto entry = start->entry;
-    auto cleanup = start->cleanup;
-    auto* environment = start->environment;
-    auto* result_storage = start->result_storage;
-    std::free(start);
-
-    entry(environment, result_storage);
-    if (cleanup != nullptr) {
-        cleanup(environment);
+    auto const start = static_cast<OrisonConcurrencyHandle*>(raw_handle)->start;
+    start.entry(start.environment, start.result_storage);
+    if (start.cleanup != nullptr) {
+        start.cleanup(start.environment);
     }
 
     return nullptr;
 }
 
+namespace {
+
+constexpr unsigned worker_limit = 4;
+pthread_t workers[worker_limit];
+unsigned worker_count = 0;
+unsigned outstanding = 0;
+bool stopping = false;
+thread_local bool task_worker = false;
+pthread_mutex_t pool_lock = PTHREAD_MUTEX_INITIALIZER;
+pthread_cond_t work_available = PTHREAD_COND_INITIALIZER;
+pthread_cond_t task_completed = PTHREAD_COND_INITIALIZER;
+OrisonConcurrencyHandle* first = nullptr;
+OrisonConcurrencyHandle* last = nullptr;
+
+// Called with the pool locked. Never run user code or cleanup under the lock.
+auto run_queued_task(OrisonConcurrencyHandle* handle) -> void
+{
+    OrisonConcurrencyHandle* previous = nullptr;
+    for (auto* current = first; current != handle; current = current->next) {
+        previous = current;
+    }
+    if (previous) {
+        previous->next = handle->next;
+    } else {
+        first = handle->next;
+    }
+    if (last == handle) {
+        last = previous;
+    }
+    handle->queued = false;
+    pthread_mutex_unlock(&pool_lock);
+    orison_concurrency_trampoline(handle);
+    pthread_mutex_lock(&pool_lock);
+    handle->running = false;
+    --outstanding;
+    pthread_cond_broadcast(&task_completed);
+}
+
+auto worker_main(void*) -> void*
+{
+    task_worker = true;
+    pthread_mutex_lock(&pool_lock);
+    for (;;) {
+        if (first) {
+            run_queued_task(first);
+        } else if (stopping) {
+            break;
+        } else {
+            pthread_cond_wait(&work_available, &pool_lock);
+        }
+    }
+    pthread_mutex_unlock(&pool_lock);
+    return nullptr;
+}
+
+auto stop_workers() -> void
+{
+    pthread_mutex_lock(&pool_lock);
+    stopping = true;
+    pthread_cond_broadcast(&work_available);
+    pthread_mutex_unlock(&pool_lock);
+    for (unsigned i = 0; i < worker_count; ++i) {
+        pthread_join(workers[i], nullptr);
+    }
+}
+
+auto enqueue_task(OrisonConcurrencyHandle* handle) -> bool
+{
+    pthread_mutex_lock(&pool_lock);
+    if (!stopping && worker_count < worker_limit && outstanding >= worker_count &&
+        orison_pthread_create(&workers[worker_count], nullptr, worker_main, nullptr) == 0) {
+        if (worker_count == 0 && std::atexit(stop_workers) != 0) {
+            std::abort();
+        }
+        ++worker_count;
+    }
+    if (stopping || worker_count == 0) {
+        pthread_mutex_unlock(&pool_lock);
+        return false;
+    }
+    handle->queued = true;
+    if (last) {
+        last->next = handle;
+    } else {
+        first = handle;
+    }
+    last = handle;
+    ++outstanding;
+    pthread_cond_signal(&work_available);
+    pthread_mutex_unlock(&pool_lock);
+    return true;
+}
+
 auto orison_concurrency_spawn(
+    bool task,
     void* entry,
     void* environment,
     void* result_storage,
@@ -97,32 +189,24 @@ auto orison_concurrency_spawn(
     static_cast<void>(result_size);
 
     auto* handle = static_cast<OrisonConcurrencyHandle*>(std::calloc(1, sizeof(OrisonConcurrencyHandle)));
-    auto* start = static_cast<OrisonConcurrencyStart*>(std::calloc(1, sizeof(OrisonConcurrencyStart)));
-    if (handle == nullptr || start == nullptr) {
-        std::free(handle);
-        std::free(start);
-        if (cleanup != nullptr) {
-            reinterpret_cast<OrisonConcurrencyCleanup>(cleanup)(environment);
+    if (handle != nullptr) {
+        handle->start = {reinterpret_cast<OrisonConcurrencyEntry>(entry),
+                         reinterpret_cast<OrisonConcurrencyCleanup>(cleanup), environment, result_storage};
+        handle->task = task;
+        handle->running = true;
+        if (task ? enqueue_task(handle) :
+                   orison_pthread_create(&handle->thread, nullptr, orison_concurrency_trampoline, handle) == 0) {
+            return handle;
         }
-        return nullptr;
-    }
-
-    start->entry = reinterpret_cast<OrisonConcurrencyEntry>(entry);
-    start->cleanup = reinterpret_cast<OrisonConcurrencyCleanup>(cleanup);
-    start->environment = environment;
-    start->result_storage = result_storage;
-    if (orison_pthread_create(&handle->thread, nullptr, orison_concurrency_trampoline, start) != 0) {
         std::free(handle);
-        std::free(start);
-        if (cleanup != nullptr) {
-            reinterpret_cast<OrisonConcurrencyCleanup>(cleanup)(environment);
-        }
-        return nullptr;
     }
-
-    handle->running = true;
-    return handle;
+    if (cleanup != nullptr) {
+        reinterpret_cast<OrisonConcurrencyCleanup>(cleanup)(environment);
+    }
+    return nullptr;
 }
+
+}  // namespace
 
 extern "C" auto __orison_thread_spawn(
     void* entry,
@@ -132,7 +216,7 @@ extern "C" auto __orison_thread_spawn(
     void* cleanup
 ) -> void*
 {
-    return orison_concurrency_spawn(entry, environment, result_storage, result_size, cleanup);
+    return orison_concurrency_spawn(false, entry, environment, result_storage, result_size, cleanup);
 }
 
 extern "C" auto __orison_thread_join(void* raw_handle) -> void
@@ -153,12 +237,24 @@ extern "C" auto __orison_task_spawn(
     void* cleanup
 ) -> void*
 {
-    return orison_concurrency_spawn(entry, environment, result_storage, result_size, cleanup);
+    return orison_concurrency_spawn(true, entry, environment, result_storage, result_size, cleanup);
 }
 
 extern "C" auto __orison_task_await(void* raw_handle) -> void
 {
-    __orison_thread_join(raw_handle);
+    auto* handle = static_cast<OrisonConcurrencyHandle*>(raw_handle);
+    if (!handle) {
+        return;
+    }
+    pthread_mutex_lock(&pool_lock);
+    // A saturated pool must still make progress on nested awaits and implicit waits.
+    if (task_worker && handle->queued) {
+        run_queued_task(handle);
+    }
+    while (handle->running) {
+        pthread_cond_wait(&task_completed, &pool_lock);
+    }
+    pthread_mutex_unlock(&pool_lock);
 }
 
 extern "C" auto __orison_concurrency_handle_destroy(void* raw_handle) -> void
@@ -167,8 +263,10 @@ extern "C" auto __orison_concurrency_handle_destroy(void* raw_handle) -> void
     if (handle == nullptr) {
         return;
     }
-    if (handle->running) {
-        pthread_join(handle->thread, nullptr);
+    if (handle->task) {
+        __orison_task_await(handle);
+    } else {
+        __orison_thread_join(handle);
     }
     std::free(handle);
 }

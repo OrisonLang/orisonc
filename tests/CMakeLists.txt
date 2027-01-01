@@ -885,6 +885,7 @@ add_test(
     NAME orison_concurrency_runtime_abi_smoke
     COMMAND orison_concurrency_runtime_abi_smoke
 )
+set_tests_properties(orison_concurrency_runtime_abi_smoke PROPERTIES TIMEOUT 15)
 
 add_executable(orison_dynamic_array_runtime_abi_smoke
     smoke/dynamic_array_runtime_abi_smoke.cpp

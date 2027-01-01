@@ -8,6 +8,14 @@ fixed-width integer comparisons returning `Bool`, boolean literals and operators
 parameters, ternary expressions, final value-producing `if ... else` statements, and diagnostics for unsupported
 shapes. Final scalar value-pattern `switch` statements now lower through LLVM case blocks and merge values too.
 
+## Task scheduling audit (2026-12-31)
+
+- The existing task ABI now queues work on up to four shared workers. Native
+  threads retain dedicated pthreads. No source or emitted signature changes.
+- Runtime ABI tests cover first-worker startup failure, recovery, nested await
+  and implicit child synchronization with only one worker available.
+- Worker-assisted waits still use the native stack. Coroutine suspension remains open.
+
 ## Fixed-array iteration audit (2026-12-28)
 
 Before the pilot, named fixed-array `for` loops repeated the body in LLVM IR for each element. Sharing worker

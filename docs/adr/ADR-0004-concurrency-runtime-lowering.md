@@ -626,7 +626,22 @@ drop/cleanup decisions.
 - Unit-valued guard returns apply the same producer cleanup on failure and normal completion. Both paths finalize local
   dynamic storage before `ret void`, and neither path writes to result storage.
 
+## Task scheduling (2026-12-31)
+
+The host runtime now keeps native threads on dedicated pthreads and schedules tasks
+on a shared FIFO queue. The pool grows on demand to four workers. This is an
+internal limit, not a language guarantee. If growth fails, existing workers
+continue processing tasks. Failure to start the first worker fails the spawn.
+
+A worker awaiting or destroying a queued task executes that task directly.
+This exception to FIFO avoids starvation for nested task waits. Completion
+is published only after entry and environment cleanup return. The caller
+retains result storage until synchronization. Workers join at process exit.
+
+The worker count is bounded, not the queue or nested call stack. Blocking
+foreign calls and native thread joins can still occupy all workers.
+
 ## Follow-up work
 
-- Define the real async function ABI, suspension model, cancellation policy, and executor integration model beyond the
-  current pthread-backed execution shim.
+- Define the async function ABI, suspension model, cancellation policy, and
+  resumption on the task pool.
