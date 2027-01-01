@@ -620,7 +620,20 @@ int main() {
                   "    let work = task\n"
                   "        unit\n"
                   "    await work\n"
-                  "    0 as Int32\n";
+                  "    0 as Int32\n"
+                  "\n"
+                  "record LocalPair\n"
+                  "    public value: Int32\n"
+                  "\n"
+                  "async function locals() -> Int32\n"
+                  "    let before = LocalPair(7 as Int32)\n"
+                  "    let seed = before.value\n"
+                  "    let live = LocalPair(10 as Int32)\n"
+                  "    let pause = task\n"
+                  "        unit\n"
+                  "    await pause\n"
+                  "    let items: Array<Int32, 2> = [seed, 2 as Int32]\n"
+                  "    live.value + items[0]\n";
     }
     auto resume_source = orison::source::SourceFile::read(path);
     assert(resume_source);
@@ -697,6 +710,12 @@ int main() {
     auto empty = layout_coroutine_frame(*immediate, {}, resume_context.lowering);
     assert(empty && empty->fields.empty() && empty->storage.size_bytes == 0);
     assert(!plan_coroutine(parsed.module.functions[2], checked, resume_context.lowering));
+    auto locals = plan_coroutine(parsed.module.functions[4], checked, resume_context.lowering);
+    assert(locals && locals->suspensions.size() == 1);
+    auto const& live_locals = locals->suspensions.front().live_values;
+    assert(live_locals.size() == 2);
+    assert(live_locals[0].name == "seed");
+    assert(live_locals[1].name == "live" && live_locals[1].source_type == "LocalPair");
     auto const& entry = parsed.module.functions[3];
     auto unit_plan = orison::lowering::plan_async_main(entry, checked, resume_context.lowering);
     assert(unit_plan && unit_plan->suspensions.size() == 1);

@@ -206,6 +206,19 @@ auto main(int argc, char** argv) -> int {
     auto nested_choice_run = run_program(app, nested_choice_fixture);
     assert(nested_choice_run.exit_code == 0 && nested_choice_run.stderr_text.empty());
 
+    auto local_fixture = unit_results_fixture.parent_path() / "concurrency_local_aggregate_resume_run.or";
+    auto local_ir = run_emit_llvm(app, local_fixture);
+    assert_success_with_stdout_contains(local_ir, {
+        "insertvalue %record.Pair undef, i32 %coro.live.",
+        "store { i32, i32 } %coro.live.",
+        "%coro.status.3 = call i32 @__orison_task_register_continuation",
+        "extractvalue %record.Pair %coro.live.",
+        "extractvalue [2 x i32] %coro.live.",
+    });
+    assert(local_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto local_run = run_program(app, local_fixture);
+    assert(local_run.exit_code == 0 && local_run.stderr_text.empty());
+
     auto array_resume_fixture = unit_results_fixture.parent_path() / "concurrency_array_resume_run.or";
     auto array_resume_ir = run_emit_llvm(app, array_resume_fixture);
     assert_success_with_stdout_contains(array_resume_ir, {

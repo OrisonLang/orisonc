@@ -49,6 +49,9 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Nested choice tests preserve both tags and scalar or array payloads
   across a Unit await, recapture and implicit task cleanup. Frame tests
   reject unsupported inner layouts and nested pointer, view and owned fields.
+- Ordinary immutable record, fixed-array and choice locals can span awaits.
+  Tests cover constructor and literal inputs, dead local exclusion, choice
+  recapture and field and element reads from reloaded values.
 - Other shapes retain their existing lowering. Owned-result cleanup during
   suspension and nested async completion remain open.
 

@@ -3657,6 +3657,8 @@ auto emit_async_main(
                << suffix << " i32 1, label %coro.suspended ]\n";
         state.current_block = "coro.ready" + suffix;
         resume << state.current_block << ":\n";
+        // A queued continuation runs in a new invocation. Only frame values survive.
+        state.addressable_bindings.clear();
         state.immutable_bindings.clear();
         for (auto index : live) {
             auto const& field = frame->fields[index];

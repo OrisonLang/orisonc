@@ -1,0 +1,34 @@
+package tests.local_aggregate_resume
+
+record Pair
+    public first: Int32
+    public second: Int32
+
+choice Sample
+    Missing
+    Reading(value: Int32)
+
+implements Shareable for Sample
+    function placeholder(this: shared This) -> Unit
+        return
+
+function unpack(sample: Sample) -> Int32
+    switch sample
+        Missing => 100 as Int32
+        Reading(value) => value
+
+async function main() -> Int32
+    let seed = 20 as Int32
+    let start = task
+        unit
+    await start
+    let pair = Pair(seed, 7 as Int32)
+    let values: Array<Int32, 2> = [pair.second, 12 as Int32]
+    let sample: Sample = Reading(10 as Int32)
+    let barrier = task
+        unit
+    await barrier
+    let calculate = task
+        unpack(sample)
+    let extra = await calculate
+    pair.first + values[1] + extra - 42 as Int32

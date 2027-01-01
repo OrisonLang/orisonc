@@ -143,6 +143,25 @@ auto plan_coroutine(
             auto const* current = work.back();
             work.pop_back();
             switch (current->kind) {
+            case ExpressionKind::call: {
+                if (!binding || !current->left || current->left->kind != ExpressionKind::name) {
+                    return std::nullopt;
+                }
+                auto const& callee = current->left->text;
+                if (!context.records.contains(callee) &&
+                    std::ranges::none_of(context.choices, [&](auto const& choice) {
+                        auto const& variants = choice.second.variants;
+                        return std::ranges::find(variants, callee, &LoweredChoiceVariant::name) != variants.end();
+                    })) {
+                    return std::nullopt;
+                }
+                [[fallthrough]];
+            }
+            case ExpressionKind::array_literal:
+                for (auto const& argument : current->arguments) {
+                    work.push_back(&argument);
+                }
+                break;
             case ExpressionKind::name:
                 if (std::ranges::find(pending, current->text, &CoroutineBinding::name) != pending.end()) {
                     return std::nullopt;
@@ -189,7 +208,8 @@ auto plan_coroutine(
             auto fact = std::ranges::find_if(facts, [&](auto const& value) {
                 return value.line == statement.line && value.owner_name == statement.name;
             });
-            if (fact == facts.end() || fact->requires_drop || !scalar(fact->type_name)) {
+            // Nominal locals are cleanup candidates even when every field is trivial.
+            if (fact == facts.end() || !frame_value_type(fact->type_name, context)) {
                 return std::nullopt;
             }
             values.push_back({statement.name, fact->type_name});

@@ -721,6 +721,12 @@ and fixed-array elements, even when variants share byte storage. Preserve
 each nested tag. A payload-free choice occupies an i32 tag, but a named
 choice value has no integer signedness. Only the tag is an integer.
 
+Immutable local aggregates use the same frame checks as task results.
+The semantic cleanup-candidate flag alone cannot distinguish a plain
+record from one with owned fields. Track uses in constructor arguments
+and array literals. On resumption discard stack addresses from the prior
+invocation and read live bindings from the frame by value.
+
 Standalone Unit awaits and implicit Unit cleanup use the same continuation
 registration as scalar tasks. Retain the handle and any capture environment,
 but pass a null result pointer and zero result bytes. On resumption, destroy
