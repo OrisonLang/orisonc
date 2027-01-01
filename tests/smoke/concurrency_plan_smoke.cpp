@@ -766,6 +766,14 @@ int main() {
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     payload = {"data", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    auto& variant = records.choices.at("Reading").variants.back();
+    variant.lowered_payload_type = "[1 x %record.Inner]";
+    payload = {"data", "Array<Inner, 1>", variant.lowered_payload_type, 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "UInt64", "i64", 0};
+    assert(layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering));
     std::filesystem::remove_all(smoke_temp_root);

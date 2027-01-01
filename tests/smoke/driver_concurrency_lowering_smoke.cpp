@@ -179,6 +179,19 @@ auto main(int argc, char** argv) -> int {
     auto choice_resume_run = run_program(app, choice_resume_fixture);
     assert(choice_resume_run.exit_code == 0 && choice_resume_run.stderr_text.empty());
 
+    auto aggregate_choice_fixture = unit_results_fixture.parent_path() / "concurrency_aggregate_choice_resume_run.or";
+    auto aggregate_choice_ir = run_emit_llvm(app, aggregate_choice_fixture);
+    assert_success_with_stdout_contains(aggregate_choice_ir, {
+        "load { i32, [8 x i8] }, ptr %coro.slot.",
+        "store { i32, [8 x i8] } %coro.live.",
+        "call i32 @read_sample({ i32, [8 x i8] } ",
+        "%coro.status.5 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.5)",
+    });
+    assert(aggregate_choice_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto aggregate_choice_run = run_program(app, aggregate_choice_fixture);
+    assert(aggregate_choice_run.exit_code == 0 && aggregate_choice_run.stderr_text.empty());
+
     auto array_resume_fixture = unit_results_fixture.parent_path() / "concurrency_array_resume_run.or";
     auto array_resume_ir = run_emit_llvm(app, array_resume_fixture);
     assert_success_with_stdout_contains(array_resume_ir, {

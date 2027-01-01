@@ -1,0 +1,35 @@
+package tests.aggregate_choice_resume
+
+record Pair
+    public first: Int32
+    public second: Int32
+
+choice Sample
+    Numbers(values: Array<Int32, 2>)
+    Position(pair: Pair)
+
+implements Shareable for Sample
+    function placeholder(this: shared This) -> Unit
+        return
+
+function read_sample(sample: Sample) -> Int32
+    switch sample
+        Numbers(values) => values[1]
+        Position(pair) => pair.first
+
+async function main() -> Int32
+    let numbers = task
+        Numbers([7 as Int32, 20 as Int32])
+    let first = await numbers
+    let position = task
+        Position(Pair(22 as Int32, 9 as Int32))
+    let second = await position
+    let barrier = task
+        unit
+    await barrier
+    let calculate = task
+        read_sample(first) + read_sample(second)
+    let total = await calculate
+    let unused = task
+        Position(Pair(1 as Int32, 2 as Int32))
+    total - 42 as Int32

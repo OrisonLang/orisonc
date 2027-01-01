@@ -40,9 +40,10 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   indices, bounds failure after resumption and implicit cleanup. Homogeneous
   array literals retain matching element types for concurrency marker checks.
   Nested arrays and arrays of owned or borrowed elements remain outside this path.
-- Payload-free and scalar-payload choices survive a Unit await and recapture
-  by another task. Tests cover nonzero tags, payload reads, implicit cleanup
-  and rejection of pointer and owned payloads from coroutine frames.
+- Choices with no payload, scalars, plain records or fixed arrays survive
+  a Unit await and recapture by another task. A mixed-layout fixture reads
+  both array and record variants after resumption and discards another result.
+  Frame tests reject pointer and owned fields inside arrays of records.
 - Other shapes retain their existing lowering. Owned-result cleanup during
   suspension and nested async completion remain open.
 

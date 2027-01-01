@@ -14,7 +14,9 @@ auto scalar(std::string const& name) -> bool {
     return type && *type != "void" && *type != "ptr";
 }
 
-auto scalar_or_plain_record(std::string const& name, LoweringContext const& context) -> bool {
+auto plain_frame_value(std::string const& source_type, LoweringContext const& context) -> bool {
+    auto element = array_element_source_type_name(source_type);
+    auto const& name = element ? *element : source_type;
     if (scalar(name)) {
         return true;
     }
@@ -54,15 +56,14 @@ auto frame_value_type(std::string const& name, LoweringContext const& context)
         }
         for (auto const& variant : layout.variants) {
             for (auto const& payload : variant.payloads) {
-                if (!scalar(payload.source_type_name)) {
+                if (!plain_frame_value(payload.source_type_name, context)) {
                     return std::nullopt;
                 }
             }
         }
         return layout.llvm_type_name;
     }
-    auto element = array_element_source_type_name(name);
-    if (!scalar_or_plain_record(element ? *element : name, context)) {
+    if (!plain_frame_value(name, context)) {
         return std::nullopt;
     }
     return llvm_type_for_source_type_name(name, context);
