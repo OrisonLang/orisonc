@@ -10,6 +10,9 @@ enum class ConcurrencyRuntimeOperation {
     join_thread,
     spawn_task,
     await_task,
+    register_continuation,
+    complete_main,
+    wait_main,
     destroy_handle,
     spawn_failed,
 };

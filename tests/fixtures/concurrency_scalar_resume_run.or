@@ -1,0 +1,8 @@
+package tests.scalar_resume
+
+async function main() -> Int32
+    let seed = 21 as Int32
+    let pending = task
+        seed + seed
+    let answer = await pending
+    answer - seed - 21 as Int32

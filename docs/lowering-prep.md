@@ -21,8 +21,12 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Runtime continuation registration supports immediate completion or a
   single queued resume after producer cleanup. ABI tests cover one-worker
   progress, duplicate rejection and completion racing registration.
-- Frame allocation, implicit suspension during cleanup and resume emission
-  remain open. Generated awaits still use blocking synchronization.
+- Parameterless async main returning Int32 now uses a stack-backed frame for
+  one Int32 task followed by an await binding and final scalar expression.
+  The ready and queued paths share result consumption and handle destruction.
+  Driver tests check IR and execute captured and capture-free programs.
+- Other shapes retain their existing lowering. Multiple suspension points,
+  implicit cleanup waits and nested async completion remain open.
 
 ## Task scheduling audit (2026-12-31)
 

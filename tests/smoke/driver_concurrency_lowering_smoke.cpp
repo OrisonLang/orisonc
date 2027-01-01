@@ -96,6 +96,38 @@ auto main(int argc, char** argv) -> int {
 
     auto app = orison::driver::CompilerApp {};
 
+    auto resume_fixture = unit_results_fixture.parent_path() / "concurrency_scalar_resume_run.or";
+    auto resume_ir = run_emit_llvm(app, resume_fixture);
+    assert_success_with_stdout_contains(resume_ir, {
+        "call i32 @__orison_task_register_continuation(",
+        "switch i32 %coro.status, label %coro.failed",
+        "coro.ready:",
+        "call void @__orison_async_main_wait(ptr %coro.frame)",
+        "define internal void @__orison_task_thunk.main.",
+        "%coro.live.4 = load i32",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle)",
+        "call void @__orison_async_main_complete(ptr %coro.frame)",
+    });
+    assert(resume_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto resume_run = run_program(app, resume_fixture);
+    assert(resume_run.exit_code == 0 && resume_run.stderr_text.empty());
+
+    auto no_capture = smoke_temp_root / "scalar_resume_no_capture.or";
+    write_fixture(no_capture, "tests.resume_no_capture", {
+        "async function main() -> Int32",
+        "    let pending = task",
+        "        42 as Int32",
+        "    let value = await pending",
+        "    return value - 42 as Int32",
+    });
+    auto no_capture_ir = run_emit_llvm(app, no_capture);
+    assert_success_with_stdout_contains(no_capture_ir, {
+        "call i32 @__orison_task_register_continuation(",
+        "ptr null, ptr %coro.slot.2, i64 4, ptr null",
+    });
+    auto no_capture_run = run_program(app, no_capture);
+    assert(no_capture_run.exit_code == 0 && no_capture_run.stderr_text.empty());
+
     auto unit_results_ir = run_emit_llvm(app, unit_results_fixture);
     assert_success_with_stdout_contains(
         unit_results_ir,

@@ -34,6 +34,12 @@ auto concurrency_runtime_call(
             .return_type = "void",
             .parameter_types = {concurrency_handle_llvm_type()},
         };
+    case ConcurrencyRuntimeOperation::register_continuation:
+        return {"__orison_task_register_continuation", "i32", {"ptr", "ptr", "ptr"}};
+    case ConcurrencyRuntimeOperation::complete_main:
+        return {"__orison_async_main_complete", "void", {"ptr"}};
+    case ConcurrencyRuntimeOperation::wait_main:
+        return {"__orison_async_main_wait", "void", {"ptr"}};
     case ConcurrencyRuntimeOperation::destroy_handle:
         return ConcurrencyRuntimeCall {
             .symbol_name = "__orison_concurrency_handle_destroy",

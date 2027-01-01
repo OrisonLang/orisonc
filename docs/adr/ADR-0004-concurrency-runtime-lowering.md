@@ -686,9 +686,24 @@ Publish all live state before registration. After entry and producer cleanup,
 the pool requeues the completed handle once and invokes `void resume(void*)`
 outside the lock. Do not concurrently await or destroy a transferred handle.
 Returning from a suspended resume step is not logical completion of its
-enclosing async function. The compiler still needs a separate completion path.
+enclosing async function.
+
+## Single-await process entry
+
+For parameterless async main returning Int32 with one Int32 task, an
+immediately following await binding and a final scalar expression, the
+process entry wrapper owns the frame until final completion. The wrapper
+uses the planned offsets from spawn onward. Only the process entry thread
+may wait for completion. This bridge is not a calling convention for workers.
+
+State 1 publishes the saved handle and live scalars. A ready task calls
+the resume function inline. Otherwise the pool calls it after producer
+cleanup. Both paths load the result, destroy the handle once, evaluate
+the final expression and reuse the result slot for the exit code. The
+last frame access publishes state 2 under the pool lock. The wrapper
+checks this state under the same lock to tolerate completion before wait.
 
 ## Follow-up work
 
-- Wire frame allocation, suspend and resume emission into the async function
-  ABI. Define final completion and cancellation policy.
+- Extend resume emission to multiple awaits. Define a nonblocking completion
+  ABI for nested async functions and a cancellation policy.

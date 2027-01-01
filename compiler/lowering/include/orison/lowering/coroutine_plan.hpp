@@ -57,6 +57,11 @@ auto layout_coroutine_frame(
     TargetLayout const& target = native_target_layout()
 ) -> std::optional<CoroutineFrameLayout>;
 
+auto plan_async_main(
+    syntax::FunctionSyntax const& function,
+    semantics::SemanticAnalysisResult const& analysis
+) -> std::optional<CoroutinePlan>;
+
 // No plan means unsupported; an empty plan means no explicit suspension points.
 auto plan_coroutine(
     syntax::FunctionSyntax const& function,

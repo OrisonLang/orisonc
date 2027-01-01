@@ -92,6 +92,12 @@ auto plan_coroutine(
                 }
                 last_use[current->text] = i;
                 break;
+            case ExpressionKind::cast:
+                if (!scalar(current->text) || !current->left) {
+                    return std::nullopt;
+                }
+                work.push_back(current->left.get());
+                break;
             case ExpressionKind::binary:
             case ExpressionKind::unary:
                 if (current->text == "await") {
@@ -124,6 +130,31 @@ auto plan_coroutine(
             auto use = last_use.find(value.name);
             return use == last_use.end() || use->second <= point.statement_index;
         });
+    }
+    return plan;
+}
+
+auto plan_async_main(
+    syntax::FunctionSyntax const& function,
+    semantics::SemanticAnalysisResult const& analysis
+) -> std::optional<CoroutinePlan> {
+    if (function.name != "main" || !function.parameters.empty() || function.return_type.name != "Int32") {
+        return std::nullopt;
+    }
+    auto plan = plan_coroutine(function, analysis);
+    if (!plan || plan->suspensions.size() != 1) {
+        return std::nullopt;
+    }
+    auto const& point = plan->suspensions.front();
+    auto const& body = function.body_statements;
+    if (!point.other_pending_tasks.empty() || point.statement_index == 0 ||
+        body[point.statement_index - 1].expression.kind != syntax::ExpressionKind::task ||
+        point.awaited_task.source_type != "Int32" ||
+        point.statement_index + 2 != body.size() ||
+        body[point.statement_index].kind != syntax::StatementKind::let_binding ||
+        (body.back().kind != syntax::StatementKind::expression_statement &&
+         body.back().kind != syntax::StatementKind::return_statement)) {
+        return std::nullopt;
     }
     return plan;
 }

@@ -2,6 +2,7 @@
 
 #include "orison/lowering/addressable_binding.hpp"
 #include "orison/lowering/concurrency_plan.hpp"
+#include "orison/lowering/coroutine_plan.hpp"
 #include "orison/lowering/dynamic_array_cleanup_plan.hpp"
 #include "orison/lowering/dynamic_array_runtime.hpp"
 #include "orison/lowering/function_lowering_state.hpp"
@@ -6381,6 +6382,14 @@ auto emit_module(
         semantic_result,
         owned_cleanup_symbols
     );
+    for (auto const& function : module.functions) {
+        if (plan_async_main(function, semantic_result)) {
+            concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::register_continuation);
+            concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::complete_main);
+            concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::wait_main);
+            break;
+        }
+    }
     if (!validate_prelude_module_symbols(
             module,
             context,
