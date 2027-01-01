@@ -1,0 +1,12 @@
+package tests.scope_exit_resume
+
+async function main() -> Int32
+    let seed = 21 as Int32
+    let earlier = task
+        seed + 1 as Int32
+    let selected = task
+        seed + seed
+    let answer = await selected
+    let later = task
+        answer + seed
+    return answer - 5 as Int32

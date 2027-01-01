@@ -12,7 +12,7 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 
 - The internal planner accepts straight-line scalar bindings and direct
   named task awaits. No plan means unsupported, not safe to omit a frame.
-  An empty plan reports no explicit awaits, not absence of implicit cleanup.
+  Unconsumed handles add scope-exit suspension points even without an await.
 - Concurrency plan smoke coverage checks sequential awaits, capture timing,
   unused task handles, no-await functions and unsupported expressions.
 - Frame planning assigns stable fields to live scalars, task handles, results
@@ -22,12 +22,13 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   single queued resume after producer cleanup. ABI tests cover one-worker
   progress, duplicate rejection and completion racing registration.
 - Parameterless async main returning Int32 supports sequential Int32 task
-  await bindings followed by a final scalar expression. All tasks must be
-  explicitly consumed. Ready and queued paths share one resume function.
+  await bindings and implicit cleanup of outstanding Int32 tasks. The exit
+  code is saved before cleanup. Ready and queued paths share one resume function.
 - Driver tests check IR and execute captured and capture-free programs,
-  including reverse await order and spawning from earlier results.
-- Other shapes retain their existing lowering. Implicit cleanup waits and
-  nested async completion remain open.
+  including reverse await order, spawning from earlier results, cleanup
+  without an explicit await and mixed explicit and implicit waits.
+- Other shapes retain their existing lowering. Owned-result cleanup during
+  suspension and nested async completion remain open.
 
 ## Task scheduling audit (2026-12-31)
 

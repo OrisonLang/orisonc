@@ -667,7 +667,8 @@ live across a suspension. Producers need stable result and environment
 addresses from spawn through synchronization. Future emission must use
 those addresses from the start, not copy stack storage at suspension.
 Scalar bindings used only to initialize a capture need no separate spill.
-An empty explicit suspension plan reserves no fields at this stage.
+An empty suspension plan reserves no fields. Scope exit can require
+suspension even when the source contains no explicit await.
 
 ## Runtime continuation handoff
 
@@ -691,7 +692,7 @@ enclosing async function.
 ## Sequential awaits at process entry
 
 For parameterless async main returning Int32 with straight-line Int32 tasks,
-explicit await bindings and a final scalar expression, the
+optional explicit await bindings and a final scalar expression, the
 process entry wrapper owns the frame until final completion. The wrapper
 uses the planned offsets from spawn onward. Only the process entry thread
 may wait for completion. This bridge is not a calling convention for workers.
@@ -706,9 +707,21 @@ the result and destroy that handle exactly once. Other handles stay live.
 The single-await design used state 2 for completion. That value now denotes
 the second await. A separate i32 after the planned frame signals completion
 under the pool lock. The wrapper never reads the changing resume index.
-The last task result slot holds the exit code before completion is signaled.
+
+## Scope-exit synchronization
+
+Append one internal suspension point per unconsumed task in launch order.
+Evaluate the return expression once before the first cleanup registration.
+Keep the exit code in a separate i32 next to the completion word, not in
+the last producer's result slot: that producer may still be writing.
+
+Each cleanup uses the same ready and queued paths as an explicit await.
+Destroy the completed handle without loading its unused scalar result.
+Signal completion only after the last handle is released. No source
+statement or AST node is inserted.
 
 ## Follow-up work
 
 - Define a nonblocking completion ABI for nested async functions and a
-  cancellation policy. Plan implicit waits for unconsumed handles.
+  cancellation policy. Extend implicit waits to owned results only with
+  a plan for finalizing the discarded value.

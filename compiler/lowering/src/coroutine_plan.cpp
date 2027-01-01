@@ -131,6 +131,16 @@ auto plan_coroutine(
             return use == last_use.end() || use->second <= point.statement_index;
         });
     }
+    // Scope exit synchronizes unconsumed handles in the same order as normal cleanup.
+    for (std::size_t i = 0; i < pending.size(); ++i) {
+        plan.suspensions.push_back(CoroutineSuspensionPoint {
+            .statement_index = function.body_statements.size() - 1,
+            .line = function.body_statements.back().line,
+            .awaited_task = pending[i],
+            .other_pending_tasks = {pending.begin() + i + 1, pending.end()},
+            .scope_exit = true,
+        });
+    }
     return plan;
 }
 
@@ -147,14 +157,14 @@ auto plan_async_main(
     }
     auto const& body = function.body_statements;
     auto const& last = plan->suspensions.back();
-    if (!last.other_pending_tasks.empty() || last.statement_index + 2 != body.size() ||
+    if ((!last.scope_exit && last.statement_index + 2 != body.size()) ||
         (body.back().kind != syntax::StatementKind::expression_statement &&
          body.back().kind != syntax::StatementKind::return_statement)) {
         return std::nullopt;
     }
     for (auto const& point : plan->suspensions) {
         if (point.awaited_task.source_type != "Int32" ||
-            body[point.statement_index].kind != syntax::StatementKind::let_binding) {
+            (!point.scope_exit && body[point.statement_index].kind != syntax::StatementKind::let_binding)) {
             return std::nullopt;
         }
     }

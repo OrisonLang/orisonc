@@ -1,0 +1,9 @@
+package tests.implicit_resume
+
+package foreign "c"
+    function printf(format: Pointer<Byte>) -> Int32
+
+async function main() -> Int32
+    let pending = task
+        printf("Task completed\n")
+    17 as Int32

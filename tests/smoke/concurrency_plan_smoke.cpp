@@ -623,7 +623,7 @@ int main() {
     auto checked = orison::semantics::ModuleSemanticAnalyzer {}.analyze(parsed.module);
     assert(!checked.has_errors());
     auto sequence = plan_coroutine(parsed.module.functions[0], checked);
-    assert(sequence && sequence->suspensions.size() == 2);
+    assert(sequence && sequence->suspensions.size() == 3);
     auto const& first = sequence->suspensions[0];
     assert(first.statement_index == 3 && first.line == 8);
     assert(first.awaited_task.name == "first" && first.awaited_task.source_type == "Int64");
@@ -638,6 +638,10 @@ int main() {
     assert(second.live_values[0].name == "base");
     assert(second.live_values[1].name == "left");
     assert(second.other_pending_tasks.size() == 1 && second.other_pending_tasks[0].name == "unused");
+    auto const& cleanup = sequence->suspensions[2];
+    assert(!first.scope_exit && !second.scope_exit && cleanup.scope_exit);
+    assert(cleanup.awaited_task.name == "unused");
+    assert(cleanup.live_values.empty() && cleanup.other_pending_tasks.empty());
     using orison::lowering::CoroutineFieldKind;
     using orison::lowering::layout_coroutine_frame;
     auto resume_context = orison::lowering::LoweringEmissionContext {
@@ -670,7 +674,8 @@ int main() {
     assert(frame->fields[12].kind == CoroutineFieldKind::scalar);
     assert(frame->storage.size_bytes == 104 && frame->storage.alignment_bytes == 8);
     assert(frame->storage.field_offsets[1] == 8);
-    assert(frame->live_fields.size() == 2);
+    assert(frame->live_fields.size() == 3);
+    assert((frame->live_fields[2] == std::vector<std::size_t> {0, 4, 5, 6}));
     assert((frame->live_fields[0] == std::vector<std::size_t> {0, 1, 2, 3, 4, 5, 6, 7, 8}));
     assert((frame->live_fields[1] == std::vector<std::size_t> {0, 9, 10, 11, 4, 5, 6, 8, 12}));
     auto narrow = layout_coroutine_frame(*sequence, tasks, {.pointer_size_bytes = 4, .pointer_alignment_bytes = 4});

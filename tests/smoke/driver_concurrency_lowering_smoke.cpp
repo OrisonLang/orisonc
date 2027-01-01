@@ -136,6 +136,34 @@ auto main(int argc, char** argv) -> int {
     auto sequential_run = run_program(app, sequential_fixture);
     assert(sequential_run.exit_code == 0 && sequential_run.stderr_text.empty());
 
+    auto cleanup_fixture = unit_results_fixture.parent_path() / "concurrency_scope_exit_resume_run.or";
+    auto cleanup_ir = run_emit_llvm(app, cleanup_fixture);
+    assert_success_with_stdout_contains(cleanup_ir, {
+        "%coro.pending.2 = load ptr, ptr %coro.slot.4",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.2)",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.3)",
+        "call void @__orison_async_main_complete(ptr %coro.done)",
+    });
+    auto const& cleanup_text = cleanup_ir.stdout_text;
+    auto saved = cleanup_text.find(", ptr %coro.exit.slot\n", cleanup_text.find("coro.ready.1:"));
+    auto first_cleanup = cleanup_text.find("%coro.pending.2 =");
+    auto last_release = cleanup_text.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle.3)");
+    assert(saved < first_cleanup && first_cleanup < last_release);
+    assert(last_release < cleanup_text.find("call void @__orison_async_main_complete"));
+    assert(cleanup_text.find("call void @__orison_task_await") == std::string::npos);
+    auto cleanup_run = run_program(app, cleanup_fixture);
+    assert(cleanup_run.exit_code == 37 && cleanup_run.stderr_text.empty());
+
+    auto implicit_fixture = unit_results_fixture.parent_path() / "concurrency_implicit_resume_run.or";
+    auto implicit_ir = run_emit_llvm(app, implicit_fixture);
+    assert_success_with_stdout_contains(implicit_ir, {
+        "call i32 @__orison_task_register_continuation(",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)",
+    });
+    assert(implicit_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto implicit_run = run_program(app, implicit_fixture);
+    assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
+
     auto no_capture = smoke_temp_root / "scalar_resume_no_capture.or";
     write_fixture(no_capture, "tests.resume_no_capture", {
         "async function main() -> Int32",

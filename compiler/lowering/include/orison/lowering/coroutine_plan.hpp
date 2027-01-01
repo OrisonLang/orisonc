@@ -24,6 +24,7 @@ struct CoroutineSuspensionPoint {
     CoroutineBinding awaited_task;
     std::vector<CoroutineBinding> live_values;
     std::vector<CoroutineBinding> other_pending_tasks;
+    bool scope_exit = false;
 };
 
 struct CoroutinePlan {
@@ -62,7 +63,7 @@ auto plan_async_main(
     semantics::SemanticAnalysisResult const& analysis
 ) -> std::optional<CoroutinePlan>;
 
-// No plan means unsupported; an empty plan means no explicit suspension points.
+// No plan means unsupported; an empty plan has no explicit or implicit waits.
 auto plan_coroutine(
     syntax::FunctionSyntax const& function,
     semantics::SemanticAnalysisResult const& analysis

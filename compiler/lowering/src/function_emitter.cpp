@@ -3559,14 +3559,19 @@ auto emit_async_main(
     auto const bytes = frame->storage.size_bytes;
     auto const done_address = "  %coro.done = getelementptr i8, ptr %coro.frame, i64 " +
                               std::to_string(bytes) + "\n";
-    output << "  %coro.frame = alloca [" << bytes + 4 << " x i8], align "
-           << frame->storage.alignment_bytes << "\n" << done_address
+    // A producer may still write its result while scope exit is suspended.
+    auto const exit_address = "  %coro.exit.slot = getelementptr i8, ptr %coro.frame, i64 " +
+                              std::to_string(bytes + 4) + "\n";
+    output << "  %coro.frame = alloca [" << bytes + 8 << " x i8], align "
+           << frame->storage.alignment_bytes << "\n" << done_address << exit_address
            << "  store i32 0, ptr %coro.done\n  store i32 0, ptr %coro.frame\n"
            << "  call void @" << resume_name << "(ptr %coro.frame)\n"
-           << "  call void @" << wait.symbol_name << "(ptr %coro.done)\n";
+           << "  call void @" << wait.symbol_name << "(ptr %coro.done)\n"
+           << "  %coro.exit = load i32, ptr %coro.exit.slot\n  ret i32 %coro.exit\n";
 
     std::ostringstream resume;
-    resume << "define internal void @" << resume_name << "(ptr %coro.frame) {\nentry:\n" << done_address;
+    resume << "define internal void @" << resume_name << "(ptr %coro.frame) {\nentry:\n"
+           << done_address << exit_address;
     for (std::size_t i = 1; i < frame->fields.size(); ++i) {
         auto const& field = frame->fields[i];
         auto address = "  " + slot(i) + " = getelementptr i8, ptr %coro.frame, i64 " +
@@ -3578,9 +3583,6 @@ auto emit_async_main(
             slots[field.binding].environment = slot(i);
         } else if (field.kind == Kind::task_result) {
             slots[field.binding].result = slot(i);
-            if (field.binding == plan.suspensions.back().awaited_task.name) {
-                output << address << "  %coro.exit = load i32, ptr " << slot(i) << "\n  ret i32 %coro.exit\n";
-            }
         }
     }
     resume << "  %coro.state = load i32, ptr %coro.frame\n"
@@ -3592,6 +3594,15 @@ auto emit_async_main(
     emit_concurrency_spawn_failed(resume);
     resume << "  unreachable\ncoro.suspended:\n  ret void\ncoro.start:\n";
     state.current_block = "coro.start";
+    auto save_exit = [&]() {
+        auto exit = lower_expression(body.back().expression, "i32", IntegerSignedness::signed_integer,
+                                     context, session, resume, "Int32");
+        if (!exit) {
+            return false;
+        }
+        resume << "  store i32 " << exit->value << ", ptr %coro.exit.slot\n";
+        return true;
+    };
     std::size_t next = 0;
     for (std::size_t i = 0; i < plan.suspensions.size(); ++i) {
         auto const& point = plan.suspensions[i];
@@ -3620,6 +3631,9 @@ auto emit_async_main(
             state.current_block = "coro.spawned." + id;
             emit_concurrency_spawn_failure_check(handle, "coro.spawn_failed." + id, state.current_block, state, resume);
             resume << "  store ptr " << handle << ", ptr " << storage.handle << "\n";
+        }
+        if (point.scope_exit && (i == 0 || !plan.suspensions[i - 1].scope_exit) && !save_exit()) {
+            return false;
         }
         auto const& storage = slots.at(point.awaited_task.name);
         auto const& live = frame->live_fields[i];
@@ -3662,17 +3676,18 @@ auto emit_async_main(
             .handle = handle, .result_storage = storage.result,
             .result_type = tasks.at(point.awaited_task.name).result_type,
         };
+        if (point.scope_exit) {
+            emit_concurrency_handle_destroy(binding, resume);
+            continue;
+        }
         auto const& name = body[next++].name;
         state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
         state.source_type_names.emplace(name, point.awaited_task.source_type);
     }
-    auto exit = lower_expression(body.back().expression, "i32", IntegerSignedness::signed_integer,
-                                 context, session, resume, "Int32");
-    if (!exit) {
+    if (!plan.suspensions.back().scope_exit && !save_exit()) {
         return false;
     }
-    resume << "  store i32 " << exit->value << ", ptr " << slots.at(plan.suspensions.back().awaited_task.name).result
-           << "\n  call void @" << complete.symbol_name << "(ptr %coro.done)\n  ret void\n}\n";
+    resume << "  call void @" << complete.symbol_name << "(ptr %coro.done)\n  ret void\n}\n";
     state.pending_function_definitions.push_back(resume.str());
     return true;
 }
