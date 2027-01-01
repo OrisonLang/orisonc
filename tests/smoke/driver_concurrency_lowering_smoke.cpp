@@ -164,6 +164,54 @@ auto main(int argc, char** argv) -> int {
     auto implicit_run = run_program(app, implicit_fixture);
     assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
 
+    auto mixed_scalar_fixture = unit_results_fixture.parent_path() / "concurrency_mixed_scalar_resume_run.or";
+    auto mixed_scalar_ir = run_emit_llvm(app, mixed_scalar_fixture);
+    assert_success_with_stdout_contains(mixed_scalar_ir, {
+        "sext i8 ", "zext i8 ", "load float, ptr %coro.slot.", "load i1, ptr %coro.slot.",
+        "%coro.status.6 = call i32 @__orison_task_register_continuation",
+    });
+    assert(mixed_scalar_ir.stdout_text.find("load double, ptr %coro.slot.") == std::string::npos);
+    auto mixed_scalar_run = run_program(app, mixed_scalar_fixture);
+    assert(mixed_scalar_run.exit_code == 0 && mixed_scalar_run.stderr_text.empty());
+
+    struct ScalarCase {
+        std::string_view source_type;
+        std::string_view llvm_type;
+    };
+    constexpr ScalarCase scalar_cases[] {
+        {"Bool", "i1"}, {"Byte", "i8"}, {"Address", "i64"},
+        {"IntSize", "i64"}, {"UIntSize", "i64"},
+        {"Int8", "i8"}, {"UInt8", "i8"}, {"Int16", "i16"}, {"UInt16", "i16"},
+        {"Int32", "i32"}, {"UInt32", "i32"}, {"Int64", "i64"}, {"UInt64", "i64"},
+        {"Int128", "i128"}, {"UInt128", "i128"}, {"Float32", "float"}, {"Float64", "double"},
+    };
+    for (auto [source_type, llvm_type] : scalar_cases) {
+        auto fixture = smoke_temp_root / ("resume_" + std::string(source_type) + ".or");
+        auto expression = source_type == "Bool" ? std::string("true") :
+                          source_type == "Address" ? std::string("location") :
+                          (source_type.starts_with("Float") ? "1.5 as " : "1 as ") + std::string(source_type);
+        write_fixture(fixture, "tests.scalar_resume", {
+            "const location: Address = 0x4000_1000",
+            "async function main() -> Int32",
+            "    let pending = task",
+            "        " + expression,
+            "    let value = await pending",
+            "    let unused = task",
+            "        value",
+            "    0 as Int32",
+        });
+        auto ir = run_emit_llvm(app, fixture);
+        assert_success_with_stdout_contains(ir, {
+            "load " + std::string(llvm_type) + ", ptr %coro.slot.2",
+            "%coro.status.2 = call i32 @__orison_task_register_continuation",
+            "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.2)",
+        });
+        assert(ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+        assert(ir.stdout_text.find("load " + std::string(llvm_type) + ", ptr %coro.slot.4") == std::string::npos);
+        auto run = run_program(app, fixture);
+        assert(run.exit_code == 0 && run.stderr_text.empty());
+    }
+
     auto no_capture = smoke_temp_root / "scalar_resume_no_capture.or";
     write_fixture(no_capture, "tests.resume_no_capture", {
         "async function main() -> Int32",

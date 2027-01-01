@@ -21,12 +21,16 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Runtime continuation registration supports immediate completion or a
   single queued resume after producer cleanup. ABI tests cover one-worker
   progress, duplicate rejection and completion racing registration.
-- Parameterless async main returning Int32 supports sequential Int32 task
-  await bindings and implicit cleanup of outstanding Int32 tasks. The exit
+- Parameterless async main returning Int32 supports sequential scalar task
+  await bindings and implicit cleanup of outstanding scalar tasks. The exit
   code is saved before cleanup. Ready and queued paths share one resume function.
 - Driver tests check IR and execute captured and capture-free programs,
   including reverse await order, spawning from earlier results, cleanup
   without an explicit await and mixed explicit and implicit waits.
+- All 17 scalar mappings (Bool, Byte, Address, signed and unsigned integers
+  including size types, Float32 and Float64) have compile-link-run coverage
+  for await, recapture and discarded results. Mixed-width tests check signed
+  and unsigned widening after suspension.
 - Other shapes retain their existing lowering. Owned-result cleanup during
   suspension and nested async completion remain open.
 

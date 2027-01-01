@@ -163,8 +163,7 @@ auto plan_async_main(
         return std::nullopt;
     }
     for (auto const& point : plan->suspensions) {
-        if (point.awaited_task.source_type != "Int32" ||
-            (!point.scope_exit && body[point.statement_index].kind != syntax::StatementKind::let_binding)) {
+        if (!point.scope_exit && body[point.statement_index].kind != syntax::StatementKind::let_binding) {
             return std::nullopt;
         }
     }

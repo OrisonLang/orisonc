@@ -1,0 +1,21 @@
+package tests.mixed_scalar_resume
+
+async function main() -> Int32
+    let negative = task
+        -3 as Int8
+    let positive = task
+        250 as UInt8
+    let small = await negative
+    let large = await positive
+    let fraction = task
+        1.5 as Float32
+    let factor = await fraction
+    let enabled = task
+        factor == 1.5
+    let use_values = await enabled
+    let computation = task
+        use_values ? (small as Int32) + (large as Int32) : 0 as Int32
+    let result = await computation
+    let unused = task
+        2.5 as Float64
+    result - 247 as Int32
