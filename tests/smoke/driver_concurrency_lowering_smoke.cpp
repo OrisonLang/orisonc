@@ -192,6 +192,20 @@ auto main(int argc, char** argv) -> int {
     auto aggregate_choice_run = run_program(app, aggregate_choice_fixture);
     assert(aggregate_choice_run.exit_code == 0 && aggregate_choice_run.stderr_text.empty());
 
+    auto nested_choice_fixture = unit_results_fixture.parent_path() / "concurrency_nested_choice_resume_run.or";
+    auto nested_choice_ir = run_emit_llvm(app, nested_choice_fixture);
+    assert_success_with_stdout_contains(nested_choice_ir, {
+        "load { i32, { i32, [8 x i8] } }, ptr %coro.slot.",
+        "store { i32, { i32, [8 x i8] } } %coro.live.",
+        "call i32 @read_message({ i32, { i32, [8 x i8] } } ",
+        "call i32 @read_sample({ i32, [8 x i8] } ",
+        "%coro.status.5 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.5)",
+    });
+    assert(nested_choice_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto nested_choice_run = run_program(app, nested_choice_fixture);
+    assert(nested_choice_run.exit_code == 0 && nested_choice_run.stderr_text.empty());
+
     auto array_resume_fixture = unit_results_fixture.parent_path() / "concurrency_array_resume_run.or";
     auto array_resume_ir = run_emit_llvm(app, array_resume_fixture);
     assert_success_with_stdout_contains(array_resume_ir, {

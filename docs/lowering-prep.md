@@ -46,6 +46,9 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   a Unit await and recapture by another task. A mixed-layout fixture reads
   both array and record variants after resumption and discards another result.
   Frame tests reject pointer and owned fields inside arrays of records.
+- Nested choice tests preserve both tags and scalar or array payloads
+  across a Unit await, recapture and implicit task cleanup. Frame tests
+  reject unsupported inner layouts and nested pointer, view and owned fields.
 - Other shapes retain their existing lowering. Owned-result cleanup during
   suspension and nested async completion remain open.
 

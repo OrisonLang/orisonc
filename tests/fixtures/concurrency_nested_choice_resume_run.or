@@ -1,0 +1,40 @@
+package tests.nested_choice_resume
+
+choice Sample
+    Count(value: Int32)
+    Numbers(values: Array<Int32, 2>)
+
+choice Message
+    Absent
+    Received(sample: Sample)
+
+implements Shareable for Message
+    function placeholder(this: shared This) -> Unit
+        return
+
+function read_sample(sample: Sample) -> Int32
+    switch sample
+        Count(value) => value
+        Numbers(values) => values[1]
+
+function read_message(message: Message) -> Int32
+    switch message
+        Absent => 100 as Int32
+        Received(sample) => read_sample(sample)
+
+async function main() -> Int32
+    let scalar = task
+        Received(Count(20 as Int32))
+    let first = await scalar
+    let aggregate = task
+        Received(Numbers([7 as Int32, 22 as Int32]))
+    let second = await aggregate
+    let barrier = task
+        unit
+    await barrier
+    let calculate = task
+        read_message(first) + read_message(second)
+    let total = await calculate
+    let unused = task
+        Received(Count(1 as Int32))
+    total - 42 as Int32

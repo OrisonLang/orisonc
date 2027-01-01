@@ -715,10 +715,10 @@ Use the checked awaited binding type during module prelude discovery so
 runtime indexing also finds the bounds check for array fields of records.
 
 Choice task results use the existing choice layout for result slots, spills
-and captures. Require a supported ABI and trivial finalization. Check each
-payload against the same scalar, record and fixed-array rules as direct
-task results, even when variants share byte storage. Nested choices remain
-outside this path. A payload-free choice occupies an i32 tag, but a named
+and captures. Require trivial finalization and a supported ABI for every
+reachable choice. Traverse all variant payloads alongside record fields
+and fixed-array elements, even when variants share byte storage. Preserve
+each nested tag. A payload-free choice occupies an i32 tag, but a named
 choice value has no integer signedness. Only the tag is an integer.
 
 Standalone Unit awaits and implicit Unit cleanup use the same continuation

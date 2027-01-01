@@ -782,6 +782,30 @@ int main() {
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     inner = {"value", "UInt64", "i64", 0};
     assert(layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    records.choices["Message"] = {
+        .name = "Message", .source_type_name = "Message",
+        .llvm_type_name = "{ i32, { i32, [8 x i8] } }", .abi_size_bytes = 16,
+        .variants = {
+            {"Absent", "", 0, {}},
+            {"Received", "{ i32, [8 x i8] }", 1, {{"sample", "Reading", "{ i32, [8 x i8] }", 0}}},
+        },
+    };
+    unit_plan->suspensions.front().awaited_task.source_type = "Message";
+    work->result_source_type_name = "Message";
+    work->result_type.type = "{ i32, { i32, [8 x i8] } }";
+    work->result_storage = {"{ i32, { i32, [8 x i8] } }", 16};
+    auto nested_choice_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}}, records);
+    assert(nested_choice_frame && nested_choice_frame->storage.size_bytes == 32);
+    auto& reading = records.choices.at("Reading");
+    reading.unsupported_abi_reason = "unsupported payload";
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    reading.unsupported_abi_reason.clear();
+    inner = {"value", "Pointer<Byte>", "ptr", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "View<Byte>", "{ ptr, i64 }", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering));
     std::filesystem::remove_all(smoke_temp_root);

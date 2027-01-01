@@ -23,22 +23,31 @@ auto plain_frame_value(std::string const& source_type, LoweringContext const& co
     }
     // Trivial finalization alone also admits borrowed views and pointers.
     std::vector<std::string> pending {source_type};
-    std::unordered_set<LoweredRecordLayout const*> seen;
+    std::unordered_set<std::string> seen;
     while (!pending.empty()) {
         auto name = std::move(pending.back());
         pending.pop_back();
         while (auto element = array_element_source_type_name(name)) {
             name = std::move(*element);
         }
-        if (scalar(name)) {
+        if (scalar(name) || !seen.insert(name).second) {
+            continue;
+        }
+        if (auto choice = context.choices.find(name); choice != context.choices.end()) {
+            auto const& layout = choice->second;
+            if (layout.llvm_type_name.empty() || !layout.unsupported_abi_reason.empty()) {
+                return false;
+            }
+            for (auto const& variant : layout.variants) {
+                for (auto const& payload : variant.payloads) {
+                    pending.push_back(payload.source_type_name);
+                }
+            }
             continue;
         }
         auto record = context.records.find(name);
         if (record == context.records.end()) {
             return false;
-        }
-        if (!seen.insert(&record->second).second) {
-            continue;
         }
         for (auto const& field : record->second.fields) {
             pending.push_back(field.source_type_name);
@@ -49,21 +58,6 @@ auto plain_frame_value(std::string const& source_type, LoweringContext const& co
 
 auto frame_value_type(std::string const& name, LoweringContext const& context)
     -> std::optional<std::string> {
-    if (auto choice = context.choices.find(name); choice != context.choices.end()) {
-        auto const& layout = choice->second;
-        if (layout.llvm_type_name.empty() || !layout.unsupported_abi_reason.empty() ||
-            !is_trivially_finalizable_source_type(name, context)) {
-            return std::nullopt;
-        }
-        for (auto const& variant : layout.variants) {
-            for (auto const& payload : variant.payloads) {
-                if (!plain_frame_value(payload.source_type_name, context)) {
-                    return std::nullopt;
-                }
-            }
-        }
-        return layout.llvm_type_name;
-    }
     if (!plain_frame_value(name, context)) {
         return std::nullopt;
     }
