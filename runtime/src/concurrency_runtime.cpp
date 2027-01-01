@@ -7,6 +7,7 @@
 
 using OrisonConcurrencyEntry = void (*)(void* environment, void* result_storage);
 using OrisonConcurrencyCleanup = void (*)(void* environment);
+using OrisonResume = void (*)(void* frame);
 using OrisonThreadEntry = void* (*)(void* start);
 
 struct OrisonConcurrencyStart {
@@ -22,6 +23,8 @@ struct OrisonConcurrencyHandle {
     bool task;
     bool queued;
     OrisonConcurrencyStart start;
+    OrisonResume resume;
+    void* frame;
     OrisonConcurrencyHandle* next;
 };
 
@@ -98,6 +101,21 @@ pthread_cond_t task_completed = PTHREAD_COND_INITIALIZER;
 OrisonConcurrencyHandle* first = nullptr;
 OrisonConcurrencyHandle* last = nullptr;
 
+// Both new tasks and resumptions enter the FIFO under pool_lock.
+auto queue_work(OrisonConcurrencyHandle* handle) -> void
+{
+    handle->queued = true;
+    handle->next = nullptr;
+    if (last) {
+        last->next = handle;
+    } else {
+        first = handle;
+    }
+    last = handle;
+    ++outstanding;
+    pthread_cond_signal(&work_available);
+}
+
 // Called with the pool locked. Never run user code or cleanup under the lock.
 auto run_queued_task(OrisonConcurrencyHandle* handle) -> void
 {
@@ -114,11 +132,24 @@ auto run_queued_task(OrisonConcurrencyHandle* handle) -> void
         last = previous;
     }
     handle->queued = false;
+    if (!handle->running) {
+        // The continuation owns the completed handle and may destroy it.
+        auto resume = handle->resume;
+        auto* frame = handle->frame;
+        pthread_mutex_unlock(&pool_lock);
+        resume(frame);
+        pthread_mutex_lock(&pool_lock);
+        --outstanding;
+        return;
+    }
     pthread_mutex_unlock(&pool_lock);
     orison_concurrency_trampoline(handle);
     pthread_mutex_lock(&pool_lock);
     handle->running = false;
     --outstanding;
+    if (handle->resume) {
+        queue_work(handle);
+    }
     pthread_cond_broadcast(&task_completed);
 }
 
@@ -164,15 +195,7 @@ auto enqueue_task(OrisonConcurrencyHandle* handle) -> bool
         pthread_mutex_unlock(&pool_lock);
         return false;
     }
-    handle->queued = true;
-    if (last) {
-        last->next = handle;
-    } else {
-        first = handle;
-    }
-    last = handle;
-    ++outstanding;
-    pthread_cond_signal(&work_available);
+    queue_work(handle);
     pthread_mutex_unlock(&pool_lock);
     return true;
 }
@@ -240,6 +263,29 @@ extern "C" auto __orison_task_spawn(
     return orison_concurrency_spawn(true, entry, environment, result_storage, result_size, cleanup);
 }
 
+// Publish the fully initialized frame before calling. On success the caller
+// relinquishes the frame and handle, even if resumption races with return.
+extern "C" auto __orison_task_register_continuation(
+    void* raw_handle, OrisonResume resume, void* frame
+) -> std::int32_t
+{
+    auto* handle = static_cast<OrisonConcurrencyHandle*>(raw_handle);
+    if (!handle || !handle->task || !resume) {
+        return -1;
+    }
+    pthread_mutex_lock(&pool_lock);
+    std::int32_t status = 0;
+    if (handle->resume) {
+        status = -1;
+    } else if (handle->running) {
+        handle->frame = frame;
+        handle->resume = resume;
+        status = 1;
+    }
+    pthread_mutex_unlock(&pool_lock);
+    return status;
+}
+
 extern "C" auto __orison_task_await(void* raw_handle) -> void
 {
     auto* handle = static_cast<OrisonConcurrencyHandle*>(raw_handle);
@@ -248,7 +294,7 @@ extern "C" auto __orison_task_await(void* raw_handle) -> void
     }
     pthread_mutex_lock(&pool_lock);
     // A saturated pool must still make progress on nested awaits and implicit waits.
-    if (task_worker && handle->queued) {
+    if (task_worker && handle->running && handle->queued) {
         run_queued_task(handle);
     }
     while (handle->running) {

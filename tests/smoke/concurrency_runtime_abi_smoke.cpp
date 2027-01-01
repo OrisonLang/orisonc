@@ -21,6 +21,9 @@ extern "C" auto __orison_task_spawn(
     void* cleanup
 ) -> void*;
 extern "C" auto __orison_task_await(void* handle) -> void;
+extern "C" auto __orison_task_register_continuation(
+    void* handle, void (*resume)(void*), void* frame
+) -> std::int32_t;
 extern "C" auto __orison_concurrency_handle_destroy(void* handle) -> void;
 extern "C" auto __orison_runtime_test_force_thread_create_failure(bool force) -> void;
 
@@ -166,6 +169,73 @@ auto nested_entry(void* environment, void* result_storage) -> void
     assert(abandoned.entry_ran == 1 && abandoned.cleanup_ran == 1);
 }
 
+struct ResumeFrame {
+    void* child = nullptr;
+    std::int64_t input = 41;
+    std::int64_t result = 0;
+    int calls = 0;
+    bool parent_returned = false;
+    bool cleaned = false;
+    std::latch done {1};
+};
+
+auto resume_parent(void* raw) -> void
+{
+    auto& frame = *static_cast<ResumeFrame*>(raw);
+    assert(frame.parent_returned && frame.cleaned && frame.result == 42);
+    ++frame.calls;
+    __orison_concurrency_handle_destroy(frame.child);
+    frame.done.count_down();
+}
+
+auto suspend_parent(void* raw, void*) -> void
+{
+    auto& frame = *static_cast<ResumeFrame*>(raw);
+    auto child = +[](void* raw, void* result) {
+        auto& frame = *static_cast<ResumeFrame*>(raw);
+        assert(frame.parent_returned);
+        add_one_entry(&frame.input, result);
+    };
+    auto cleanup = +[](void* raw) {
+        static_cast<ResumeFrame*>(raw)->cleaned = true;
+    };
+    frame.child = __orison_task_spawn(
+        abi_pointer(child), raw, &frame.result, sizeof(frame.result), abi_pointer(cleanup));
+    assert(frame.child);
+    auto status = __orison_task_register_continuation(frame.child, resume_parent, raw);
+    assert(status == 1);
+    // With one worker the child cannot start until this entry returns.
+    auto duplicate = __orison_task_register_continuation(frame.child, resume_parent, nullptr);
+    assert(duplicate == -1);
+}
+
+auto test_registration_completion_order() -> void
+{
+    for (int i = 0; i < 64; ++i) {
+        ResumeFrame frame;
+        frame.parent_returned = true;
+        frame.cleaned = true;
+        frame.child = __orison_task_spawn(
+            abi_pointer(add_one_entry), &frame.input, &frame.result, sizeof(frame.result), nullptr);
+        assert(frame.child);
+        if (i == 0) {
+            __orison_task_await(frame.child);
+        }
+        auto status = __orison_task_register_continuation(frame.child, resume_parent, &frame);
+        assert(status == 0 || status == 1);
+        if (i == 0) {
+            assert(status == 0);
+        }
+        if (status == 0) {
+            assert(frame.result == 42 && frame.calls == 0);
+            __orison_concurrency_handle_destroy(frame.child);
+        } else {
+            frame.done.wait();
+            assert(frame.calls == 1);
+        }
+    }
+}
+
 auto test_task_pool_startup_and_single_worker_progress() -> void
 {
     CleanupEnvironment failed {};
@@ -185,6 +255,15 @@ auto test_task_pool_startup_and_single_worker_progress() -> void
     __orison_task_await(handle);
     assert(result == 42);
     __orison_concurrency_handle_destroy(handle);
+    ResumeFrame frame;
+    auto mark_returned = +[](void* raw) {
+        static_cast<ResumeFrame*>(raw)->parent_returned = true;
+    };
+    handle = __orison_task_spawn(abi_pointer(suspend_parent), &frame, nullptr, 0, abi_pointer(mark_returned));
+    assert(handle);
+    __orison_concurrency_handle_destroy(handle);
+    frame.done.wait();
+    assert(frame.calls == 1);
     __orison_runtime_test_force_thread_create_failure(false);
 }
 
@@ -215,6 +294,7 @@ auto main() -> int
     test_thread_join_result_and_destroy();
     test_task_pool_startup_and_single_worker_progress();
     test_task_burst_reuses_workers();
+    test_registration_completion_order();
     test_abandoned_handle_destroy_waits();
     test_cleanup_runs_after_thread_entry();
     test_cleanup_runs_before_abandoned_destroy_returns();

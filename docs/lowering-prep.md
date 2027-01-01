@@ -18,8 +18,11 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Frame planning assigns stable fields to live scalars, task handles, results
   and capture environments. Tests check per-state reuse, target padding,
   empty layouts and missing or incorrect producer plans.
-- Frame allocation, implicit suspension during cleanup, continuations and
-  resume emission remain open. The runtime still synchronizes at await.
+- Runtime continuation registration supports immediate completion or a
+  single queued resume after producer cleanup. ABI tests cover one-worker
+  progress, duplicate rejection and completion racing registration.
+- Frame allocation, implicit suspension during cleanup and resume emission
+  remain open. Generated awaits still use blocking synchronization.
 
 ## Task scheduling audit (2026-12-31)
 

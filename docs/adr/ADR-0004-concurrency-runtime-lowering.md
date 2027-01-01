@@ -669,7 +669,26 @@ those addresses from the start, not copy stack storage at suspension.
 Scalar bindings used only to initialize a capture need no separate spill.
 An empty explicit suspension plan reserves no fields at this stage.
 
+## Runtime continuation handoff
+
+The internal runtime entry `__orison_task_register_continuation(handle, resume, frame)`
+returns an i32. Registration and completion use the same pool lock.
+
+- `0`: Already complete. The caller consumes the result and destroys the
+  handle. No callback runs.
+- `1`: Registered. The caller must return without accessing the published
+  frame or handle. The callback owns both and must release the completed
+  handle. Another worker may resume before registration returns.
+- `-1`: Invalid handle kind, null handle or callback, or duplicate registration.
+  No new ownership transfer occurs. This is not the ready path.
+
+Publish all live state before registration. After entry and producer cleanup,
+the pool requeues the completed handle once and invokes `void resume(void*)`
+outside the lock. Do not concurrently await or destroy a transferred handle.
+Returning from a suspended resume step is not logical completion of its
+enclosing async function. The compiler still needs a separate completion path.
+
 ## Follow-up work
 
-- Define the async function ABI, suspension model, cancellation policy, and
-  resumption on the task pool.
+- Wire frame allocation, suspend and resume emission into the async function
+  ABI. Define final completion and cancellation policy.
