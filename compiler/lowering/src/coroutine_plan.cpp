@@ -39,7 +39,9 @@ auto plan_coroutine(
         auto const& statement = function.body_statements[i];
         auto const& expression = statement.expression;
         bool const binding = statement.kind == StatementKind::let_binding;
-        if (!binding && (i + 1 != function.body_statements.size() ||
+        bool const await = expression.kind == ExpressionKind::unary && expression.text == "await";
+        bool const standalone_await = await && statement.kind == StatementKind::expression_statement;
+        if (!binding && !standalone_await && (i + 1 != function.body_statements.size() ||
             (statement.kind != StatementKind::return_statement &&
              statement.kind != StatementKind::expression_statement))) {
             return std::nullopt;
@@ -51,7 +53,8 @@ auto plan_coroutine(
                 return fact.line == expression.line &&
                        fact.expression_kind == semantics::ConcurrencyExpressionKind::task;
             });
-            if (result == results.end() || !scalar(result->result_type_name)) {
+            if (result == results.end() ||
+                (result->result_type_name != "Unit" && !scalar(result->result_type_name))) {
                 return std::nullopt;
             }
             pending.push_back({statement.name, result->result_type_name});
@@ -64,12 +67,13 @@ auto plan_coroutine(
             continue;
         }
 
-        if (expression.kind == ExpressionKind::unary && expression.text == "await") {
+        if (await) {
             if (!expression.left || expression.left->kind != ExpressionKind::name) {
                 return std::nullopt;
             }
             auto task = std::ranges::find(pending, expression.left->text, &CoroutineBinding::name);
-            if (task == pending.end()) {
+            if (task == pending.end() || (binding && task->source_type == "Unit") ||
+                (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
                 return std::nullopt;
             }
             auto awaited = *task;
@@ -163,7 +167,12 @@ auto plan_async_main(
         return std::nullopt;
     }
     for (auto const& point : plan->suspensions) {
-        if (!point.scope_exit && body[point.statement_index].kind != syntax::StatementKind::let_binding) {
+        if (point.scope_exit) {
+            continue;
+        }
+        auto expected = point.awaited_task.source_type == "Unit"
+            ? syntax::StatementKind::expression_statement : syntax::StatementKind::let_binding;
+        if (body[point.statement_index].kind != expected || point.statement_index + 1 == body.size()) {
             return std::nullopt;
         }
     }
@@ -205,12 +214,13 @@ auto layout_coroutine_frame(
             auto const& task = found->second;
             auto type = llvm_type_for(syntax::TypeSyntax {.name = binding.source_type});
             if (task.kind != ConcurrencyPlanKind::task || task.result_source_type_name != binding.source_type ||
-                !type || *type == "void" || task.result_storage.llvm_type != *type) {
+                !type || task.result_storage.llvm_type != *type ||
+                (*type == "void" && task.result_storage.size_bytes != 0)) {
                 return false;
             }
-            // Both producer pointers must remain valid until synchronization.
+            // Unit needs synchronization and captures, but has no result address.
             return add(Kind::task_handle, binding.name, "ptr") &&
-                   add(Kind::task_result, binding.name, *type) &&
+                   (*type == "void" || add(Kind::task_result, binding.name, *type)) &&
                    (task.captures.empty() ||
                     add(Kind::task_environment, binding.name, task.environment_layout.llvm_type));
         };

@@ -614,7 +614,13 @@ int main() {
                   "async function composed(value: Int64) -> Int64\n"
                   "    let pending = task\n"
                   "        value\n"
-                  "    value + await pending\n";
+                  "    value + await pending\n"
+                  "\n"
+                  "async function main() -> Int32\n"
+                  "    let work = task\n"
+                  "        unit\n"
+                  "    await work\n"
+                  "    0 as Int32\n";
     }
     auto resume_source = orison::source::SourceFile::read(path);
     assert(resume_source);
@@ -690,6 +696,19 @@ int main() {
     auto empty = layout_coroutine_frame(*immediate, {});
     assert(empty && empty->fields.empty() && empty->storage.size_bytes == 0);
     assert(!plan_coroutine(parsed.module.functions[2], checked));
+    auto const& entry = parsed.module.functions[3];
+    auto unit_plan = orison::lowering::plan_async_main(entry, checked);
+    assert(unit_plan && unit_plan->suspensions.size() == 1);
+    assert(!unit_plan->suspensions[0].scope_exit);
+    auto work = orison::lowering::plan_concurrency_expression(
+        entry.body_statements[0].expression, "main", 0, resume_context, {}, checked);
+    assert(work && work->result_storage.size_bytes == 0);
+    auto unit_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}});
+    assert(unit_frame && unit_frame->fields.size() == 2);
+    assert(unit_frame->fields[0].kind == CoroutineFieldKind::resume_state);
+    assert(unit_frame->fields[1].kind == CoroutineFieldKind::task_handle);
+    work->result_storage.size_bytes = 1;
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked));
     std::filesystem::remove_all(smoke_temp_root);

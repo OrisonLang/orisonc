@@ -1,0 +1,18 @@
+package tests.unit_resume
+
+async function main() -> Int32
+    let seed = 21 as Int32
+    let pending = task
+        seed + seed
+    let work = task
+        var values: DynamicArray<Int32> = DynamicArray()
+        values.push(seed)
+        unit
+    await work
+    let answer = await pending
+    let finished = task
+        unit
+    await finished
+    let unused = task
+        unit
+    return answer - 5 as Int32

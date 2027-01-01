@@ -691,8 +691,8 @@ enclosing async function.
 
 ## Sequential awaits at process entry
 
-For parameterless async main returning Int32 with straight-line scalar tasks,
-optional explicit await bindings and a final scalar expression, the
+For parameterless async main returning Int32 with straight-line scalar or
+Unit tasks, optional explicit awaits and a final scalar expression, the
 process entry wrapper owns the frame until final completion. The wrapper
 uses the planned offsets from spawn onward. Only the process entry thread
 may wait for completion. This bridge is not a calling convention for workers.
@@ -700,8 +700,12 @@ may wait for completion. This bridge is not a calling convention for workers.
 Use each task's checked scalar type for its result, spills and captures.
 The Int32 requirement applies only to the process exit code. Signed and
 unsigned values can share an LLVM storage type but retain their source
-signedness on reload. Unit, pointers and aggregates are not scalar results
-for this path.
+signedness on reload. Pointers and aggregate results remain outside this path.
+
+Standalone Unit awaits and implicit Unit cleanup use the same continuation
+registration as scalar tasks. Retain the handle and any capture environment,
+but pass a null result pointer and zero result bytes. On resumption, destroy
+the completed handle without a result load or a new local binding.
 
 One resume function dispatches state zero to entry and positive states to
 successive awaits. Each spawn stores its handle in a stable slot. Before

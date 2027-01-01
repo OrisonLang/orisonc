@@ -3546,7 +3546,7 @@ auto emit_async_main(
     });
     struct TaskSlots {
         std::string handle;
-        std::string result;
+        std::string result = "null";
         std::string environment = "null";
     };
     std::unordered_map<std::string, TaskSlots> slots;
@@ -3680,7 +3680,12 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        auto const& name = body[next++].name;
+        auto const& statement = body[next++];
+        if (binding.result_type.type == "void") {
+            emit_concurrency_handle_destroy(binding, resume);
+            continue;
+        }
+        auto const& name = statement.name;
         state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
         state.source_type_names.emplace(name, point.awaited_task.source_type);
     }

@@ -21,9 +21,11 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Runtime continuation registration supports immediate completion or a
   single queued resume after producer cleanup. ABI tests cover one-worker
   progress, duplicate rejection and completion racing registration.
-- Parameterless async main returning Int32 supports sequential scalar task
-  await bindings and implicit cleanup of outstanding scalar tasks. The exit
+- Parameterless async main returning Int32 supports scalar await bindings,
+  standalone Unit awaits and implicit cleanup for both task kinds. The exit
   code is saved before cleanup. Ready and queued paths share one resume function.
+- Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
+  array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,
   including reverse await order, spawning from earlier results, cleanup
   without an explicit await and mixed explicit and implicit waits.

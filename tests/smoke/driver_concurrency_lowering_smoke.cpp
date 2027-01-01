@@ -164,6 +164,37 @@ auto main(int argc, char** argv) -> int {
     auto implicit_run = run_program(app, implicit_fixture);
     assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
 
+    auto unit_resume_fixture = unit_results_fixture.parent_path() / "concurrency_unit_resume_run.or";
+    auto unit_resume_ir = run_emit_llvm(app, unit_resume_fixture);
+    assert_success_with_stdout_contains(unit_resume_ir, {
+        "ptr %coro.slot.2, ptr null, i64 0, ptr @__orison_task_cleanup.",
+        "ptr null, ptr null, i64 0, ptr null",
+        "call void @__orison_dynamic_array_deallocate(",
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.4)",
+    });
+    for (auto forbidden : {"alloca void", "load void", "store void", "call void @__orison_task_await"}) {
+        assert(unit_resume_ir.stdout_text.find(forbidden) == std::string::npos);
+    }
+    auto unit_resume_run = run_program(app, unit_resume_fixture);
+    assert(unit_resume_run.exit_code == 37 && unit_resume_run.stderr_text.empty());
+
+    auto implicit_unit = smoke_temp_root / "implicit_unit.or";
+    write_fixture(implicit_unit, "tests.implicit_unit", {
+        "async function main() -> Int32",
+        "    let pending = task",
+        "        unit",
+        "    19 as Int32",
+    });
+    auto implicit_unit_ir = run_emit_llvm(app, implicit_unit);
+    assert_success_with_stdout_contains(implicit_unit_ir, {
+        "ptr null, ptr null, i64 0, ptr null",
+        "call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)",
+    });
+    auto implicit_unit_run = run_program(app, implicit_unit);
+    assert(implicit_unit_run.exit_code == 19 && implicit_unit_run.stderr_text.empty());
+
     auto mixed_scalar_fixture = unit_results_fixture.parent_path() / "concurrency_mixed_scalar_resume_run.or";
     auto mixed_scalar_ir = run_emit_llvm(app, mixed_scalar_fixture);
     assert_success_with_stdout_contains(mixed_scalar_ir, {
