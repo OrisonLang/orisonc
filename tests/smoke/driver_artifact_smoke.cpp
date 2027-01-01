@@ -1637,6 +1637,53 @@ auto main() -> int {
     assert_success_with_empty_stdout(prebuilt_plan_result);
     assert(std::system(prebuilt_plan_executable_path.string().c_str()) == 0);
 
+    {
+        auto client = smoke_temp_root / "mixed.or";
+        write_fixture(client, "demo.mixed", {
+            "import",
+            "    choose as select from external.generics",
+            "function main() -> UInt32",
+            "    let narrow = select(40 as UInt32, 41 as UInt32)",
+            "    let wide = select(42 as UInt64, 43 as UInt64)",
+            "    narrow == 40 as UInt32 and wide == 42 as UInt64 ? 0 as UInt32 : 1 as UInt32",
+        });
+        auto requests = smoke_temp_root / "mixed.osr";
+        assert_success_with_empty_stdout(run_emit_specialization_requests(app, generic_interface_path, client, requests));
+        auto wide_only = smoke_temp_root / "wide.osr";
+        std::ofstream(wide_only) << "orison-specialization-requests 1\n"
+                                 << "request external.generics choose 1 UInt64 UInt64\n";
+        auto plan = smoke_temp_root / "mixed.obp";
+        std::ofstream(plan) << "orison-build-plan 1\n"
+                            << "entry demo.mixed\n"
+                            << "cache mixed_cache\n"
+                            << "interface external.generics generic_producer.opi\n"
+                            << "object external.generics mixed.o\n"
+                            << "module demo.mixed mixed.or\n";
+        auto object = smoke_temp_root / "mixed.o";
+        auto executable = smoke_temp_root / "mixed";
+        // Keep the client fixed and omit each specialization in turn.
+        for (auto const& available : {specialization_requests_path, wide_only, requests}) {
+            std::array<char const*, 7> args {
+                "orisonc", "--specialization-requests", available.c_str(),
+                "--emit-object", generic_producer_path.c_str(), "-o", object.c_str()
+            };
+            assert_success_with_empty_stdout(app.run(args));
+            auto result = run_build_plan(app, plan, executable);
+            if (available == requests) {
+                assert_success_with_empty_stdout(result);
+                assert(std::system(executable.c_str()) == 0);
+                continue;
+            }
+            auto missing = available == wide_only ? "UInt32" : "UInt64";
+            assert(result.exit_code == 1 && result.stdout_text.empty());
+            assert(result.stderr_text ==
+                std::string {"error: prebuilt package 'external.generics' is missing specialization 'choose<"} +
+                missing + ">' in '" + object.string() +
+                "'; rebuild the object with --specialization-requests <file> or use a source module\n");
+            assert(!std::filesystem::exists(executable));
+        }
+    }
+
     auto invalid_build_plan_path = smoke_temp_root / "invalid.obp";
     {
         auto output = std::ofstream(invalid_build_plan_path);

@@ -267,6 +267,10 @@ Keep cleanup-bearing records on the unrolled path. The following probes used
   unspecialized build produces the same diagnostic and no executable.
   Restoring the specialization lets the client run again without adding
   or rewriting cache entries.
+- **Partial prebuilt specializations:** A client requests both `choose<UInt32>`
+  and `choose<UInt64>`. With either definition omitted, the driver names
+  only the missing specialization and produces no executable. Rebuilding
+  the producer with both requests lets the same cached client link and run.
 
 ### Pilot comparison (2026-12-28)
 
