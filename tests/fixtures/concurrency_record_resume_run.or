@@ -1,0 +1,23 @@
+package tests.record_resume
+
+record Pair
+    public first: Int32
+    public second: Int32
+
+implements Shareable for Pair
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> Int32
+    let pending = task
+        Pair(20 as Int32, 22 as Int32)
+    let pair = await pending
+    let barrier = task
+        unit
+    await barrier
+    let swapped = task
+        Pair(pair.second, pair.first)
+    let result = await swapped
+    let unused = task
+        Pair(1 as Int32, 2 as Int32)
+    result.first + pair.first - 42 as Int32

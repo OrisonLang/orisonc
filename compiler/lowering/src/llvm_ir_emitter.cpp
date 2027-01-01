@@ -6383,7 +6383,7 @@ auto emit_module(
         owned_cleanup_symbols
     );
     for (auto const& function : module.functions) {
-        if (plan_async_main(function, semantic_result)) {
+        if (plan_async_main(function, semantic_result, context)) {
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::register_continuation);
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::complete_main);
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::wait_main);

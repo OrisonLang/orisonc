@@ -3535,7 +3535,7 @@ auto emit_async_main(
             return false;
         }
     }
-    auto frame = layout_coroutine_frame(plan, tasks);
+    auto frame = layout_coroutine_frame(plan, tasks, context.lowering);
     if (!frame) {
         return false;
     }
@@ -3639,7 +3639,7 @@ auto emit_async_main(
         auto const& live = frame->live_fields[i];
         for (auto index : live) {
             auto const& field = frame->fields[index];
-            if (field.kind != Kind::scalar) {
+            if (field.kind != Kind::live_value) {
                 continue;
             }
             auto value = state.immutable_bindings.find(field.binding);
@@ -3660,7 +3660,7 @@ auto emit_async_main(
         state.immutable_bindings.clear();
         for (auto index : live) {
             auto const& field = frame->fields[index];
-            if (field.kind != Kind::scalar) {
+            if (field.kind != Kind::live_value) {
                 continue;
             }
             auto name = "%coro.live." + std::to_string(index) + suffix;
@@ -3955,7 +3955,7 @@ void emit_function_body(
         );
     }
     if (semantic_result && signature.symbol_name == "main") {
-        if (auto plan = plan_async_main(function, *semantic_result)) {
+        if (auto plan = plan_async_main(function, *semantic_result, context.lowering)) {
             if (!emit_async_main(function, *plan, context, session, diagnostics, output)) {
                 if (!diagnostics.has_errors()) {
                     diagnostics.error(function.line, "unable to lower scalar async main continuation");

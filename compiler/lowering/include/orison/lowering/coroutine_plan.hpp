@@ -33,7 +33,7 @@ struct CoroutinePlan {
 
 enum class CoroutineFieldKind {
     resume_state,
-    scalar,
+    live_value,
     task_handle,
     task_result,
     task_environment,
@@ -55,18 +55,21 @@ struct CoroutineFrameLayout {
 auto layout_coroutine_frame(
     CoroutinePlan const& plan,
     std::unordered_map<std::string, ConcurrencyExpressionPlan> const& tasks,
+    LoweringContext const& context,
     TargetLayout const& target = native_target_layout()
 ) -> std::optional<CoroutineFrameLayout>;
 
 auto plan_async_main(
     syntax::FunctionSyntax const& function,
-    semantics::SemanticAnalysisResult const& analysis
+    semantics::SemanticAnalysisResult const& analysis,
+    LoweringContext const& context
 ) -> std::optional<CoroutinePlan>;
 
 // No plan means unsupported; an empty plan has no explicit or implicit waits.
 auto plan_coroutine(
     syntax::FunctionSyntax const& function,
-    semantics::SemanticAnalysisResult const& analysis
+    semantics::SemanticAnalysisResult const& analysis,
+    LoweringContext const& context
 ) -> std::optional<CoroutinePlan>;
 
 }  // namespace orison::lowering

@@ -1,8 +1,10 @@
 #include "orison/lowering/coroutine_plan.hpp"
+#include "orison/lowering/source_type_queries.hpp"
 #include "orison/lowering/type_lowering.hpp"
 
 #include <algorithm>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace orison::lowering {
 namespace {
@@ -12,11 +14,43 @@ auto scalar(std::string const& name) -> bool {
     return type && *type != "void" && *type != "ptr";
 }
 
+auto frame_value_type(std::string const& name, LoweringContext const& context)
+    -> std::optional<std::string_view> {
+    if (scalar(name)) {
+        return llvm_type_for(syntax::TypeSyntax {.name = name});
+    }
+    auto record = context.records.find(name);
+    if (record == context.records.end() || !is_trivially_finalizable_source_type(name, context)) {
+        return std::nullopt;
+    }
+    // Trivial finalization alone also admits borrowed views and pointers.
+    std::vector<LoweredRecordLayout const*> pending {&record->second};
+    std::unordered_set<LoweredRecordLayout const*> seen;
+    while (!pending.empty()) {
+        auto const* current = pending.back();
+        pending.pop_back();
+        if (!seen.insert(current).second) {
+            continue;
+        }
+        for (auto const& field : current->fields) {
+            if (!scalar(field.source_type_name)) {
+                auto nested = context.records.find(field.source_type_name);
+                if (nested == context.records.end()) {
+                    return std::nullopt;
+                }
+                pending.push_back(&nested->second);
+            }
+        }
+    }
+    return record->second.llvm_type_name;
+}
+
 }  // namespace
 
 auto plan_coroutine(
     syntax::FunctionSyntax const& function,
-    semantics::SemanticAnalysisResult const& analysis
+    semantics::SemanticAnalysisResult const& analysis,
+    LoweringContext const& context
 ) -> std::optional<CoroutinePlan> {
     using syntax::ExpressionKind;
     using syntax::StatementKind;
@@ -54,7 +88,7 @@ auto plan_coroutine(
                        fact.expression_kind == semantics::ConcurrencyExpressionKind::task;
             });
             if (result == results.end() ||
-                (result->result_type_name != "Unit" && !scalar(result->result_type_name))) {
+                (result->result_type_name != "Unit" && !frame_value_type(result->result_type_name, context))) {
                 return std::nullopt;
             }
             pending.push_back({statement.name, result->result_type_name});
@@ -95,6 +129,12 @@ auto plan_coroutine(
                     return std::nullopt;
                 }
                 last_use[current->text] = i;
+                break;
+            case ExpressionKind::member_access:
+                if (!current->left) {
+                    return std::nullopt;
+                }
+                work.push_back(current->left.get());
                 break;
             case ExpressionKind::cast:
                 if (!scalar(current->text) || !current->left) {
@@ -150,12 +190,13 @@ auto plan_coroutine(
 
 auto plan_async_main(
     syntax::FunctionSyntax const& function,
-    semantics::SemanticAnalysisResult const& analysis
+    semantics::SemanticAnalysisResult const& analysis,
+    LoweringContext const& context
 ) -> std::optional<CoroutinePlan> {
     if (function.name != "main" || !function.parameters.empty() || function.return_type.name != "Int32") {
         return std::nullopt;
     }
-    auto plan = plan_coroutine(function, analysis);
+    auto plan = plan_coroutine(function, analysis, context);
     if (!plan || plan->suspensions.empty()) {
         return std::nullopt;
     }
@@ -182,6 +223,7 @@ auto plan_async_main(
 auto layout_coroutine_frame(
     CoroutinePlan const& plan,
     std::unordered_map<std::string, ConcurrencyExpressionPlan> const& tasks,
+    LoweringContext const& context,
     TargetLayout const& target
 ) -> std::optional<CoroutineFrameLayout> {
     using Kind = CoroutineFieldKind;
@@ -212,7 +254,8 @@ auto layout_coroutine_frame(
                 return false;
             }
             auto const& task = found->second;
-            auto type = llvm_type_for(syntax::TypeSyntax {.name = binding.source_type});
+            auto type = binding.source_type == "Unit" ? std::optional<std::string_view>{"void"}
+                                                      : frame_value_type(binding.source_type, context);
             if (task.kind != ConcurrencyPlanKind::task || task.result_source_type_name != binding.source_type ||
                 !type || task.result_storage.llvm_type != *type ||
                 (*type == "void" && task.result_storage.size_bytes != 0)) {
@@ -233,8 +276,8 @@ auto layout_coroutine_frame(
             }
         }
         for (auto const& value : point.live_values) {
-            auto type = llvm_type_for(syntax::TypeSyntax {.name = value.source_type});
-            if (!type || *type == "void" || !add(Kind::scalar, value.name, *type)) {
+            auto type = frame_value_type(value.source_type, context);
+            if (!type || !add(Kind::live_value, value.name, *type)) {
                 return std::nullopt;
             }
         }
@@ -243,7 +286,7 @@ auto layout_coroutine_frame(
     for (auto const& field : frame.fields) {
         types.push_back(field.llvm_type);
     }
-    auto storage = lowered_struct_layout_bytes(types, target);
+    auto storage = lowered_struct_layout_bytes(types, context, target);
     if (!storage) {
         return std::nullopt;
     }

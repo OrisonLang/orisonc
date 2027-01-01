@@ -164,6 +164,21 @@ auto main(int argc, char** argv) -> int {
     auto implicit_run = run_program(app, implicit_fixture);
     assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
 
+    auto record_resume_fixture = unit_results_fixture.parent_path() / "concurrency_record_resume_run.or";
+    auto record_resume_ir = run_emit_llvm(app, record_resume_fixture);
+    assert_success_with_stdout_contains(record_resume_ir, {
+        "ptr null, ptr %coro.slot.2, i64 8, ptr null",
+        "%coro.live.4.2 = load %record.Pair, ptr %coro.slot.4",
+        "store %record.Pair %coro.live.4.2, ptr %tmp",
+        "extractvalue %record.Pair %coro.live.4.3, 0",
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.4)",
+    });
+    assert(record_resume_ir.stdout_text.find("load %record.Pair, ptr %coro.slot.9") == std::string::npos);
+    assert(record_resume_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto record_resume_run = run_program(app, record_resume_fixture);
+    assert(record_resume_run.exit_code == 0 && record_resume_run.stderr_text.empty());
+
     auto unit_resume_fixture = unit_results_fixture.parent_path() / "concurrency_unit_resume_run.or";
     auto unit_resume_ir = run_emit_llvm(app, unit_resume_fixture);
     assert_success_with_stdout_contains(unit_resume_ir, {

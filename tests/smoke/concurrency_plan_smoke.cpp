@@ -587,11 +587,11 @@ int main() {
     ).has_value());
     using orison::lowering::plan_coroutine;
     auto const& functions = parse_result.module.functions;
-    auto simple = plan_coroutine(functions[0], semantic_result);
+    auto simple = plan_coroutine(functions[0], semantic_result, lowering);
     assert(simple && simple->suspensions.size() == 1);
     assert(simple->suspensions.front().live_values.empty());
-    assert(!plan_coroutine(functions[1], semantic_result));
-    assert(!plan_coroutine(functions[2], semantic_result));
+    assert(!plan_coroutine(functions[1], semantic_result, lowering));
+    assert(!plan_coroutine(functions[2], semantic_result, lowering));
 
     {
         auto output = std::ofstream(path);
@@ -628,7 +628,13 @@ int main() {
     assert(!parsed.diagnostics.has_errors());
     auto checked = orison::semantics::ModuleSemanticAnalyzer {}.analyze(parsed.module);
     assert(!checked.has_errors());
-    auto sequence = plan_coroutine(parsed.module.functions[0], checked);
+    auto resume_context = orison::lowering::LoweringEmissionContext {
+        .lowering = orison::lowering::build_lowering_context(parsed.module, diagnostics),
+        .string_constants = orison::lowering::collect_string_constants(parsed.module),
+        .options = {},
+    };
+    assert(!diagnostics.has_errors());
+    auto sequence = plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering);
     assert(sequence && sequence->suspensions.size() == 3);
     auto const& first = sequence->suspensions[0];
     assert(first.statement_index == 3 && first.line == 8);
@@ -650,12 +656,6 @@ int main() {
     assert(cleanup.live_values.empty() && cleanup.other_pending_tasks.empty());
     using orison::lowering::CoroutineFieldKind;
     using orison::lowering::layout_coroutine_frame;
-    auto resume_context = orison::lowering::LoweringEmissionContext {
-        .lowering = orison::lowering::build_lowering_context(parsed.module, diagnostics),
-        .string_constants = orison::lowering::collect_string_constants(parsed.module),
-        .options = {},
-    };
-    assert(!diagnostics.has_errors());
     std::unordered_map<std::string, orison::lowering::ConcurrencyExpressionPlan> tasks;
     for (auto const& statement : parsed.module.functions[0].body_statements) {
         if (statement.expression.kind != orison::syntax::ExpressionKind::task) {
@@ -666,7 +666,7 @@ int main() {
         assert(producer);
         tasks.emplace(statement.name, std::move(*producer));
     }
-    auto frame = layout_coroutine_frame(*sequence, tasks, orison::lowering::TargetLayout {});
+    auto frame = layout_coroutine_frame(*sequence, tasks, resume_context.lowering, orison::lowering::TargetLayout {});
     assert(frame && frame->fields.size() == 13);
     assert(frame->fields[0].kind == CoroutineFieldKind::resume_state);
     assert(frame->fields[1].kind == CoroutineFieldKind::task_handle);
@@ -677,40 +677,64 @@ int main() {
     assert(frame->fields[8].binding == "base");
     assert(frame->fields[9].binding == "second");
     assert(frame->fields[12].binding == "left");
-    assert(frame->fields[12].kind == CoroutineFieldKind::scalar);
+    assert(frame->fields[12].kind == CoroutineFieldKind::live_value);
     assert(frame->storage.size_bytes == 104 && frame->storage.alignment_bytes == 8);
     assert(frame->storage.field_offsets[1] == 8);
     assert(frame->live_fields.size() == 3);
     assert((frame->live_fields[2] == std::vector<std::size_t> {0, 4, 5, 6}));
     assert((frame->live_fields[0] == std::vector<std::size_t> {0, 1, 2, 3, 4, 5, 6, 7, 8}));
     assert((frame->live_fields[1] == std::vector<std::size_t> {0, 9, 10, 11, 4, 5, 6, 8, 12}));
-    auto narrow = layout_coroutine_frame(*sequence, tasks, {.pointer_size_bytes = 4, .pointer_alignment_bytes = 4});
+    auto narrow = layout_coroutine_frame(
+        *sequence, tasks, resume_context.lowering, {.pointer_size_bytes = 4, .pointer_alignment_bytes = 4});
     assert(narrow && narrow->storage.field_offsets[1] == 4);
     assert(narrow->storage.size_bytes == 96);
     tasks.at("second").kind = orison::lowering::ConcurrencyPlanKind::thread;
-    assert(!layout_coroutine_frame(*sequence, tasks));
+    assert(!layout_coroutine_frame(*sequence, tasks, resume_context.lowering));
     tasks.erase("second");
-    assert(!layout_coroutine_frame(*sequence, tasks));
-    auto immediate = plan_coroutine(parsed.module.functions[1], checked);
+    assert(!layout_coroutine_frame(*sequence, tasks, resume_context.lowering));
+    auto immediate = plan_coroutine(parsed.module.functions[1], checked, resume_context.lowering);
     assert(immediate && immediate->suspensions.empty());
-    auto empty = layout_coroutine_frame(*immediate, {});
+    auto empty = layout_coroutine_frame(*immediate, {}, resume_context.lowering);
     assert(empty && empty->fields.empty() && empty->storage.size_bytes == 0);
-    assert(!plan_coroutine(parsed.module.functions[2], checked));
+    assert(!plan_coroutine(parsed.module.functions[2], checked, resume_context.lowering));
     auto const& entry = parsed.module.functions[3];
-    auto unit_plan = orison::lowering::plan_async_main(entry, checked);
+    auto unit_plan = orison::lowering::plan_async_main(entry, checked, resume_context.lowering);
     assert(unit_plan && unit_plan->suspensions.size() == 1);
     assert(!unit_plan->suspensions[0].scope_exit);
     auto work = orison::lowering::plan_concurrency_expression(
         entry.body_statements[0].expression, "main", 0, resume_context, {}, checked);
     assert(work && work->result_storage.size_bytes == 0);
-    auto unit_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}});
+    auto unit_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}}, resume_context.lowering);
     assert(unit_frame && unit_frame->fields.size() == 2);
     assert(unit_frame->fields[0].kind == CoroutineFieldKind::resume_state);
     assert(unit_frame->fields[1].kind == CoroutineFieldKind::task_handle);
     work->result_storage.size_bytes = 1;
-    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}));
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, resume_context.lowering));
+
+    auto records = orison::lowering::LoweringContext {};
+    records.records["Inner"] = {
+        .name = "Inner", .llvm_type_name = "%record.Inner",
+        .fields = {{"value", "UInt64", "i64", 0}},
+    };
+    records.records["Outer"] = {
+        .name = "Outer", .llvm_type_name = "%record.Outer",
+        .fields = {{"active", "Bool", "i1", 0}, {"inner", "Inner", "%record.Inner", 1}},
+    };
+    unit_plan->suspensions.front().awaited_task.source_type = "Outer";
+    work->result_source_type_name = "Outer";
+    work->result_type.type = "%record.Outer";
+    work->result_storage = { "%record.Outer", 16 };
+    auto record_frame = layout_coroutine_frame(*unit_plan, {{"work", *work}}, records);
+    assert(record_frame && record_frame->fields.size() == 3);
+    assert(record_frame->fields[2].llvm_type == "%record.Outer");
+    assert(record_frame->storage.field_offsets[2] == 16 && record_frame->storage.size_bytes == 32);
+    auto& inner = records.records.at("Inner").fields.front();
+    inner = {"value", "Pointer<Byte>", "ptr", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
+    inner = {"value", "DynamicArray<Int32>", "{ ptr, i64, i64 }", 0};
+    assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     checked.concurrency_expressions.clear();
-    assert(!plan_coroutine(parsed.module.functions[0], checked));
+    assert(!plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering));
     std::filesystem::remove_all(smoke_temp_root);
     return 0;
 }

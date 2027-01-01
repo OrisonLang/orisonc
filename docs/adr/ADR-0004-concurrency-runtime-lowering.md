@@ -691,8 +691,8 @@ enclosing async function.
 
 ## Sequential awaits at process entry
 
-For parameterless async main returning Int32 with straight-line scalar or
-Unit tasks, optional explicit awaits and a final scalar expression, the
+For parameterless async main returning Int32 with supported straight-line
+tasks, optional explicit awaits and a final scalar expression, the
 process entry wrapper owns the frame until final completion. The wrapper
 uses the planned offsets from spawn onward. Only the process entry thread
 may wait for completion. This bridge is not a calling convention for workers.
@@ -700,7 +700,14 @@ may wait for completion. This bridge is not a calling convention for workers.
 Use each task's checked scalar type for its result, spills and captures.
 The Int32 requirement applies only to the process exit code. Signed and
 unsigned values can share an LLVM storage type but retain their source
-signedness on reload. Pointers and aggregate results remain outside this path.
+signedness on reload.
+
+Record task results must be trivially finalizable and contain only scalars
+or records satisfying the same restriction. Trivial finalization alone
+would also admit borrowed views and pointers. Keep named LLVM record types
+in result slots, spills and capture environments. Resolve their size and
+alignment through the module's lowering context. Field reads keep the
+root record live, not a pointer into the producer's storage.
 
 Standalone Unit awaits and implicit Unit cleanup use the same continuation
 registration as scalar tasks. Retain the handle and any capture environment,
@@ -726,7 +733,7 @@ Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 
 Each cleanup uses the same ready and queued paths as an explicit await.
-Destroy the completed handle without loading its unused scalar result.
+Destroy the completed handle without loading its unused scalar or record result.
 Signal completion only after the last handle is released. No source
 statement or AST node is inserted.
 
