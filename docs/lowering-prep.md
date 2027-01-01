@@ -8,6 +8,16 @@ fixed-width integer comparisons returning `Bool`, boolean literals and operators
 parameters, ternary expressions, final value-producing `if ... else` statements, and diagnostics for unsupported
 shapes. Final scalar value-pattern `switch` statements now lower through LLVM case blocks and merge values too.
 
+## Coroutine planning audit
+
+- The internal planner accepts straight-line scalar bindings and direct
+  named task awaits. No plan means unsupported, not safe to omit a frame.
+  An empty plan reports no explicit awaits, not absence of implicit cleanup.
+- Concurrency plan smoke coverage checks sequential awaits, capture timing,
+  unused task handles, no-await functions and unsupported expressions.
+- Frame layout, implicit suspension during cleanup, continuations and resume
+  emission remain open. The runtime still synchronizes at await.
+
 ## Task scheduling audit (2026-12-31)
 
 - The existing task ABI now queues work on up to four shared workers. Native

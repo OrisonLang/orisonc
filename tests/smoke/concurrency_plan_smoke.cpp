@@ -1,4 +1,5 @@
 #include "orison/lowering/concurrency_plan.hpp"
+#include "orison/lowering/coroutine_plan.hpp"
 #include "orison/lowering/lowering_context.hpp"
 #include "orison/lowering/lowering_emission_context.hpp"
 #include "orison/lowering/string_constants.hpp"
@@ -584,6 +585,64 @@ int main() {
         state,
         semantic_result
     ).has_value());
+    using orison::lowering::plan_coroutine;
+    auto const& functions = parse_result.module.functions;
+    auto simple = plan_coroutine(functions[0], semantic_result);
+    assert(simple && simple->suspensions.size() == 1);
+    assert(simple->suspensions.front().live_values.empty());
+    assert(!plan_coroutine(functions[1], semantic_result));
+    assert(!plan_coroutine(functions[2], semantic_result));
+
+    {
+        auto output = std::ofstream(path);
+        output << "package demo.resume\n"
+                  "async function sequence(seed: Int64, offset: Int64) -> Int64\n"
+                  "    let base = seed + seed\n"
+                  "    let first = task\n"
+                  "        seed\n"
+                  "    let unused = task\n"
+                  "        seed\n"
+                  "    let left = await first\n"
+                  "    let second = task\n"
+                  "        offset\n"
+                  "    let right = await second\n"
+                  "    base + left + right\n"
+                  "\n"
+                  "async function immediate(value: Int64) -> Int64\n"
+                  "    value\n"
+                  "\n"
+                  "async function composed(value: Int64) -> Int64\n"
+                  "    let pending = task\n"
+                  "        value\n"
+                  "    value + await pending\n";
+    }
+    auto resume_source = orison::source::SourceFile::read(path);
+    assert(resume_source);
+    auto parsed = parser.parse(*resume_source);
+    assert(!parsed.diagnostics.has_errors());
+    auto checked = orison::semantics::ModuleSemanticAnalyzer {}.analyze(parsed.module);
+    assert(!checked.has_errors());
+    auto sequence = plan_coroutine(parsed.module.functions[0], checked);
+    assert(sequence && sequence->suspensions.size() == 2);
+    auto const& first = sequence->suspensions[0];
+    assert(first.statement_index == 3 && first.line == 8);
+    assert(first.awaited_task.name == "first" && first.awaited_task.source_type == "Int64");
+    assert(first.live_values.size() == 2);
+    assert(first.live_values[0].name == "offset");
+    assert(first.live_values[1].name == "base");
+    assert(first.other_pending_tasks.size() == 1 && first.other_pending_tasks[0].name == "unused");
+    auto const& second = sequence->suspensions[1];
+    assert(second.statement_index == 5 && second.line == 11);
+    assert(second.awaited_task.name == "second");
+    assert(second.live_values.size() == 2);
+    assert(second.live_values[0].name == "base");
+    assert(second.live_values[1].name == "left");
+    assert(second.other_pending_tasks.size() == 1 && second.other_pending_tasks[0].name == "unused");
+    auto immediate = plan_coroutine(parsed.module.functions[1], checked);
+    assert(immediate && immediate->suspensions.empty());
+    assert(!plan_coroutine(parsed.module.functions[2], checked));
+    checked.concurrency_expressions.clear();
+    assert(!plan_coroutine(parsed.module.functions[0], checked));
     std::filesystem::remove_all(smoke_temp_root);
     return 0;
 }

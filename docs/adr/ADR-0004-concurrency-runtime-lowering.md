@@ -641,6 +641,20 @@ retains result storage until synchronization. Workers join at process exit.
 The worker count is bounded, not the queue or nested call stack. Blocking
 foreign calls and native thread joins can still occupy all workers.
 
+## Coroutine planning
+
+Plan suspension before choosing frame offsets or emitting resume functions.
+Each explicit await records its statement index, source line, awaited task
+and result type, other outstanding tasks, and scalars needed after resumption.
+An await result becomes available only after its own suspension point.
+Task captures count as uses at spawn, not at completion.
+
+For straight-line immutable bindings, last use determines scalar liveness.
+Outstanding handles remain separate even without further explicit uses:
+scope exit still synchronizes them. Do not apply this linear analysis across
+branches, loops or composed awaits. Those require control-flow and temporary
+liveness analysis. The plan is internal and does not yet drive emission.
+
 ## Follow-up work
 
 - Define the async function ABI, suspension model, cancellation policy, and
