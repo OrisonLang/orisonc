@@ -14,14 +14,13 @@ auto scalar(std::string const& name) -> bool {
     return type && *type != "void" && *type != "ptr";
 }
 
-auto frame_value_type(std::string const& name, LoweringContext const& context)
-    -> std::optional<std::string_view> {
+auto scalar_or_plain_record(std::string const& name, LoweringContext const& context) -> bool {
     if (scalar(name)) {
-        return llvm_type_for(syntax::TypeSyntax {.name = name});
+        return true;
     }
     auto record = context.records.find(name);
     if (record == context.records.end() || !is_trivially_finalizable_source_type(name, context)) {
-        return std::nullopt;
+        return false;
     }
     // Trivial finalization alone also admits borrowed views and pointers.
     std::vector<LoweredRecordLayout const*> pending {&record->second};
@@ -36,13 +35,22 @@ auto frame_value_type(std::string const& name, LoweringContext const& context)
             if (!scalar(field.source_type_name)) {
                 auto nested = context.records.find(field.source_type_name);
                 if (nested == context.records.end()) {
-                    return std::nullopt;
+                    return false;
                 }
                 pending.push_back(&nested->second);
             }
         }
     }
-    return record->second.llvm_type_name;
+    return true;
+}
+
+auto frame_value_type(std::string const& name, LoweringContext const& context)
+    -> std::optional<std::string> {
+    auto element = array_element_source_type_name(name);
+    if (!scalar_or_plain_record(element ? *element : name, context)) {
+        return std::nullopt;
+    }
+    return llvm_type_for_source_type_name(name, context);
 }
 
 }  // namespace
@@ -129,6 +137,13 @@ auto plan_coroutine(
                     return std::nullopt;
                 }
                 last_use[current->text] = i;
+                break;
+            case ExpressionKind::index_access:
+                if (!current->left || current->arguments.size() != 1) {
+                    return std::nullopt;
+                }
+                work.push_back(current->left.get());
+                work.push_back(&current->arguments.front());
                 break;
             case ExpressionKind::member_access:
                 if (!current->left) {
@@ -254,7 +269,7 @@ auto layout_coroutine_frame(
                 return false;
             }
             auto const& task = found->second;
-            auto type = binding.source_type == "Unit" ? std::optional<std::string_view>{"void"}
+            auto type = binding.source_type == "Unit" ? std::optional<std::string>{"void"}
                                                       : frame_value_type(binding.source_type, context);
             if (task.kind != ConcurrencyPlanKind::task || task.result_source_type_name != binding.source_type ||
                 !type || task.result_storage.llvm_type != *type ||

@@ -21,7 +21,7 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Runtime continuation registration supports immediate completion or a
   single queued resume after producer cleanup. ABI tests cover one-worker
   progress, duplicate rejection and completion racing registration.
-- Parameterless async main returning Int32 supports scalar and plain record
+- Parameterless async main returning Int32 supports scalar, plain record and fixed-array
   await bindings, standalone Unit awaits and implicit cleanup. The exit
   code is saved before cleanup. Ready and queued paths share one resume function.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
@@ -36,6 +36,10 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Record results support scalar fields and nested scalar-only records. Tests
   cover nested layout padding, rejection of pointer and owned fields, a
   record live across a Unit await, recapture, field reads and discarded results.
+- Fixed-array tests cover scalar recapture, record elements, live runtime
+  indices, bounds failure after resumption and implicit cleanup. Homogeneous
+  array literals retain matching element types for concurrency marker checks.
+  Nested arrays and arrays of owned or borrowed elements remain outside this path.
 - Other shapes retain their existing lowering. Owned-result cleanup during
   suspension and nested async completion remain open.
 

@@ -1,0 +1,28 @@
+package tests.array_resume
+
+record Pair
+    public first: Int32
+    public second: Int32
+
+implements Shareable for Array<Int32, 2>
+    function placeholder(this: shared This) -> Unit
+        return
+
+implements Shareable for Array<Pair, 2>
+    function placeholder(this: shared This) -> Unit
+        return
+
+async function main() -> Int32
+    let numbers = task
+        [20 as Int32, 22 as Int32]
+    let values = await numbers
+    let pairs = task
+        [Pair(values[0], values[1]), Pair(values[1], values[0])]
+    let records = await pairs
+    let index = 1 as UIntSize
+    let barrier = task
+        unit
+    await barrier
+    let unused = task
+        [Pair(1 as Int32, 2 as Int32), Pair(3 as Int32, 4 as Int32)]
+    records[index].first + values[0] - 42 as Int32

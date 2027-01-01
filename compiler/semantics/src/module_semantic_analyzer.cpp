@@ -2030,9 +2030,17 @@ private:
                     return {};
                 }
                 for (std::size_t index = 1; index < expression.arguments.size(); ++index) {
+                    auto next_type = infer_expression_type_name(expression.arguments[index]);
+                    // Nested literals still need the enclosing declaration's element type.
+                    if (element_type_name == next_type &&
+                        (is_source_declared_record_type_name(element_type_name) ||
+                         is_float_type_name(element_type_name) || element_type_name == "Bool" ||
+                         is_address_type_name(element_type_name))) {
+                        continue;
+                    }
                     element_type_name = merge_compatible_integer_type_names(
                         element_type_name,
-                        infer_expression_type_name(expression.arguments[index])
+                        next_type
                     );
                     if (element_type_name.empty()) {
                         return {};

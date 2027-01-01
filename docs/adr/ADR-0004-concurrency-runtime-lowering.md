@@ -709,6 +709,12 @@ in result slots, spills and capture environments. Resolve their size and
 alignment through the module's lowering context. Field reads keep the
 root record live, not a pointer into the producer's storage.
 
+Fixed-array task results may contain scalars or records meeting the same
+restriction. Use the full LLVM array type in frame slots and captures.
+An indexed read keeps both the base and index live across suspension.
+Use the checked awaited binding type during module prelude discovery so
+runtime indexing uses the existing fixed-array bounds check.
+
 Standalone Unit awaits and implicit Unit cleanup use the same continuation
 registration as scalar tasks. Retain the handle and any capture environment,
 but pass a null result pointer and zero result bytes. On resumption, destroy

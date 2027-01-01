@@ -164,6 +164,60 @@ auto main(int argc, char** argv) -> int {
     auto implicit_run = run_program(app, implicit_fixture);
     assert(implicit_run.exit_code == 17 && implicit_run.stderr_text.empty());
 
+    auto array_resume_fixture = unit_results_fixture.parent_path() / "concurrency_array_resume_run.or";
+    auto array_resume_ir = run_emit_llvm(app, array_resume_fixture);
+    assert_success_with_stdout_contains(array_resume_ir, {
+        "load [2 x i32], ptr %coro.slot.",
+        "store [2 x i32] %coro.live.",
+        "load [2 x %record.Pair], ptr %coro.slot.",
+        "store [2 x %record.Pair]",
+        "call void @__orison_dynamic_array_bounds_failed()",
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.4)",
+    });
+    assert(array_resume_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto array_resume_run = run_program(app, array_resume_fixture);
+    assert(array_resume_run.exit_code == 0 && array_resume_run.stderr_text.empty());
+
+    auto resumed_bounds = smoke_temp_root / "resumed_bounds.or";
+    write_fixture(resumed_bounds, "tests.resumed_bounds", {
+        "implements Shareable for Array<Int32, 2>",
+        "    function placeholder(this: shared This) -> Unit",
+        "        return",
+        "",
+        "async function main() -> Int32",
+        "    let numbers = task",
+        "        [20 as Int32, 22 as Int32]",
+        "    let values = await numbers",
+        "    let position = task",
+        "        2 as UIntSize",
+        "    let index = await position",
+        "    values[index]",
+    });
+    auto resumed_bounds_ir = run_emit_llvm(app, resumed_bounds);
+    assert_success_with_stdout_contains(resumed_bounds_ir, {
+        "%coro.status.2 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_dynamic_array_bounds_failed()",
+    });
+    auto resumed_bounds_run = run_program(app, resumed_bounds);
+    assert(resumed_bounds_run.exit_code == 134);
+
+    auto unmarked_array = smoke_temp_root / "unmarked_array.or";
+    write_fixture(unmarked_array, "tests.unmarked_array", {
+        "record Item",
+        "    public value: Int32",
+        "",
+        "async function main() -> Int32",
+        "    let pending = task",
+        "        [Item(1 as Int32), Item(2 as Int32)]",
+        "    0 as Int32",
+    });
+    auto unmarked_ir = run_emit_llvm(app, unmarked_array);
+    assert(unmarked_ir.exit_code != 0);
+    assert(unmarked_ir.stderr_text.find(
+        "task result type 'Array<Item, 2>' requires future Transferable/Shareable analysis"
+    ) != std::string::npos);
+
     auto record_resume_fixture = unit_results_fixture.parent_path() / "concurrency_record_resume_run.or";
     auto record_resume_ir = run_emit_llvm(app, record_resume_fixture);
     assert_success_with_stdout_contains(record_resume_ir, {

@@ -3385,7 +3385,8 @@ auto has_dynamic_array_index_read(
 auto has_runtime_fixed_array_index_read(
     syntax::FunctionSyntax const& function,
     std::vector<syntax::ChoiceSyntax> const& choices,
-    LoweringContext const& context
+    LoweringContext const& context,
+    CoroutinePlan const* coroutine = nullptr
 ) -> bool {
     auto state = FunctionLoweringState {};
     for (auto const& parameter : function.parameters) {
@@ -3397,6 +3398,14 @@ auto has_runtime_fixed_array_index_read(
         collect_source_type_names(statement, choices, context, state.source_type_names);
     }
 
+    if (coroutine) {
+        for (auto const& point : coroutine->suspensions) {
+            if (!point.scope_exit && array_element_source_type_name(point.awaited_task.source_type)) {
+                auto const& binding = function.body_statements[point.statement_index];
+                state.source_type_names[binding.name] = point.awaited_task.source_type;
+            }
+        }
+    }
     auto found = false;
     walk_function_expressions(function, [&context, &found, &state](syntax::ExpressionSyntax const& expression) {
         if (found ||
@@ -6383,7 +6392,11 @@ auto emit_module(
         owned_cleanup_symbols
     );
     for (auto const& function : module.functions) {
-        if (plan_async_main(function, semantic_result, context)) {
+        if (auto plan = plan_async_main(function, semantic_result, context)) {
+            if (has_runtime_fixed_array_index_read(function, module.choices, context, &*plan)) {
+                push_dynamic_array_runtime_operation_once(
+                    result.dynamic_array_runtime_operations, DynamicArrayRuntimeOperation::bounds_failed);
+            }
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::register_continuation);
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::complete_main);
             concurrency_runtime_operations.push_back(ConcurrencyRuntimeOperation::wait_main);
