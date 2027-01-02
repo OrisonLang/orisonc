@@ -863,6 +863,13 @@ private:
     }
 
     auto parse_prefix_expression(ParseResult& result) -> ExpressionSyntax {
+        // The block consumes its dedent. A following '(' starts a new statement.
+        if (is(TokenKind::keyword_task)) {
+            return parse_block_expression(result, ExpressionKind::task, "task");
+        }
+        if (is(TokenKind::keyword_thread)) {
+            return parse_block_expression(result, ExpressionKind::thread, "thread");
+        }
         if (is(TokenKind::plus) || is(TokenKind::minus) || is(TokenKind::keyword_not) || is(TokenKind::keyword_bit_not) ||
             is(TokenKind::keyword_await)) {
             auto operator_text = current().lexeme;
@@ -1015,14 +1022,6 @@ private:
     auto parse_primary_expression(ParseResult& result) -> ExpressionSyntax {
         if (is(TokenKind::left_bracket)) {
             return parse_array_literal(result);
-        }
-
-        if (is(TokenKind::keyword_task)) {
-            return parse_block_expression(result, ExpressionKind::task, "task");
-        }
-
-        if (is(TokenKind::keyword_thread)) {
-            return parse_block_expression(result, ExpressionKind::thread, "thread");
         }
 
         if (is(TokenKind::identifier)) {

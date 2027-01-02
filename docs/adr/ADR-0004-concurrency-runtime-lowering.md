@@ -747,9 +747,13 @@ under the pool lock. The wrapper never reads the changing resume index.
 
 Append one internal suspension point per unconsumed task in launch order.
 Evaluate the return expression once before the first cleanup registration.
-For a final `await name` or `return await name` on an Int32 task, load the ready result,
-release the handle and save that result directly as the exit code. This
-consumes the last source statement; do not lower it again at scope exit.
+For a final Int32 await, expose the synchronized task to expression lowering
+as ready. The usual await emitter loads the result and releases the handle
+without a second wait. This applies to implicit and explicit returns,
+including one addition, subtraction or multiplication with an integer
+literal or Int32 local on either side. Keep that local live through the
+suspension. Leave multiple awaits and conditional evaluation to the
+existing fallback.
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

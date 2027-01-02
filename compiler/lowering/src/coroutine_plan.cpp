@@ -120,11 +120,34 @@ auto plan_coroutine(
             continue;
         }
 
-        if (await) {
-            if (!expression.left || expression.left->kind != ExpressionKind::name) {
+        auto const* awaited_expression = await ? &expression : nullptr;
+        if (!binding && i + 1 == function.body_statements.size() && function.name == "main" &&
+            expression.kind == ExpressionKind::binary && expression.left && expression.right &&
+            (expression.text == "+" || expression.text == "-" || expression.text == "*")) {
+            auto const* operand = expression.left.get();
+            auto const* other = expression.right.get();
+            if (operand->kind != ExpressionKind::unary || operand->text != "await") {
+                std::swap(operand, other);
+            }
+            if (operand->kind == ExpressionKind::unary && operand->text == "await") {
+                if (other->kind == ExpressionKind::name) {
+                    auto local = std::ranges::find(values, other->text, &CoroutineBinding::name);
+                    if (local == values.end() || local->source_type != "Int32") {
+                        return std::nullopt;
+                    }
+                    // The arithmetic reads this local after the final suspension.
+                    last_use[other->text] = i + 1;
+                } else if (other->kind != ExpressionKind::integer_literal) {
+                    return std::nullopt;
+                }
+                awaited_expression = operand;
+            }
+        }
+        if (awaited_expression) {
+            if (!awaited_expression->left || awaited_expression->left->kind != ExpressionKind::name) {
                 return std::nullopt;
             }
-            auto task = std::ranges::find(pending, expression.left->text, &CoroutineBinding::name);
+            auto task = std::ranges::find(pending, awaited_expression->left->text, &CoroutineBinding::name);
             if (task == pending.end() || (binding && task->source_type == "Unit") ||
                 (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
                 return std::nullopt;

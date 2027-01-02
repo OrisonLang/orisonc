@@ -1,0 +1,11 @@
+package tests.composed_final_resume
+
+async function main() -> Int32
+    let unused = task
+        99 as Int32
+    let initial = task
+        50 as Int32
+    let base = await initial
+    let pending = task
+        8 as Int32
+    return base - (await pending)

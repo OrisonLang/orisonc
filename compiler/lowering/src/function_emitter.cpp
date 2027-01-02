@@ -3596,10 +3596,6 @@ auto emit_async_main(
     state.current_block = "coro.start";
     std::size_t next = 0;
     auto save_exit = [&]() {
-        // A final await already stored the exit code on its ready path.
-        if (next == body.size()) {
-            return true;
-        }
         auto exit = lower_expression(body.back().expression, "i32", IntegerSignedness::signed_integer,
                                      context, session, resume, "Int32");
         if (!exit) {
@@ -3691,13 +3687,15 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        auto result = emit_concurrency_result_load_and_destroy(binding, state, resume);
         if (next == body.size()) {
-            resume << "  store i32 " << result.value << ", ptr %coro.exit.slot\n";
+            // The continuation has synchronized this task. Let the final expression consume it.
+            binding.result_source_type_name = point.awaited_task.source_type;
+            binding.resumed_ready = true;
+            state.task_bindings.emplace(point.awaited_task.name, std::move(binding));
             continue;
         }
         auto const& name = statement.name;
-        state.immutable_bindings.emplace(name, std::move(result));
+        state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
         state.source_type_names.emplace(name, point.awaited_task.source_type);
     }
     if (!plan.suspensions.back().scope_exit && !save_exit()) {

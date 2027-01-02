@@ -494,6 +494,10 @@ void test_task_expression_success() {
         output << "    let request_task = task\n";
         output << "        fetch(url)\n";
         output << "    return await request_task\n";
+        output << "async function main() -> Int32\n";
+        output << "    let pending = task\n";
+        output << "        21 as Int32\n";
+        output << "    (await pending) + 1\n";
     }
 
     auto source_file = orison::source::SourceFile::read(path);
@@ -503,7 +507,12 @@ void test_task_expression_success() {
     auto result = parser.parse(*source_file);
 
     assert(!result.diagnostics.has_errors());
-    assert(result.module.functions.size() == 1);
+    assert(result.module.functions.size() == 2);
+    auto const& statements = result.module.functions[1].body_statements;
+    assert(statements.size() == 2);
+    assert(statements[0].expression.kind == orison::syntax::ExpressionKind::task);
+    assert(statements[1].expression.kind == orison::syntax::ExpressionKind::binary);
+    assert(statements[1].expression.left && statements[1].expression.left->text == "await");
     assert(result.module.functions[0].body_statements.size() == 2);
     auto const& let_statement = result.module.functions[0].body_statements[0];
     assert(let_statement.kind == orison::syntax::StatementKind::let_binding);

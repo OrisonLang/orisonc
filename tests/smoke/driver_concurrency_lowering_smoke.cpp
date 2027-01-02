@@ -9,6 +9,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <unistd.h>
 
 namespace {
@@ -131,7 +132,43 @@ auto main(int argc, char** argv) -> int {
         assert(final_only_run.exit_code == 23 && final_only_run.stderr_text.empty());
     }
 
-    for (auto const* filename : {"concurrency_final_await_resume_run.or", "concurrency_return_await_resume_run.or"}) {
+    for (auto [expression, expected] : {std::pair{"(await pending) + 1", 22}, std::pair{"2 * (await pending)", 42}}) {
+        auto composed = smoke_temp_root / "composed.or";
+        write_fixture(composed, "tests.composed", {
+            "async function main() -> Int32",
+            "    let pending = task",
+            "        21 as Int32",
+            std::string("    ") + expression,
+        });
+        auto composed_ir = run_emit_llvm(app, composed);
+        assert_success_with_stdout_contains(composed_ir, {
+            "%coro.status.1 = call i32 @__orison_task_register_continuation",
+            "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)",
+        });
+        assert(composed_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+        auto composed_run = run_program(app, composed);
+        assert(composed_run.exit_code == expected && composed_run.stderr_text.empty());
+    }
+
+    auto two_awaits = smoke_temp_root / "two_awaits.or";
+    write_fixture(two_awaits, "tests.two_awaits", {
+        "async function main() -> Int32",
+        "    let first = task",
+        "        20 as Int32",
+        "    let second = task",
+        "        22 as Int32",
+        "    (await first) + (await second)",
+    });
+    auto two_ir = run_emit_llvm(app, two_awaits);
+    assert_success_with_stdout_contains(two_ir, {
+        "call void @__orison_task_await(ptr %first)",
+        "call void @__orison_task_await(ptr %second)",
+    });
+    auto two_run = run_program(app, two_awaits);
+    assert(two_run.exit_code == 42 && two_run.stderr_text.empty());
+
+    for (auto const* filename : {"concurrency_final_await_resume_run.or", "concurrency_return_await_resume_run.or",
+                                 "concurrency_composed_final_resume_run.or"}) {
         auto final_fixture = unit_results_fixture.parent_path() / filename;
         auto final_ir = run_emit_llvm(app, final_fixture);
         assert_success_with_stdout_contains(final_ir, {

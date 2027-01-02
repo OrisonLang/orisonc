@@ -315,9 +315,11 @@ auto emit_task_await_result(
         );
         return std::nullopt;
     }
-    auto await_call = concurrency_runtime_call(ConcurrencyRuntimeOperation::await_task);
-    output << "  call " << await_call.return_type << " @" << await_call.symbol_name
-           << "(ptr " << binding.handle << ")\n";
+    if (!binding.resumed_ready) {
+        auto await_call = concurrency_runtime_call(ConcurrencyRuntimeOperation::await_task);
+        output << "  call " << await_call.return_type << " @" << await_call.symbol_name
+               << "(ptr " << binding.handle << ")\n";
+    }
     return emit_concurrency_result_load_and_destroy(binding, state, output);
 }
 
