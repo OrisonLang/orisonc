@@ -757,6 +757,13 @@ through the last suspension. Release each intermediate handle before
 registering the next await; its result stays in a dedicated frame slot.
 After the last resume, lower the original expression once, preserving
 its grouping. Do not move waits across conditional or effectful operands.
+
+Use the same rules for Int32 arithmetic in immutable local initializers.
+Group operand suspensions by statement index. Only introduce the binding
+after the last operand resumes, then lower the initializer once using
+ordinary let lowering. Emit any remaining local bindings before the exit
+expression, even when no further task needs synchronization.
+
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

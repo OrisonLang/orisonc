@@ -178,6 +178,40 @@ auto main(int argc, char** argv) -> int {
         assert(two_run.exit_code == expected && two_run.stderr_text.empty());
     }
 
+    auto arithmetic_let = unit_results_fixture.parent_path() / "concurrency_arithmetic_let_resume_run.or";
+    auto let_ir = run_emit_llvm(app, arithmetic_let);
+    assert_success_with_stdout_contains(let_ir, {
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+        "store i32 %subtotal, ptr %coro.slot.",
+        "sub i32 %coro.live.",
+        "store i32 %total, ptr %coro.slot.",
+        "store i32 %coro.live.",
+    });
+    auto const& let_text = let_ir.stdout_text;
+    auto product = let_text.find(" = mul i32 ");
+    assert(let_text.find("coro.ready.2:") < product && product < let_text.find("%coro.status.3 ="));
+    assert(let_text.find(" = mul i32 ", product + 1) == std::string::npos);
+    assert(let_text.find("call void @__orison_task_await") == std::string::npos);
+    auto let_run = run_program(app, arithmetic_let);
+    assert(let_run.exit_code == 42 && let_run.stderr_text.empty());
+
+    auto trailing_let = smoke_temp_root / "trailing_let.or";
+    write_fixture(trailing_let, "tests.trailing_let", {
+        "async function main() -> Int32",
+        "    let pending = task",
+        "        20 as Int32",
+        "    let subtotal = (await pending) + 1",
+        "    let total = subtotal * 2",
+        "    total",
+    });
+    auto trailing_ir = run_emit_llvm(app, trailing_let);
+    assert_success_with_stdout_contains(trailing_ir, {
+        "%coro.status.1 = call i32 @__orison_task_register_continuation",
+        "mul i32 %subtotal, 2",
+    });
+    auto trailing_run = run_program(app, trailing_let);
+    assert(trailing_run.exit_code == 42 && trailing_run.stderr_text.empty());
+
     auto nested_arithmetic = unit_results_fixture.parent_path() / "concurrency_nested_arithmetic_resume_run.or";
     auto nested_ir = run_emit_llvm(app, nested_arithmetic);
     assert_success_with_stdout_contains(nested_ir, {

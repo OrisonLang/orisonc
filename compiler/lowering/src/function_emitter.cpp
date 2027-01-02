@@ -3604,10 +3604,8 @@ auto emit_async_main(
         resume << "  store i32 " << exit->value << ", ptr %coro.exit.slot\n";
         return true;
     };
-    for (std::size_t i = 0; i < plan.suspensions.size(); ++i) {
-        auto const& point = plan.suspensions[i];
-        auto const suffix = "." + std::to_string(i + 1);
-        for (; next < point.statement_index; ++next) {
+    auto emit_until = [&](std::size_t end) {
+        for (; next < end; ++next) {
             auto const& statement = body[next];
             if (statement.expression.kind != syntax::ExpressionKind::task) {
                 if (!lower_let_statement(statement, "i32", IntegerSignedness::signed_integer,
@@ -3631,6 +3629,14 @@ auto emit_async_main(
             state.current_block = "coro.spawned." + id;
             emit_concurrency_spawn_failure_check(handle, "coro.spawn_failed." + id, state.current_block, state, resume);
             resume << "  store ptr " << handle << ", ptr " << storage.handle << "\n";
+        }
+        return true;
+    };
+    for (std::size_t i = 0; i < plan.suspensions.size(); ++i) {
+        auto const& point = plan.suspensions[i];
+        auto const suffix = "." + std::to_string(i + 1);
+        if (!emit_until(point.statement_index)) {
+            return false;
         }
         if (point.scope_exit && (i == 0 || !plan.suspensions[i - 1].scope_exit) && !save_exit()) {
             return false;
@@ -3688,22 +3694,30 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        if (next == body.size()) {
-            // The continuation has synchronized this task. Let the final expression consume it.
+        if (next == body.size() || statement.expression.kind == syntax::ExpressionKind::binary) {
+            // The continuation has synchronized this task. Let expression lowering consume it.
             binding.result_source_type_name = point.awaited_task.source_type;
             binding.resumed_ready = true;
-            if (i + 1 < plan.suspensions.size() && !plan.suspensions[i + 1].scope_exit) {
+            bool const more_operands = i + 1 < plan.suspensions.size() &&
+                !plan.suspensions[i + 1].scope_exit &&
+                plan.suspensions[i + 1].statement_index == point.statement_index;
+            if (more_operands) {
                 // Only the frame-owned result survives the next operand's suspension.
                 emit_concurrency_handle_destroy(binding, resume);
             }
             state.task_bindings.emplace(point.awaited_task.name, std::move(binding));
+            if (!more_operands && next != body.size() &&
+                !lower_let_statement(statement, "i32", IntegerSignedness::signed_integer,
+                                     context, session, diagnostics, resume)) {
+                return false;
+            }
             continue;
         }
         auto const& name = statement.name;
         state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
         state.source_type_names.emplace(name, point.awaited_task.source_type);
     }
-    if (!plan.suspensions.back().scope_exit && !save_exit()) {
+    if (!plan.suspensions.back().scope_exit && (!emit_until(body.size() - 1) || !save_exit())) {
         return false;
     }
     resume << "  call void @" << complete.symbol_name << "(ptr %coro.done)\n  ret void\n}\n";

@@ -1,0 +1,16 @@
+package tests.arithmetic_let_resume
+
+async function main() -> Int32
+    let scale = 2 as Int32
+    let right = task
+        8 as Int32
+    let left = task
+        6 as Int32
+    let subtotal: Int32 = ((await left) + scale) * (await right)
+    let discount = task
+        22 as Int32
+    let total = subtotal - (await discount)
+    let barrier = task
+        unit
+    await barrier
+    total

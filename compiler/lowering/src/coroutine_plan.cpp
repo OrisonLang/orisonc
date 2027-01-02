@@ -123,7 +123,7 @@ auto plan_coroutine(
         std::vector<syntax::ExpressionSyntax const*> awaits;
         if (await) {
             awaits.push_back(&expression);
-        } else if (!binding && i + 1 == function.body_statements.size() && function.name == "main" &&
+        } else if ((binding || i + 1 == function.body_statements.size()) && function.name == "main" &&
                    expression.kind == ExpressionKind::binary) {
             // Only eager, side-effect-free arithmetic can be delayed until all awaits resume.
             std::vector<syntax::ExpressionSyntax const*> operands {&expression};
@@ -150,21 +150,27 @@ auto plan_coroutine(
             }
         }
         if (!awaits.empty()) {
+            if (binding && !await && !statement.annotated_type.name.empty() &&
+                statement.annotated_type.name != "Int32") {
+                return std::nullopt;
+            }
             for (auto const* operand : awaits) {
                 if (!operand->left || operand->left->kind != ExpressionKind::name) {
                     return std::nullopt;
                 }
                 auto task = std::ranges::find(pending, operand->left->text, &CoroutineBinding::name);
                 if (task == pending.end() || (binding && task->source_type == "Unit") ||
+                    (!await && task->source_type != "Int32") ||
                     (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
                     return std::nullopt;
                 }
                 auto awaited = *task;
                 pending.erase(task);
                 plan.suspensions.push_back({i, operand->line, awaited, values, pending});
-                if (binding) {
-                    values.push_back({statement.name, awaited.source_type});
-                }
+            }
+            if (binding) {
+                // The initializer has no value to spill between its own awaits.
+                values.push_back({statement.name, plan.suspensions.back().awaited_task.source_type});
             }
             continue;
         }
@@ -278,10 +284,8 @@ auto plan_async_main(
         return std::nullopt;
     }
     auto const& body = function.body_statements;
-    auto const& last = plan->suspensions.back();
-    if ((!last.scope_exit && last.statement_index + 2 < body.size()) ||
-        (body.back().kind != syntax::StatementKind::expression_statement &&
-         body.back().kind != syntax::StatementKind::return_statement)) {
+    if (body.back().kind != syntax::StatementKind::expression_statement &&
+        body.back().kind != syntax::StatementKind::return_statement) {
         return std::nullopt;
     }
     for (auto const& point : plan->suspensions) {
