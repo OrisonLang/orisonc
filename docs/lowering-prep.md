@@ -40,6 +40,9 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   all six comparisons. Tests check signed, unsigned and floating-point
   predicates, arithmetic operands, two awaits, Bool spills and recapture
   after a Unit await. Short-circuit expressions retain their existing path.
+- Async main now resumes Bool tasks in `let` initializers with `not`,
+  `==` and `!=`. The Boolean fixture checks two awaited operands, a literal,
+  a previous binding and recapture after a Unit await.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
   array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,

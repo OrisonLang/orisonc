@@ -1217,6 +1217,9 @@ auto inferred_expression_type(
     EmissionContext const& context,
     FunctionLoweringState const& state
 ) -> std::optional<LoweredType> {
+    if (expression.kind == syntax::ExpressionKind::boolean_literal) {
+        return LoweredType {.type = "i1", .signedness = IntegerSignedness::not_integer};
+    }
     if (expression.kind == syntax::ExpressionKind::name) {
         auto binding = state.immutable_bindings.find(expression.text);
         if (binding != state.immutable_bindings.end()) {

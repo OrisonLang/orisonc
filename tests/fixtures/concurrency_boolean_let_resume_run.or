@@ -1,0 +1,28 @@
+package tests.boolean_let_resume
+
+function check(inverted: Bool, same: Bool, different: Bool, nested: Bool) -> Int32
+    if inverted and same and different and not nested
+        return 42
+    1
+
+async function main() -> Int32
+    let initial = task
+        false
+    let inverted = not (await initial)
+    let left = task
+        true
+    let right = task
+        false
+    let same: Bool = (await left) == not (await right)
+    let other = task
+        false
+    let different = inverted != (await other)
+    let last = task
+        true
+    let nested: Bool = not ((await last) == true)
+    let barrier = task
+        unit
+    await barrier
+    let verify = task
+        check(inverted, same, different, nested)
+    await verify

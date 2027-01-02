@@ -3694,7 +3694,8 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        if (next == body.size() || statement.expression.kind == syntax::ExpressionKind::binary) {
+        if (next == body.size() || statement.expression.kind != syntax::ExpressionKind::unary ||
+            statement.expression.text != "await") {
             // The continuation has synchronized this task. Let expression lowering consume it.
             binding.result_source_type_name = point.awaited_task.source_type;
             binding.resumed_ready = true;

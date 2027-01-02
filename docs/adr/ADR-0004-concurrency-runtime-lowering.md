@@ -774,6 +774,11 @@ Bool for the binding, whether annotated or inferred. Only the last
 suspension of the statement introduces that binding. Later spills,
 reloads and captures use i1, not the awaited operand's storage type.
 
+For Bool operands, resume named tasks in source order before evaluating
+`not`, `==` or `!=` in an immutable initializer. Bool literals and earlier
+immutable Bool bindings need no suspension. Exclude `and` and `or` from
+this eager path: the left operand can skip the right operand.
+
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

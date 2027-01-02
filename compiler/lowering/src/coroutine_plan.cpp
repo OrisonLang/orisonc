@@ -124,35 +124,50 @@ auto plan_coroutine(
         bool const comparison = binding && expression.kind == ExpressionKind::binary &&
             (expression.text == "==" || expression.text == "!=" || expression.text == "<" ||
              expression.text == "<=" || expression.text == ">" || expression.text == ">=");
-        auto arithmetic_type = binding ? statement.annotated_type.name : std::string{"Int32"};
-        if (comparison) {
-            arithmetic_type.clear();
+        bool const negation = binding && expression.kind == ExpressionKind::unary && expression.text == "not";
+        bool const boolean_result = comparison || negation;
+        bool const allow_bool = negation || (comparison && (expression.text == "==" || expression.text == "!="));
+        bool requires_bool = negation;
+        bool arithmetic = false;
+        auto operand_type = binding ? statement.annotated_type.name : std::string{"Int32"};
+        if (boolean_result) {
+            operand_type.clear();
         }
         bool integer_literal = false;
         bool float_literal = false;
         if (await) {
             awaits.push_back(&expression);
         } else if ((binding || i + 1 == function.body_statements.size()) && function.name == "main" &&
-                   expression.kind == ExpressionKind::binary) {
+                   (expression.kind == ExpressionKind::binary || negation)) {
             // Only eager, side-effect-free operands can be delayed until all awaits resume.
             std::vector<syntax::ExpressionSyntax const*> operands {&expression};
             while (!operands.empty()) {
                 auto const* node = operands.back();
                 operands.pop_back();
                 if (node->kind == ExpressionKind::binary && node->left && node->right &&
-                    ((comparison && node == &expression) ||
-                     node->text == "+" || node->text == "-" || node->text == "*")) {
+                    ((comparison && node == &expression) || node->text == "+" || node->text == "-" ||
+                     node->text == "*" || (allow_bool && (node->text == "==" || node->text == "!=")))) {
+                    if (node->text == "+" || node->text == "-" || node->text == "*") {
+                        arithmetic = true;
+                    } else if (node != &expression) {
+                        requires_bool = true;
+                    }
                     operands.push_back(node->right.get());
                     operands.push_back(node->left.get());
+                } else if (allow_bool && node->kind == ExpressionKind::unary && node->text == "not" && node->left) {
+                    requires_bool = true;
+                    operands.push_back(node->left.get());
+                } else if (allow_bool && node->kind == ExpressionKind::boolean_literal) {
+                    requires_bool = true;
                 } else if (node->kind == ExpressionKind::unary && node->text == "await") {
                     awaits.push_back(node);
                 } else if (node->kind == ExpressionKind::name) {
                     auto local = std::ranges::find(values, node->text, &CoroutineBinding::name);
-                    if (local == values.end() || (!arithmetic_type.empty() && local->source_type != arithmetic_type)) {
+                    if (local == values.end() || (!operand_type.empty() && local->source_type != operand_type)) {
                         awaits.clear();
                         break;
                     }
-                    arithmetic_type = local->source_type;
+                    operand_type = local->source_type;
                     last_use[node->text] = i + 1;
                 } else if (node->kind == ExpressionKind::integer_literal) {
                     integer_literal = true;
@@ -165,7 +180,7 @@ auto plan_coroutine(
             }
         }
         if (!awaits.empty()) {
-            if (comparison && !statement.annotated_type.name.empty() && statement.annotated_type.name != "Bool") {
+            if (boolean_result && !statement.annotated_type.name.empty() && statement.annotated_type.name != "Bool") {
                 return std::nullopt;
             }
             for (auto const* operand : awaits) {
@@ -178,13 +193,15 @@ auto plan_coroutine(
                     return std::nullopt;
                 }
                 if (!await) {
-                    if (arithmetic_type.empty()) {
-                        arithmetic_type = task->source_type;
+                    if (operand_type.empty()) {
+                        operand_type = task->source_type;
                     }
-                    bool const floating = arithmetic_type == "Float32" || arithmetic_type == "Float64";
-                    bool const integer = integer_signedness_for(syntax::TypeSyntax{.name = arithmetic_type}) !=
+                    bool const boolean = allow_bool && !arithmetic && operand_type == "Bool";
+                    bool const floating = operand_type == "Float32" || operand_type == "Float64";
+                    bool const integer = integer_signedness_for(syntax::TypeSyntax{.name = operand_type}) !=
                                          IntegerSignedness::not_integer;
-                    if (task->source_type != arithmetic_type || (!integer && !floating) ||
+                    if (task->source_type != operand_type || (requires_bool && !boolean) ||
+                        (!integer && !floating && !boolean) ||
                         (integer_literal && !integer) || (float_literal && !floating)) {
                         return std::nullopt;
                     }
@@ -196,7 +213,7 @@ auto plan_coroutine(
             if (binding) {
                 // The initializer has no value to spill between its own awaits.
                 auto& last = plan.suspensions.back();
-                last.binding_source_type = comparison ? "Bool" : last.awaited_task.source_type;
+                last.binding_source_type = boolean_result ? "Bool" : last.awaited_task.source_type;
                 values.push_back({statement.name, last.binding_source_type});
             }
             continue;

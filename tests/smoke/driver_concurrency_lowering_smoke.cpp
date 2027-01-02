@@ -227,6 +227,20 @@ auto main(int argc, char** argv) -> int {
     auto comparison_run = run_program(app, comparison_let);
     assert(comparison_run.exit_code == 42 && comparison_run.stderr_text.empty());
 
+    auto boolean_let = unit_results_fixture.parent_path() / "concurrency_boolean_let_resume_run.or";
+    auto boolean_ir = run_emit_llvm(app, boolean_let);
+    assert_success_with_stdout_contains(boolean_ir, {
+        "xor i1 ",
+        "icmp eq i1 ",
+        "icmp ne i1 ",
+        "store i1 %inverted, ptr %coro.slot.",
+        "store i1 %nested, ptr %coro.slot.",
+        "%coro.status.7 = call i32 @__orison_task_register_continuation",
+    });
+    assert(boolean_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto boolean_run = run_program(app, boolean_let);
+    assert(boolean_run.exit_code == 42 && boolean_run.stderr_text.empty());
+
     auto trailing_let = smoke_temp_root / "trailing_let.or";
     write_fixture(trailing_let, "tests.trailing_let", {
         "async function main() -> Int32",
