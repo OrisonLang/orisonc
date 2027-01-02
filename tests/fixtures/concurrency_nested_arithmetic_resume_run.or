@@ -1,0 +1,13 @@
+package tests.nested_arithmetic_resume
+
+async function main() -> Int32
+    let scale = 2 as Int32
+    let third = task
+        5 as Int32
+    let unused = task
+        99 as Int32
+    let second = task
+        8 as Int32
+    let first = task
+        6 as Int32
+    return ((await first) + scale) * (await second) - ((await third) + 17)

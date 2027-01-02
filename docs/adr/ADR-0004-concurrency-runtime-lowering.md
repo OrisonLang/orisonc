@@ -750,14 +750,13 @@ Evaluate the return expression once before the first cleanup registration.
 For a final Int32 await, expose the synchronized task to expression lowering
 as ready. The usual await emitter loads the result and releases the handle
 without a second wait. This applies to implicit and explicit returns,
-including one addition, subtraction or multiplication with an integer
-literal or Int32 local on either side. Keep that local live through the
-suspension. For two distinct named Int32 tasks in the same operation,
-register the left await first, regardless of launch order. Release its
-handle before registering the right await. The first result remains in
-its dedicated frame slot. After both resumes, evaluate the expression
-once and release the remaining handle. Conditional evaluation and deeper
-expressions retain the existing fallback.
+including nested additions, subtractions and multiplications of named
+Int32 task results, integer literals and Int32 locals. Visit operands
+left to right, regardless of launch order. Keep referenced locals live
+through the last suspension. Release each intermediate handle before
+registering the next await; its result stays in a dedicated frame slot.
+After the last resume, lower the original expression once, preserving
+its grouping. Do not move waits across conditional or effectful operands.
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

@@ -178,6 +178,52 @@ auto main(int argc, char** argv) -> int {
         assert(two_run.exit_code == expected && two_run.stderr_text.empty());
     }
 
+    auto nested_arithmetic = unit_results_fixture.parent_path() / "concurrency_nested_arithmetic_resume_run.or";
+    auto nested_ir = run_emit_llvm(app, nested_arithmetic);
+    assert_success_with_stdout_contains(nested_ir, {
+        "store ptr %coro.task.4, ptr %coro.slot.1",
+        "store ptr %coro.task.3, ptr %coro.slot.7",
+        "store ptr %coro.task.1, ptr %coro.slot.3",
+        "%coro.pending.1 = load ptr, ptr %coro.slot.1",
+        "%coro.pending.2 = load ptr, ptr %coro.slot.7",
+        "%coro.pending.3 = load ptr, ptr %coro.slot.3",
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+    });
+    auto const& arithmetic_ir = nested_ir.stdout_text;
+    for (auto index : {1, 2, 3}) {
+        auto release = arithmetic_ir.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle." +
+                                          std::to_string(index) + ")");
+        assert(release < arithmetic_ir.find("%coro.pending." + std::to_string(index + 1) + " ="));
+    }
+    auto difference = arithmetic_ir.find(" = sub i32 ", arithmetic_ir.find("coro.ready.3:"));
+    auto exit_store = arithmetic_ir.find(", ptr %coro.exit.slot\n", difference);
+    assert(difference < exit_store && exit_store < arithmetic_ir.find("%coro.pending.4 ="));
+    assert(arithmetic_ir.find("call void @__orison_task_await") == std::string::npos);
+    auto nested_run = run_program(app, nested_arithmetic);
+    assert(nested_run.exit_code == 42 && nested_run.stderr_text.empty());
+
+    auto four_awaits = smoke_temp_root / "four_awaits.or";
+    write_fixture(four_awaits, "tests.four_awaits", {
+        "async function main() -> Int32",
+        "    let a = task",
+        "        10 as Int32",
+        "    let b = task",
+        "        4 as Int32",
+        "    let c = task",
+        "        5 as Int32",
+        "    let d = task",
+        "        2 as Int32",
+        "    ((await a) - (await b)) * ((await c) + (await d))",
+    });
+    auto four_ir = run_emit_llvm(app, four_awaits);
+    assert_success_with_stdout_contains(four_ir, {
+        "%coro.status.4 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.4)",
+    });
+    assert(four_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto four_run = run_program(app, four_awaits);
+    assert(four_run.exit_code == 42 && four_run.stderr_text.empty());
+
     for (auto const* filename : {"concurrency_final_await_resume_run.or", "concurrency_return_await_resume_run.or",
                                  "concurrency_composed_final_resume_run.or", "concurrency_two_await_resume_run.or"}) {
         auto final_fixture = unit_results_fixture.parent_path() / filename;

@@ -27,9 +27,10 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Both `await name` and `return await name` can supply the exit code from
   a named Int32 task at the end of async main. Tests cover each form alone
   and after a prior await with an unrelated task left for implicit cleanup.
-- Final Int32 arithmetic supports `+`, `-` or `*` with two named awaits
-  or one await and a literal or Int32 local. Tests cover left-to-right
-  registration, reversed launch order, a live local and implicit cleanup.
+- Final Int32 arithmetic supports nested `+`, `-` and `*` with distinct
+  named awaits, literals and Int32 locals. Three- and four-await tests
+  cover grouping, left-to-right registration, reversed launch order,
+  a live local and implicit cleanup.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
   array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,

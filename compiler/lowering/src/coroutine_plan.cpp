@@ -120,37 +120,37 @@ auto plan_coroutine(
             continue;
         }
 
-        auto const* awaited_expression = await ? &expression : nullptr;
-        auto const* second_await = static_cast<syntax::ExpressionSyntax const*>(nullptr);
-        if (!binding && i + 1 == function.body_statements.size() && function.name == "main" &&
-            expression.kind == ExpressionKind::binary && expression.left && expression.right &&
-            (expression.text == "+" || expression.text == "-" || expression.text == "*")) {
-            auto const* operand = expression.left.get();
-            auto const* other = expression.right.get();
-            if (operand->kind != ExpressionKind::unary || operand->text != "await") {
-                std::swap(operand, other);
-            }
-            if (operand->kind == ExpressionKind::unary && operand->text == "await") {
-                if (other->kind == ExpressionKind::unary && other->text == "await") {
-                    second_await = other;
-                } else if (other->kind == ExpressionKind::name) {
-                    auto local = std::ranges::find(values, other->text, &CoroutineBinding::name);
+        std::vector<syntax::ExpressionSyntax const*> awaits;
+        if (await) {
+            awaits.push_back(&expression);
+        } else if (!binding && i + 1 == function.body_statements.size() && function.name == "main" &&
+                   expression.kind == ExpressionKind::binary) {
+            // Only eager, side-effect-free arithmetic can be delayed until all awaits resume.
+            std::vector<syntax::ExpressionSyntax const*> operands {&expression};
+            while (!operands.empty()) {
+                auto const* node = operands.back();
+                operands.pop_back();
+                if (node->kind == ExpressionKind::binary && node->left && node->right &&
+                    (node->text == "+" || node->text == "-" || node->text == "*")) {
+                    operands.push_back(node->right.get());
+                    operands.push_back(node->left.get());
+                } else if (node->kind == ExpressionKind::unary && node->text == "await") {
+                    awaits.push_back(node);
+                } else if (node->kind == ExpressionKind::name) {
+                    auto local = std::ranges::find(values, node->text, &CoroutineBinding::name);
                     if (local == values.end() || local->source_type != "Int32") {
-                        return std::nullopt;
+                        awaits.clear();
+                        break;
                     }
-                    // The arithmetic reads this local after the final suspension.
-                    last_use[other->text] = i + 1;
-                } else if (other->kind != ExpressionKind::integer_literal) {
-                    return std::nullopt;
-                }
-                awaited_expression = operand;
-            }
-        }
-        if (awaited_expression) {
-            for (auto const* operand : {awaited_expression, second_await}) {
-                if (!operand) {
+                    last_use[node->text] = i + 1;
+                } else if (node->kind != ExpressionKind::integer_literal) {
+                    awaits.clear();
                     break;
                 }
+            }
+        }
+        if (!awaits.empty()) {
+            for (auto const* operand : awaits) {
                 if (!operand->left || operand->left->kind != ExpressionKind::name) {
                     return std::nullopt;
                 }
