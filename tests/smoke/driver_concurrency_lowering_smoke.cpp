@@ -209,6 +209,24 @@ auto main(int argc, char** argv) -> int {
     auto numeric_run = run_program(app, numeric_let);
     assert(numeric_run.exit_code == 42 && numeric_run.stderr_text.empty());
 
+    auto comparison_let = unit_results_fixture.parent_path() / "concurrency_comparison_let_resume_run.or";
+    auto comparison_ir = run_emit_llvm(app, comparison_let);
+    assert_success_with_stdout_contains(comparison_ir, {
+        "icmp slt i8 ",
+        "icmp ugt i8 ",
+        "fcmp oeq float ",
+        "fcmp ole double ",
+        "fcmp une double ",
+        "icmp uge i16 7, ",
+        "store i1 %negative, ptr %coro.slot.",
+        "store i1 %equal, ptr %coro.slot.",
+        "store i1 %coro.live.",
+        "%coro.status.9 = call i32 @__orison_task_register_continuation",
+    });
+    assert(comparison_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto comparison_run = run_program(app, comparison_let);
+    assert(comparison_run.exit_code == 42 && comparison_run.stderr_text.empty());
+
     auto trailing_let = smoke_temp_root / "trailing_let.or";
     write_fixture(trailing_let, "tests.trailing_let", {
         "async function main() -> Int32",

@@ -768,6 +768,12 @@ after the last operand resumes, then lower the initializer once using
 ordinary let lowering. Emit any remaining local bindings before the exit
 expression, even when no further task needs synchronization.
 
+An immutable initializer may compare two numeric expressions under the
+same operand rules. Use the common numeric type for the comparison and
+Bool for the binding, whether annotated or inferred. Only the last
+suspension of the statement introduces that binding. Later spills,
+reloads and captures use i1, not the awaited operand's storage type.
+
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

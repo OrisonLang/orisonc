@@ -121,20 +121,27 @@ auto plan_coroutine(
         }
 
         std::vector<syntax::ExpressionSyntax const*> awaits;
+        bool const comparison = binding && expression.kind == ExpressionKind::binary &&
+            (expression.text == "==" || expression.text == "!=" || expression.text == "<" ||
+             expression.text == "<=" || expression.text == ">" || expression.text == ">=");
         auto arithmetic_type = binding ? statement.annotated_type.name : std::string{"Int32"};
+        if (comparison) {
+            arithmetic_type.clear();
+        }
         bool integer_literal = false;
         bool float_literal = false;
         if (await) {
             awaits.push_back(&expression);
         } else if ((binding || i + 1 == function.body_statements.size()) && function.name == "main" &&
                    expression.kind == ExpressionKind::binary) {
-            // Only eager, side-effect-free arithmetic can be delayed until all awaits resume.
+            // Only eager, side-effect-free operands can be delayed until all awaits resume.
             std::vector<syntax::ExpressionSyntax const*> operands {&expression};
             while (!operands.empty()) {
                 auto const* node = operands.back();
                 operands.pop_back();
                 if (node->kind == ExpressionKind::binary && node->left && node->right &&
-                    (node->text == "+" || node->text == "-" || node->text == "*")) {
+                    ((comparison && node == &expression) ||
+                     node->text == "+" || node->text == "-" || node->text == "*")) {
                     operands.push_back(node->right.get());
                     operands.push_back(node->left.get());
                 } else if (node->kind == ExpressionKind::unary && node->text == "await") {
@@ -158,6 +165,9 @@ auto plan_coroutine(
             }
         }
         if (!awaits.empty()) {
+            if (comparison && !statement.annotated_type.name.empty() && statement.annotated_type.name != "Bool") {
+                return std::nullopt;
+            }
             for (auto const* operand : awaits) {
                 if (!operand->left || operand->left->kind != ExpressionKind::name) {
                     return std::nullopt;
@@ -185,7 +195,9 @@ auto plan_coroutine(
             }
             if (binding) {
                 // The initializer has no value to spill between its own awaits.
-                values.push_back({statement.name, plan.suspensions.back().awaited_task.source_type});
+                auto& last = plan.suspensions.back();
+                last.binding_source_type = comparison ? "Bool" : last.awaited_task.source_type;
+                values.push_back({statement.name, last.binding_source_type});
             }
             continue;
         }

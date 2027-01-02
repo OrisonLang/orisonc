@@ -1,0 +1,35 @@
+package tests.comparison_let_resume
+
+function check(negative: Bool, high: Bool, equal: Bool, less: Bool, different: Bool, enough: Bool) -> Int32
+    if negative and high and equal and not less and different and enough
+        return 42
+    1
+
+async function main() -> Int32
+    let small = task
+        3 as Int8
+    let negative: Bool = ((await small) - 5) < 0
+    let large = task
+        200 as UInt8
+    let high = (await large) > 100
+    let left = task
+        1.5 as Float32
+    let right = task
+        1.5 as Float32
+    let equal = (await left) == (await right)
+    let limit = 2.0 as Float64
+    let wide = task
+        3.5 as Float64
+    let less: Bool = (await wide) <= limit
+    let fraction = task
+        0.5 as Float64
+    let different = (await fraction) != 1.0
+    let count = task
+        7 as UInt16
+    let enough = 7 >= (await count)
+    let barrier = task
+        unit
+    await barrier
+    let verify = task
+        check(negative, high, equal, less, different, enough)
+    await verify

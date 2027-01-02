@@ -36,6 +36,10 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   including size types, Float32 and Float64. Runtime tests check signed and
   unsigned widening, floating-point recapture, chained initializers and
   ordinary bindings after the last suspension.
+- Numeric comparisons in typed and inferred Bool initializers support
+  all six comparisons. Tests check signed, unsigned and floating-point
+  predicates, arithmetic operands, two awaits, Bool spills and recapture
+  after a Unit await. Short-circuit expressions retain their existing path.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
   array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,

@@ -3707,11 +3707,12 @@ auto emit_async_main(
             }
             state.task_bindings.emplace(point.awaited_task.name, std::move(binding));
             if (!more_operands && next != body.size()) {
-                auto const& type = tasks.at(point.awaited_task.name).result_type;
-                if (!lower_let_statement(statement, type.type, type.signedness, context, session, diagnostics, resume)) {
+                auto type = lowered_type_for_source_type_name(point.binding_source_type, context.lowering);
+                if (!type || !lower_let_statement(statement, type->type, type->signedness,
+                                                  context, session, diagnostics, resume)) {
                     return false;
                 }
-                state.source_type_names[statement.name] = point.awaited_task.source_type;
+                state.source_type_names[statement.name] = point.binding_source_type;
             }
             continue;
         }

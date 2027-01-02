@@ -3400,9 +3400,9 @@ auto has_runtime_fixed_array_index_read(
 
     if (coroutine) {
         for (auto const& point : coroutine->suspensions) {
-            if (!point.scope_exit && point.awaited_task.source_type != "Unit") {
+            if (!point.binding_source_type.empty()) {
                 auto const& binding = function.body_statements[point.statement_index];
-                state.source_type_names[binding.name] = point.awaited_task.source_type;
+                state.source_type_names[binding.name] = point.binding_source_type;
             }
         }
     }
