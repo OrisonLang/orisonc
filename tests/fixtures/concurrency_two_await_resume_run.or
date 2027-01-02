@@ -1,0 +1,10 @@
+package tests.two_await_resume
+
+async function main() -> Int32
+    let right = task
+        8 as Int32
+    let unused = task
+        99 as Int32
+    let left = task
+        50 as Int32
+    return (await left) - (await right)

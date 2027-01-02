@@ -121,6 +121,7 @@ auto plan_coroutine(
         }
 
         auto const* awaited_expression = await ? &expression : nullptr;
+        auto const* second_await = static_cast<syntax::ExpressionSyntax const*>(nullptr);
         if (!binding && i + 1 == function.body_statements.size() && function.name == "main" &&
             expression.kind == ExpressionKind::binary && expression.left && expression.right &&
             (expression.text == "+" || expression.text == "-" || expression.text == "*")) {
@@ -130,7 +131,9 @@ auto plan_coroutine(
                 std::swap(operand, other);
             }
             if (operand->kind == ExpressionKind::unary && operand->text == "await") {
-                if (other->kind == ExpressionKind::name) {
+                if (other->kind == ExpressionKind::unary && other->text == "await") {
+                    second_await = other;
+                } else if (other->kind == ExpressionKind::name) {
                     auto local = std::ranges::find(values, other->text, &CoroutineBinding::name);
                     if (local == values.end() || local->source_type != "Int32") {
                         return std::nullopt;
@@ -144,19 +147,24 @@ auto plan_coroutine(
             }
         }
         if (awaited_expression) {
-            if (!awaited_expression->left || awaited_expression->left->kind != ExpressionKind::name) {
-                return std::nullopt;
-            }
-            auto task = std::ranges::find(pending, awaited_expression->left->text, &CoroutineBinding::name);
-            if (task == pending.end() || (binding && task->source_type == "Unit") ||
-                (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
-                return std::nullopt;
-            }
-            auto awaited = *task;
-            pending.erase(task);
-            plan.suspensions.push_back({i, expression.line, awaited, values, pending});
-            if (binding) {
-                values.push_back({statement.name, awaited.source_type});
+            for (auto const* operand : {awaited_expression, second_await}) {
+                if (!operand) {
+                    break;
+                }
+                if (!operand->left || operand->left->kind != ExpressionKind::name) {
+                    return std::nullopt;
+                }
+                auto task = std::ranges::find(pending, operand->left->text, &CoroutineBinding::name);
+                if (task == pending.end() || (binding && task->source_type == "Unit") ||
+                    (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
+                    return std::nullopt;
+                }
+                auto awaited = *task;
+                pending.erase(task);
+                plan.suspensions.push_back({i, operand->line, awaited, values, pending});
+                if (binding) {
+                    values.push_back({statement.name, awaited.source_type});
+                }
             }
             continue;
         }

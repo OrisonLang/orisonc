@@ -269,7 +269,9 @@ auto emit_concurrency_result_load_and_destroy(
     auto result_name = next_llvm_temporary_name(state.next_temporary_index);
     output << "  " << result_name << " = load " << binding.result_type.type
            << ", ptr " << binding.result_storage << "\n";
-    emit_concurrency_handle_destroy(binding, output);
+    if (!binding.handle_destroyed) {
+        emit_concurrency_handle_destroy(binding, output);
+    }
     return LoweredExpression {
         .type = binding.result_type.type,
         .value = std::move(result_name),

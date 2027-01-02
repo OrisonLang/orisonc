@@ -150,25 +150,36 @@ auto main(int argc, char** argv) -> int {
         assert(composed_run.exit_code == expected && composed_run.stderr_text.empty());
     }
 
-    auto two_awaits = smoke_temp_root / "two_awaits.or";
-    write_fixture(two_awaits, "tests.two_awaits", {
-        "async function main() -> Int32",
-        "    let first = task",
-        "        20 as Int32",
-        "    let second = task",
-        "        22 as Int32",
-        "    (await first) + (await second)",
-    });
-    auto two_ir = run_emit_llvm(app, two_awaits);
-    assert_success_with_stdout_contains(two_ir, {
-        "call void @__orison_task_await(ptr %first)",
-        "call void @__orison_task_await(ptr %second)",
-    });
-    auto two_run = run_program(app, two_awaits);
-    assert(two_run.exit_code == 42 && two_run.stderr_text.empty());
+    for (auto [expression, expected] : {std::pair{"(await first) + (await second)", 13},
+                                        std::pair{"(await first) * (await second)", 42}}) {
+        auto two_awaits = smoke_temp_root / "two_awaits.or";
+        write_fixture(two_awaits, "tests.two_awaits", {
+            "async function main() -> Int32",
+            "    let first = task",
+            "        6 as Int32",
+            "    let second = task",
+            "        7 as Int32",
+            std::string("    ") + expression,
+        });
+        auto two_ir = run_emit_llvm(app, two_awaits);
+        assert_success_with_stdout_contains(two_ir, {
+            "%coro.status.1 = call i32 @__orison_task_register_continuation",
+            "%coro.status.2 = call i32 @__orison_task_register_continuation",
+        });
+        auto const& text = two_ir.stdout_text;
+        auto left_release = text.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)");
+        auto right_wait = text.find("%coro.status.2 =");
+        auto right_release = text.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle.2)");
+        assert(text.find("coro.ready.1:") < left_release && left_release < right_wait);
+        assert(right_wait < right_release && right_release < text.find("call void @__orison_async_main_complete"));
+        assert(text.find("call void @__orison_concurrency_handle_destroy(ptr null)") == std::string::npos);
+        assert(text.find("call void @__orison_task_await") == std::string::npos);
+        auto two_run = run_program(app, two_awaits);
+        assert(two_run.exit_code == expected && two_run.stderr_text.empty());
+    }
 
     for (auto const* filename : {"concurrency_final_await_resume_run.or", "concurrency_return_await_resume_run.or",
-                                 "concurrency_composed_final_resume_run.or"}) {
+                                 "concurrency_composed_final_resume_run.or", "concurrency_two_await_resume_run.or"}) {
         auto final_fixture = unit_results_fixture.parent_path() / filename;
         auto final_ir = run_emit_llvm(app, final_fixture);
         assert_success_with_stdout_contains(final_ir, {

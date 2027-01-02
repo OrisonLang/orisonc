@@ -3682,7 +3682,8 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        auto const& statement = body[next++];
+        auto const& statement = body[point.statement_index];
+        next = point.statement_index + 1;
         if (binding.result_type.type == "void") {
             emit_concurrency_handle_destroy(binding, resume);
             continue;
@@ -3691,6 +3692,10 @@ auto emit_async_main(
             // The continuation has synchronized this task. Let the final expression consume it.
             binding.result_source_type_name = point.awaited_task.source_type;
             binding.resumed_ready = true;
+            if (i + 1 < plan.suspensions.size() && !plan.suspensions[i + 1].scope_exit) {
+                // Only the frame-owned result survives the next operand's suspension.
+                emit_concurrency_handle_destroy(binding, resume);
+            }
             state.task_bindings.emplace(point.awaited_task.name, std::move(binding));
             continue;
         }

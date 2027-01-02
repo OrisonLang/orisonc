@@ -752,8 +752,12 @@ as ready. The usual await emitter loads the result and releases the handle
 without a second wait. This applies to implicit and explicit returns,
 including one addition, subtraction or multiplication with an integer
 literal or Int32 local on either side. Keep that local live through the
-suspension. Leave multiple awaits and conditional evaluation to the
-existing fallback.
+suspension. For two distinct named Int32 tasks in the same operation,
+register the left await first, regardless of launch order. Release its
+handle before registering the right await. The first result remains in
+its dedicated frame slot. After both resumes, evaluate the expression
+once and release the remaining handle. Conditional evaluation and deeper
+expressions retain the existing fallback.
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 
