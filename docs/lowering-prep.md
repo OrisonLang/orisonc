@@ -31,9 +31,11 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
   named awaits, literals and Int32 locals. Three- and four-await tests
   cover grouping, left-to-right registration, reversed launch order,
   a live local and implicit cleanup.
-- Typed and inferred Int32 arithmetic `let` initializers use the same
-  continuations. Tests cover chained initializers, a result live across a
-  Unit await and ordinary bindings after the last suspension.
+- Typed and inferred arithmetic `let` initializers use continuations for
+  matching numeric types. IR tests cover Byte, signed and unsigned integers
+  including size types, Float32 and Float64. Runtime tests check signed and
+  unsigned widening, floating-point recapture, chained initializers and
+  ordinary bindings after the last suspension.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
   array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,

@@ -3706,10 +3706,12 @@ auto emit_async_main(
                 emit_concurrency_handle_destroy(binding, resume);
             }
             state.task_bindings.emplace(point.awaited_task.name, std::move(binding));
-            if (!more_operands && next != body.size() &&
-                !lower_let_statement(statement, "i32", IntegerSignedness::signed_integer,
-                                     context, session, diagnostics, resume)) {
-                return false;
+            if (!more_operands && next != body.size()) {
+                auto const& type = tasks.at(point.awaited_task.name).result_type;
+                if (!lower_let_statement(statement, type.type, type.signedness, context, session, diagnostics, resume)) {
+                    return false;
+                }
+                state.source_type_names[statement.name] = point.awaited_task.source_type;
             }
             continue;
         }

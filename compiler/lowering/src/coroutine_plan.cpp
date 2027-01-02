@@ -121,6 +121,9 @@ auto plan_coroutine(
         }
 
         std::vector<syntax::ExpressionSyntax const*> awaits;
+        auto arithmetic_type = binding ? statement.annotated_type.name : std::string{"Int32"};
+        bool integer_literal = false;
+        bool float_literal = false;
         if (await) {
             awaits.push_back(&expression);
         } else if ((binding || i + 1 == function.body_statements.size()) && function.name == "main" &&
@@ -138,31 +141,43 @@ auto plan_coroutine(
                     awaits.push_back(node);
                 } else if (node->kind == ExpressionKind::name) {
                     auto local = std::ranges::find(values, node->text, &CoroutineBinding::name);
-                    if (local == values.end() || local->source_type != "Int32") {
+                    if (local == values.end() || (!arithmetic_type.empty() && local->source_type != arithmetic_type)) {
                         awaits.clear();
                         break;
                     }
+                    arithmetic_type = local->source_type;
                     last_use[node->text] = i + 1;
-                } else if (node->kind != ExpressionKind::integer_literal) {
+                } else if (node->kind == ExpressionKind::integer_literal) {
+                    integer_literal = true;
+                } else if (node->kind == ExpressionKind::float_literal) {
+                    float_literal = true;
+                } else {
                     awaits.clear();
                     break;
                 }
             }
         }
         if (!awaits.empty()) {
-            if (binding && !await && !statement.annotated_type.name.empty() &&
-                statement.annotated_type.name != "Int32") {
-                return std::nullopt;
-            }
             for (auto const* operand : awaits) {
                 if (!operand->left || operand->left->kind != ExpressionKind::name) {
                     return std::nullopt;
                 }
                 auto task = std::ranges::find(pending, operand->left->text, &CoroutineBinding::name);
                 if (task == pending.end() || (binding && task->source_type == "Unit") ||
-                    (!await && task->source_type != "Int32") ||
                     (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
                     return std::nullopt;
+                }
+                if (!await) {
+                    if (arithmetic_type.empty()) {
+                        arithmetic_type = task->source_type;
+                    }
+                    bool const floating = arithmetic_type == "Float32" || arithmetic_type == "Float64";
+                    bool const integer = integer_signedness_for(syntax::TypeSyntax{.name = arithmetic_type}) !=
+                                         IntegerSignedness::not_integer;
+                    if (task->source_type != arithmetic_type || (!integer && !floating) ||
+                        (integer_literal && !integer) || (float_literal && !floating)) {
+                        return std::nullopt;
+                    }
                 }
                 auto awaited = *task;
                 pending.erase(task);

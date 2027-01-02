@@ -195,6 +195,20 @@ auto main(int argc, char** argv) -> int {
     auto let_run = run_program(app, arithmetic_let);
     assert(let_run.exit_code == 42 && let_run.stderr_text.empty());
 
+    auto numeric_let = unit_results_fixture.parent_path() / "concurrency_numeric_let_resume_run.or";
+    auto numeric_ir = run_emit_llvm(app, numeric_let);
+    assert_success_with_stdout_contains(numeric_ir, {
+        "fadd float ",
+        "fmul float ",
+        "fadd double ",
+        "%coro.status.7 = call i32 @__orison_task_register_continuation",
+        "sext i8 %coro.live.",
+        "zext i8 %coro.live.",
+    });
+    assert(numeric_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto numeric_run = run_program(app, numeric_let);
+    assert(numeric_run.exit_code == 42 && numeric_run.stderr_text.empty());
+
     auto trailing_let = smoke_temp_root / "trailing_let.or";
     write_fixture(trailing_let, "tests.trailing_let", {
         "async function main() -> Int32",
@@ -547,6 +561,30 @@ auto main(int argc, char** argv) -> int {
         assert(ir.stdout_text.find("load " + std::string(llvm_type) + ", ptr %coro.slot.4") == std::string::npos);
         auto run = run_program(app, fixture);
         assert(run.exit_code == 0 && run.stderr_text.empty());
+    }
+
+    for (auto [source_type, llvm_type] : scalar_cases) {
+        if (source_type == "Bool" || source_type == "Address") {
+            continue;
+        }
+        auto type = std::string(source_type);
+        auto fixture = smoke_temp_root / ("arithmetic_" + type + ".or");
+        bool const floating = source_type.starts_with("Float");
+        write_fixture(fixture, "tests.arithmetic_resume", {
+            "async function main() -> Int32",
+            "    let pending = task",
+            (floating ? "        1.5 as " : "        3 as ") + type,
+            floating ? "    let result = (await pending) * 2.0" : "    let result = (await pending) * 2",
+            "    let unused = task",
+            "        result",
+            "    0 as Int32",
+        });
+        auto ir = run_emit_llvm(app, fixture);
+        assert_success_with_stdout_contains(ir, {
+            (floating ? "fmul " : "mul ") + std::string(llvm_type) + " ",
+            "%coro.status.2 = call i32 @__orison_task_register_continuation",
+        });
+        assert(ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
     }
 
     auto no_capture = smoke_temp_root / "scalar_resume_no_capture.or";

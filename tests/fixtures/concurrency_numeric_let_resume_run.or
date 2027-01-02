@@ -1,0 +1,30 @@
+package tests.numeric_let_resume
+
+function check(scaled: Float32, amount: Float64) -> Int32
+    if scaled == 4.0 as Float32 and amount == 4.0 as Float64
+        return 0
+    1
+
+async function main() -> Int32
+    let small = task
+        3 as Int8
+    let signed_value: Int8 = (await small) - 5
+    let high = task
+        200 as UInt8
+    let unsigned_value = (await high) + 1
+    let factor = 2.0 as Float32
+    let fraction = task
+        1.5 as Float32
+    let increment = task
+        0.5 as Float32
+    let scaled: Float32 = ((await fraction) + (await increment)) * factor
+    let wide = task
+        3.5 as Float64
+    let amount = (await wide) + 0.5
+    let barrier = task
+        unit
+    await barrier
+    let verify = task
+        check(scaled, amount)
+    let mismatch = await verify
+    (signed_value as Int32) + (unsigned_value as Int32) + mismatch - 157 as Int32
