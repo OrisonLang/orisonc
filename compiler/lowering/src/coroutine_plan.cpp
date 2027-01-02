@@ -79,6 +79,7 @@ auto plan_coroutine(
 
     std::vector<CoroutineBinding> values;
     std::vector<CoroutineBinding> pending;
+    std::unordered_set<std::string> conditional_tasks;
     std::unordered_map<std::string, std::size_t> last_use;
     for (auto const& parameter : function.parameters) {
         if (!scalar(parameter.type.name) || !parameter.type.generic_arguments.empty()) {
@@ -125,8 +126,12 @@ auto plan_coroutine(
             (expression.text == "==" || expression.text == "!=" || expression.text == "<" ||
              expression.text == "<=" || expression.text == ">" || expression.text == ">=");
         bool const negation = binding && expression.kind == ExpressionKind::unary && expression.text == "not";
-        bool const boolean_result = comparison || negation;
-        bool const allow_bool = negation || (comparison && (expression.text == "==" || expression.text == "!="));
+        bool const conditional = binding && function.name == "main" && expression.kind == ExpressionKind::binary &&
+            (expression.text == "and" || expression.text == "or") &&
+            expression.left && expression.left->kind == ExpressionKind::name &&
+            expression.right && expression.right->kind == ExpressionKind::unary && expression.right->text == "await";
+        bool const boolean_result = comparison || negation || conditional;
+        bool const allow_bool = conditional || negation || (comparison && (expression.text == "==" || expression.text == "!="));
         bool requires_bool = negation;
         bool arithmetic = false;
         auto operand_type = binding ? statement.annotated_type.name : std::string{"Int32"};
@@ -137,6 +142,14 @@ auto plan_coroutine(
         bool float_literal = false;
         if (await) {
             awaits.push_back(&expression);
+        } else if (conditional) {
+            auto left = std::ranges::find(values, expression.left->text, &CoroutineBinding::name);
+            if (left == values.end() || left->source_type != "Bool") {
+                return std::nullopt;
+            }
+            last_use[left->name] = i;
+            operand_type = "Bool";
+            awaits.push_back(expression.right.get());
         } else if ((binding || i + 1 == function.body_statements.size()) && function.name == "main" &&
                    (expression.kind == ExpressionKind::binary || negation)) {
             // Only eager, side-effect-free operands can be delayed until all awaits resume.
@@ -188,7 +201,8 @@ auto plan_coroutine(
                     return std::nullopt;
                 }
                 auto task = std::ranges::find(pending, operand->left->text, &CoroutineBinding::name);
-                if (task == pending.end() || (binding && task->source_type == "Unit") ||
+                if (task == pending.end() || conditional_tasks.contains(task->name) ||
+                    (binding && task->source_type == "Unit") ||
                     (!binding && i + 1 < function.body_statements.size() && task->source_type != "Unit")) {
                     return std::nullopt;
                 }
@@ -207,8 +221,18 @@ auto plan_coroutine(
                     }
                 }
                 auto awaited = *task;
-                pending.erase(task);
+                if (conditional) {
+                    // Keep the skipped handle in launch order for scope exit.
+                    conditional_tasks.insert(task->name);
+                } else {
+                    pending.erase(task);
+                }
                 plan.suspensions.push_back({i, operand->line, awaited, values, pending});
+                if (conditional) {
+                    auto& point = plan.suspensions.back();
+                    point.conditional = true;
+                    point.other_pending_tasks.erase(point.other_pending_tasks.begin() + (task - pending.begin()));
+                }
             }
             if (binding) {
                 // The initializer has no value to spill between its own awaits.
@@ -310,6 +334,7 @@ auto plan_coroutine(
             .awaited_task = pending[i],
             .other_pending_tasks = {pending.begin() + i + 1, pending.end()},
             .scope_exit = true,
+            .conditional = conditional_tasks.contains(pending[i].name),
         });
     }
     return plan;

@@ -241,6 +241,24 @@ auto main(int argc, char** argv) -> int {
     auto boolean_run = run_program(app, boolean_let);
     assert(boolean_run.exit_code == 42 && boolean_run.stderr_text.empty());
 
+    auto logical_let = unit_results_fixture.parent_path() / "concurrency_short_circuit_let_resume_run.or";
+    auto logical_ir = run_emit_llvm(app, logical_let);
+    assert_success_with_stdout_contains(logical_ir, {
+        "label %coro.register.3, label %coro.skip.3",
+        "label %coro.skip.5, label %coro.register.5",
+        "%coro.bool.3 = phi i1 [ false, %coro.skip.3 ]",
+        "%coro.bool.5 = phi i1 [ true, %coro.skip.5 ]",
+        "store i1 %coro.bool.3, ptr %coro.slot.",
+        "store ptr null, ptr %coro.slot.",
+        "%coro.consumed.8 = icmp eq ptr %coro.pending.8, null",
+        "br i1 %coro.consumed.8, label %coro.merge.8, label %coro.register.8",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.8)",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.10)",
+    });
+    assert(logical_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto logical_run = run_program(app, logical_let);
+    assert(logical_run.exit_code == 42 && logical_run.stderr_text.empty());
+
     auto trailing_let = smoke_temp_root / "trailing_let.or";
     write_fixture(trailing_let, "tests.trailing_let", {
         "async function main() -> Int32",

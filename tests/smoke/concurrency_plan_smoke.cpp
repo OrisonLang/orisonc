@@ -827,6 +827,32 @@ int main() {
     assert(!layout_coroutine_frame(*unit_plan, {{"work", *work}}, records));
     checked.concurrency_expressions.clear();
     assert(!plan_coroutine(parsed.module.functions[0], checked, resume_context.lowering));
+    {
+        auto output = std::ofstream(path);
+        output << "package demo.conditional\n"
+                  "async function main() -> Int32\n"
+                  "    let enabled: Bool = false\n"
+                  "    let earlier = task\n"
+                  "        unit\n"
+                  "    let pending = task\n"
+                  "        true\n"
+                  "    let result = enabled and (await pending)\n"
+                  "    0 as Int32\n";
+    }
+    auto logical_source = orison::source::SourceFile::read(path);
+    assert(logical_source);
+    auto logical = parser.parse(*logical_source);
+    assert(!logical.diagnostics.has_errors());
+    auto analysis = orison::semantics::ModuleSemanticAnalyzer {}.analyze(logical.module);
+    assert(!analysis.has_errors());
+    auto conditional = orison::lowering::plan_async_main(
+        logical.module.functions.front(), analysis, orison::lowering::build_lowering_context(logical.module, diagnostics));
+    assert(conditional && conditional->suspensions.size() == 3);
+    auto const& points = conditional->suspensions;
+    assert(points[0].conditional && !points[0].scope_exit && points[0].awaited_task.name == "pending");
+    assert(points[0].other_pending_tasks.size() == 1 && points[0].other_pending_tasks.front().name == "earlier");
+    assert(points[1].scope_exit && !points[1].conditional && points[1].awaited_task.name == "earlier");
+    assert(points[2].scope_exit && points[2].conditional && points[2].awaited_task.name == "pending");
     std::filesystem::remove_all(smoke_temp_root);
     return 0;
 }

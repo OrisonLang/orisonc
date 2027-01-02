@@ -26,6 +26,7 @@ struct CoroutineSuspensionPoint {
     std::vector<CoroutineBinding> other_pending_tasks;
     bool scope_exit = false;
     std::string binding_source_type;
+    bool conditional = false;
 };
 
 struct CoroutinePlan {

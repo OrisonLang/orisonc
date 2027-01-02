@@ -3654,15 +3654,49 @@ auto emit_async_main(
             }
             resume << "  store " << field.llvm_type << " " << value->second.value << ", ptr " << slot(index) << "\n";
         }
+        auto const& statement = body[point.statement_index];
+        bool const conjunction = statement.expression.text == "and";
+        resume << "  %coro.pending" << suffix << " = load ptr, ptr " << storage.handle << "\n";
+        if (point.conditional) {
+            if (point.scope_exit) {
+                resume << "  %coro.consumed" << suffix << " = icmp eq ptr %coro.pending" << suffix << ", null\n"
+                       << "  br i1 %coro.consumed" << suffix << ", label %coro.merge" << suffix
+                       << ", label %coro.register" << suffix << "\n";
+            } else {
+                auto const& left = state.immutable_bindings.at(statement.expression.left->text);
+                resume << "  br i1 " << left.value << ", label %coro." << (conjunction ? "register" : "skip")
+                       << suffix << ", label %coro." << (conjunction ? "skip" : "register") << suffix << "\n"
+                       << "coro.skip" << suffix << ":\n  br label %coro.merge" << suffix << "\n";
+            }
+            resume << "coro.register" << suffix << ":\n";
+        }
         // On registration another worker may resume immediately. Only inspect status afterward.
-        resume << "  %coro.pending" << suffix << " = load ptr, ptr " << storage.handle << "\n"
-               << "  store i32 " << i + 1 << ", ptr %coro.frame\n"
+        resume << "  store i32 " << i + 1 << ", ptr %coro.frame\n"
                << "  %coro.status" << suffix << " = call i32 @" << registration.symbol_name
                << "(ptr %coro.pending" << suffix << ", ptr @" << resume_name << ", ptr %coro.frame)\n"
                << "  switch i32 %coro.status" << suffix << ", label %coro.failed [ i32 0, label %coro.ready"
                << suffix << " i32 1, label %coro.suspended ]\n";
         state.current_block = "coro.ready" + suffix;
         resume << state.current_block << ":\n";
+        auto handle = "%coro.handle" + suffix;
+        resume << "  " << handle << " = load ptr, ptr " << storage.handle << "\n";
+        auto binding = ConcurrencyBinding {
+            .handle = handle, .result_storage = storage.result,
+            .result_type = tasks.at(point.awaited_task.name).result_type,
+        };
+        if (point.conditional) {
+            state.current_block = "coro.merge" + suffix;
+            if (point.scope_exit) {
+                emit_concurrency_handle_destroy(binding, resume);
+                resume << "  br label %" << state.current_block << "\n" << state.current_block << ":\n";
+                continue;
+            }
+            auto result = emit_concurrency_result_load_and_destroy(binding, state, resume);
+            resume << "  store ptr null, ptr " << storage.handle << "\n"
+                   << "  br label %" << state.current_block << "\n" << state.current_block << ":\n"
+                   << "  %coro.bool" << suffix << " = phi i1 [ " << (conjunction ? "false" : "true")
+                   << ", %coro.skip" << suffix << " ], [ " << result.value << ", %coro.ready" << suffix << " ]\n";
+        }
         // A queued continuation runs in a new invocation. Only frame values survive.
         state.addressable_bindings.clear();
         state.immutable_bindings.clear();
@@ -3678,18 +3712,18 @@ auto emit_async_main(
                 .signedness = integer_signedness_for(syntax::TypeSyntax {.name = state.source_type_names.at(field.binding)}),
             });
         }
-        auto handle = "%coro.handle" + suffix;
-        resume << "  " << handle << " = load ptr, ptr " << storage.handle << "\n";
-        auto binding = ConcurrencyBinding {
-            .handle = handle, .result_storage = storage.result,
-            .result_type = tasks.at(point.awaited_task.name).result_type,
-        };
         if (point.scope_exit) {
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
-        auto const& statement = body[point.statement_index];
         next = point.statement_index + 1;
+        if (point.conditional) {
+            state.immutable_bindings.emplace(statement.name, LoweredExpression {
+                .type = "i1", .value = "%coro.bool" + suffix, .signedness = IntegerSignedness::not_integer,
+            });
+            state.source_type_names.emplace(statement.name, "Bool");
+            continue;
+        }
         if (binding.result_type.type == "void") {
             emit_concurrency_handle_destroy(binding, resume);
             continue;

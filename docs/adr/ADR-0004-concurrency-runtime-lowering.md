@@ -779,6 +779,13 @@ For Bool operands, resume named tasks in source order before evaluating
 immutable Bool bindings need no suspension. Exclude `and` and `or` from
 this eager path: the left operand can skip the right operand.
 
+For an immutable Bool local on the left and a named Bool task await on
+the right, branch before registering the continuation. The selected
+path reads the result, destroys the handle and clears its frame slot.
+The skipped path contributes false for `and` or true for `or` without
+reading the result. Merge before reloading live locals. At scope exit,
+synchronize remaining handles in launch order and bypass cleared slots.
+
 Keep the exit code in a separate i32 next to the completion word, not in
 the last producer's result slot: that producer may still be writing.
 

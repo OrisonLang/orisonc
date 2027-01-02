@@ -1,0 +1,29 @@
+package tests.short_circuit_let_resume
+
+function check(skippedAnd: Bool, takenAnd: Bool, skippedOr: Bool, takenOr: Bool) -> Int32
+    if not skippedAnd and takenAnd and skippedOr and not takenOr
+        return 42
+    1
+
+async function main() -> Int32
+    let yes = task
+        true
+    let no = task
+        false
+    let enabled = await yes
+    let disabled = await no
+    let first = task
+        true
+    let second = task
+        true
+    let third = task
+        false
+    let fourth = task
+        false
+    let skippedAnd = disabled and (await first)
+    let takenAnd: Bool = enabled and (await second)
+    let skippedOr: Bool = enabled or (await third)
+    let takenOr = disabled or (await fourth)
+    let verify = task
+        check(skippedAnd, takenAnd, skippedOr, takenOr)
+    await verify
