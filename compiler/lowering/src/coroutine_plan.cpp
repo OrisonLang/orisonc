@@ -258,8 +258,7 @@ auto plan_async_main(
             continue;
         }
         if (point.statement_index + 1 == body.size()) {
-            if (body.back().kind != syntax::StatementKind::expression_statement ||
-                point.awaited_task.source_type != "Int32") {
+            if (point.awaited_task.source_type != "Int32") {
                 return std::nullopt;
             }
             continue;

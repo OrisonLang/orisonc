@@ -747,7 +747,7 @@ under the pool lock. The wrapper never reads the changing resume index.
 
 Append one internal suspension point per unconsumed task in launch order.
 Evaluate the return expression once before the first cleanup registration.
-For a final expression `await name` on an Int32 task, load the ready result,
+For a final `await name` or `return await name` on an Int32 task, load the ready result,
 release the handle and save that result directly as the exit code. This
 consumes the last source statement; do not lower it again at scope exit.
 Keep the exit code in a separate i32 next to the completion word, not in
