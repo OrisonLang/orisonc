@@ -24,6 +24,9 @@ shapes. Final scalar value-pattern `switch` statements now lower through LLVM ca
 - Parameterless async main returning Int32 supports scalar, plain record, fixed-array and choice
   await bindings, standalone Unit awaits and implicit cleanup. The exit
   code is saved before cleanup. Ready and queued paths share one resume function.
+- A final `await` of a named Int32 task can supply the exit code directly.
+  Runtime tests cover a single await and a prior await followed by a final
+  result and implicit cleanup of an unrelated task.
 - Unit tasks have no result slot. Tests cover zero-byte storage, producer-local
   array cleanup, mixed scalar and Unit waits, and implicit Unit-only cleanup.
 - Driver tests check IR and execute captured and capture-free programs,

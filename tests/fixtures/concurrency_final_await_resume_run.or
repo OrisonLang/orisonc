@@ -1,0 +1,11 @@
+package tests.final_await_resume
+
+async function main() -> Int32
+    let unused = task
+        99 as Int32
+    let initial = task
+        20 as Int32
+    let base = await initial
+    let answer = task
+        base + 22 as Int32
+    await answer

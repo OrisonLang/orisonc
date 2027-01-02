@@ -248,7 +248,7 @@ auto plan_async_main(
     }
     auto const& body = function.body_statements;
     auto const& last = plan->suspensions.back();
-    if ((!last.scope_exit && last.statement_index + 2 != body.size()) ||
+    if ((!last.scope_exit && last.statement_index + 2 < body.size()) ||
         (body.back().kind != syntax::StatementKind::expression_statement &&
          body.back().kind != syntax::StatementKind::return_statement)) {
         return std::nullopt;
@@ -257,9 +257,16 @@ auto plan_async_main(
         if (point.scope_exit) {
             continue;
         }
+        if (point.statement_index + 1 == body.size()) {
+            if (body.back().kind != syntax::StatementKind::expression_statement ||
+                point.awaited_task.source_type != "Int32") {
+                return std::nullopt;
+            }
+            continue;
+        }
         auto expected = point.awaited_task.source_type == "Unit"
             ? syntax::StatementKind::expression_statement : syntax::StatementKind::let_binding;
-        if (body[point.statement_index].kind != expected || point.statement_index + 1 == body.size()) {
+        if (body[point.statement_index].kind != expected) {
             return std::nullopt;
         }
     }

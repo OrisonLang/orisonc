@@ -112,6 +112,42 @@ auto main(int argc, char** argv) -> int {
     auto resume_run = run_program(app, resume_fixture);
     assert(resume_run.exit_code == 0 && resume_run.stderr_text.empty());
 
+    auto final_only = smoke_temp_root / "final_only.or";
+    write_fixture(final_only, "tests.final_only", {
+        "async function main() -> Int32",
+        "    let answer = task",
+        "        23 as Int32",
+        "    await answer",
+    });
+    auto final_only_ir = run_emit_llvm(app, final_only);
+    assert_success_with_stdout_contains(final_only_ir, {
+        "%coro.status.1 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_concurrency_handle_destroy(ptr %coro.handle.1)",
+        "call void @__orison_async_main_complete(ptr %coro.done)",
+    });
+    assert(final_only_ir.stdout_text.find("call void @__orison_task_await") == std::string::npos);
+    auto final_only_run = run_program(app, final_only);
+    assert(final_only_run.exit_code == 23 && final_only_run.stderr_text.empty());
+
+    auto final_fixture = unit_results_fixture.parent_path() / "concurrency_final_await_resume_run.or";
+    auto final_ir = run_emit_llvm(app, final_fixture);
+    assert_success_with_stdout_contains(final_ir, {
+        "%coro.status.2 = call i32 @__orison_task_register_continuation",
+        "%coro.status.3 = call i32 @__orison_task_register_continuation",
+        "call void @__orison_async_main_complete(ptr %coro.done)",
+    });
+    auto const& final_text = final_ir.stdout_text;
+    auto answer_release = final_text.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle.2)");
+    auto answer_save = final_text.find(", ptr %coro.exit.slot\n", final_text.find("coro.ready.2:"));
+    auto unused_wait = final_text.find("%coro.status.3 =");
+    auto unused_release = final_text.find("call void @__orison_concurrency_handle_destroy(ptr %coro.handle.3)");
+    assert(answer_release < answer_save && answer_save < unused_wait);
+    assert(unused_wait < unused_release && unused_release < final_text.find("call void @__orison_async_main_complete"));
+    assert(final_text.find(", ptr %coro.exit.slot\n", answer_save + 1) == std::string::npos);
+    assert(final_text.find("call void @__orison_task_await") == std::string::npos);
+    auto final_run = run_program(app, final_fixture);
+    assert(final_run.exit_code == 42 && final_run.stderr_text.empty());
+
     auto sequential_fixture = unit_results_fixture.parent_path() / "concurrency_sequential_resume_run.or";
     auto sequential = run_emit_llvm(app, sequential_fixture);
     assert_success_with_stdout_contains(sequential, {

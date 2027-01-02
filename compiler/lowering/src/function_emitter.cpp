@@ -3594,7 +3594,12 @@ auto emit_async_main(
     emit_concurrency_spawn_failed(resume);
     resume << "  unreachable\ncoro.suspended:\n  ret void\ncoro.start:\n";
     state.current_block = "coro.start";
+    std::size_t next = 0;
     auto save_exit = [&]() {
+        // A final await already stored the exit code on its ready path.
+        if (next == body.size()) {
+            return true;
+        }
         auto exit = lower_expression(body.back().expression, "i32", IntegerSignedness::signed_integer,
                                      context, session, resume, "Int32");
         if (!exit) {
@@ -3603,7 +3608,6 @@ auto emit_async_main(
         resume << "  store i32 " << exit->value << ", ptr %coro.exit.slot\n";
         return true;
     };
-    std::size_t next = 0;
     for (std::size_t i = 0; i < plan.suspensions.size(); ++i) {
         auto const& point = plan.suspensions[i];
         auto const suffix = "." + std::to_string(i + 1);
@@ -3687,8 +3691,13 @@ auto emit_async_main(
             emit_concurrency_handle_destroy(binding, resume);
             continue;
         }
+        auto result = emit_concurrency_result_load_and_destroy(binding, state, resume);
+        if (next == body.size()) {
+            resume << "  store i32 " << result.value << ", ptr %coro.exit.slot\n";
+            continue;
+        }
         auto const& name = statement.name;
-        state.immutable_bindings.emplace(name, emit_concurrency_result_load_and_destroy(binding, state, resume));
+        state.immutable_bindings.emplace(name, std::move(result));
         state.source_type_names.emplace(name, point.awaited_task.source_type);
     }
     if (!plan.suspensions.back().scope_exit && !save_exit()) {
